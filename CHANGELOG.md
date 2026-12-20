@@ -10,6 +10,8 @@
 - 品牌声明：在项目主页、README、规范、需求与发布物中加入“本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材”的声明。
 - 发布政策：默认只通过 GitHub 发布完整源码与构建，不上应用商城；网页通过 GitHub Pages 发布。
 - 发布计划 `docs/plans/PLAN-20261221-公开发布.md`。
+- 首次公开发布（2026-12-21）：GitHub 仓库 `shenqidehu/paimon-adventure-notes`，提交 `f031866ffe7dd1fc265e2d3f7b8e263753d8beee`（33 个文件）；GitHub Pages 已启用并构建成功：https://shenqidehu.github.io/paimon-adventure-notes/ （首页含品牌与无关声明）。
+- 推送前隐私扫描：上游名称/端口/模型名/网关代码关键词 0 命中，密钥模式 0 命中，PII 0 命中；用户素材、课标原始文件、反代模块均未入库。
 
 ### Changed（2026-12-21）
 

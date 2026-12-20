@@ -11,6 +11,7 @@
 - GitHub Pages：https://shenqidehu.github.io/paimon-adventure-notes/
 - 仓库：https://github.com/shenqidehu/paimon-adventure-notes
 - Pages 入口：仓库根目录 `index.html`（与 `website/index.html` 保持同步）
+- Pages 状态：2026-12-21 构建成功（built），首页 HTTP 200，含“派蒙的冒险笔记”标题与无关声明
 
 ## 声明
 
