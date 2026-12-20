@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>派蒙的冒险笔记 · 把每一道错题，变成冒险笔记里的星图</title>
+<meta name="description" content="派蒙的冒险笔记（Paimon's Adventure Notes）——把整页试卷自动切题、识别公式与手写，归入可生长的知识树，同类题聚组、错因诊断、间隔复习与随身打印。发布者：提瓦特闪光 · MIT 开源。本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材。">
+<meta property="og:title" content="派蒙的冒险笔记 · 错题体系化与知识树">
+<meta property="og:description" content="把每一道错题，变成冒险笔记里的星图。Android + Windows + 可剥离 AI 网关，MIT 开源。">
+<meta property="og:type" content="website">
+<style>
+:root{
+  --ink:#eef3ff;
+  --muted:#aebbe0;
+  --dim:#7f8fbd;
+  --gold:#ffd98a;
+  --gold-deep:#ffb85c;
+  --sky:#7cc4ff;
+  --violet:#b79cff;
+  --line:rgba(124,196,255,.16);
+  --panel:rgba(15,27,62,.72);
+  --panel-2:rgba(9,17,42,.82);
+  --radius:22px;
+  --serif:"Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  color:var(--ink);
+  font-family:var(--sans);
+  line-height:1.75;
+  background:
+    radial-gradient(1100px 700px at 12% -8%, rgba(48,84,190,.55), transparent 62%),
+    radial-gradient(900px 620px at 92% 2%, rgba(103,66,190,.42), transparent 60%),
+    radial-gradient(800px 600px at 50% 108%, rgba(26,92,160,.35), transparent 62%),
+    linear-gradient(180deg,#050817 0%,#081129 42%,#0a1634 100%);
+  background-attachment:fixed;
+  overflow-x:hidden;
+}
+a{color:inherit}
+.wrap{width:min(1180px,calc(100% - 48px));margin:0 auto}
+
+/* ---------- 星空 ---------- */
+.stars,.stars::after{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 28% 8%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 44% 26%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 63% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 78% 30%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 88% 16%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 8% 62%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 92% 66%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 52% 78%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 18% 88%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 72% 92%, #cfe6ff 50%, transparent 51%);
+  background-size:520px 520px,640px 640px,720px 720px,460px 460px,820px 820px,560px 560px,680px 680px,740px 740px,600px 600px,780px 780px,540px 540px;
+  opacity:.7;
+  animation:twinkle 7s ease-in-out infinite alternate;
+}
+.stars::after{content:"";inset:0;position:absolute;transform:translate(40px,30px) scale(1.08);opacity:.5;animation:none}
+@keyframes twinkle{from{opacity:.45}to{opacity:.85}}
+@media (prefers-reduced-motion:reduce){.stars{animation:none}html{scroll-behavior:auto}*{transition:none!important}}
+
+/* ---------- 导航 ---------- */
+.nav{
+  position:sticky;top:0;z-index:20;
+  background:rgba(5,9,24,.72);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(124,196,255,.12);
+}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;height:68px;gap:18px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--serif);font-size:18px;letter-spacing:.04em;white-space:nowrap}
+.brand svg{flex:0 0 auto}
+.nav-links{display:flex;align-items:center;gap:26px;font-size:14px;color:var(--muted)}
+.nav-links a{text-decoration:none;transition:color .2s}
+.nav-links a:hover{color:var(--gold)}
+.nav-cta{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,217,138,.35);color:var(--gold);text-decoration:none;font-size:14px;transition:background .2s,border-color .2s}
+.nav-cta:hover{background:rgba(255,217,138,.1);border-color:var(--gold)}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;z-index:1;display:grid;grid-template-columns:1.06fr .94fr;gap:44px;align-items:center;padding:92px 0 84px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin:0 0 22px}
+.eyebrow::before{content:"";width:26px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+h1{
+  margin:0 0 24px;font-family:var(--serif);font-weight:700;
+  font-size:clamp(38px,5.3vw,70px);line-height:1.16;letter-spacing:.01em;
+  background:linear-gradient(105deg,#fff6e2 0%,#ffd98a 38%,#a9d8ff 78%,#d7c4ff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-wrap:balance;
+}
+.lead{margin:0 0 30px;max-width:560px;color:#c8d5f4;font-size:17px;line-height:1.9}
+.lead b{color:var(--ink);font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:28px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 26px;border-radius:999px;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:.02em;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s}
+.btn-primary{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);box-shadow:0 10px 34px rgba(255,184,92,.28)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(255,184,92,.4)}
+.btn-ghost{color:var(--ink);border:1px solid rgba(160,190,255,.3);background:rgba(16,30,68,.45)}
+.btn-ghost:hover{transform:translateY(-2px);border-color:rgba(255,217,138,.55);background:rgba(24,42,92,.6)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--dim);font-size:13px}
+.meta span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+
+/* Hero 插画 */
+.hero-art{position:relative;min-height:480px;display:flex;align-items:center;justify-content:center}
+.hero-art .halo{position:absolute;width:440px;height:440px;border-radius:50%;background:radial-gradient(circle,rgba(124,196,255,.2),rgba(124,196,255,0) 65%);filter:blur(4px)}
+.hero-art svg.starmap{position:relative;width:min(100%,520px);height:auto;filter:drop-shadow(0 24px 60px rgba(3,8,28,.6))}
+.float-card{
+  position:absolute;padding:12px 15px;border-radius:15px;background:rgba(10,21,52,.82);
+  border:1px solid rgba(255,217,138,.22);box-shadow:0 18px 44px rgba(2,6,20,.55);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:12.5px;line-height:1.55;max-width:212px;
+}
+.float-card .k{display:block;font-size:10.5px;letter-spacing:.16em;color:var(--gold);margin-bottom:4px}
+.float-card .v{color:#dfe8ff;font-weight:600}
+.float-card .s{color:var(--dim);font-size:11.5px}
+.fc-1{top:22px;right:-6px;animation:floaty 6s ease-in-out infinite}
+.fc-2{bottom:56px;left:-14px;animation:floaty 7s ease-in-out infinite reverse}
+.fc-3{bottom:-4px;right:26px;animation:floaty 8s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.fc-1,.fc-2,.fc-3{animation:none}}
+
+/* ---------- 通用区块 ---------- */
+main{position:relative;z-index:1}
+.section{padding:82px 0}
+.section-head{max-width:720px;margin-bottom:42px}
+.section-head .eyebrow{margin-bottom:14px}
+h2{margin:0 0 14px;font-family:var(--serif);font-weight:700;font-size:clamp(28px,3.4vw,44px);line-height:1.25;letter-spacing:.01em;color:#f3f7ff}
+.section-head p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.9}
+.divider{height:1px;background:linear-gradient(90deg,transparent,rgba(124,196,255,.22),transparent)}
+
+/* ---------- 功能卡片 ---------- */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.card{
+  position:relative;padding:24px 22px 22px;border-radius:var(--radius);
+  background:linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8));
+  border:1px solid var(--line);
+  transition:transform .25s,border-color .25s,box-shadow .25s;
+  overflow:hidden;
+}
+.card::after{content:"";position:absolute;inset:0;background:radial-gradient(320px 180px at 100% 0%,rgba(255,217,138,.09),transparent 70%);opacity:0;transition:opacity .25s;pointer-events:none}
+.card:hover{transform:translateY(-4px);border-color:rgba(255,217,138,.4);box-shadow:0 20px 46px rgba(2,7,24,.5)}
+.card:hover::after{opacity:1}
+.card .num{font-family:var(--serif);font-size:13px;letter-spacing:.18em;color:var(--gold);display:inline-flex;align-items:center;gap:8px;margin-bottom:16px}
+.card .num::after{content:"";width:20px;height:1px;background:rgba(255,217,138,.5)}
+.card h3{margin:0 0 10px;font-size:17.5px;font-weight:600;color:#f2f6ff;letter-spacing:.01em}
+.card p{margin:0;color:var(--muted);font-size:13.8px;line-height:1.85}
+.card .tag{display:inline-block;margin-top:16px;padding:3px 10px;border-radius:999px;font-size:11px;letter-spacing:.06em}
+.tag-live{color:#0f1b0c;background:linear-gradient(135deg,#c9f3a8,#8fe08a);font-weight:600}
+.tag-plan{color:#bfe1ff;background:rgba(124,196,255,.12);border:1px solid rgba(124,196,255,.28)}
+.tag-hard{color:#ffe3ad;background:rgba(255,217,138,.1);border:1px solid rgba(255,217,138,.3)}
+
+/* ---------- 路线图 ---------- */
+.roadmap{display:grid;grid-template-columns:repeat(4,1fr);gap:0;position:relative;margin-top:10px}
+.roadmap::before{content:"";position:absolute;left:6%;right:6%;top:31px;height:1px;background:linear-gradient(90deg,rgba(255,217,138,.15),rgba(124,196,255,.5),rgba(183,156,255,.35))}
+.milestone{position:relative;padding:0 18px;text-align:left}
+.milestone .when{height:62px;display:flex;align-items:flex-start}
+.milestone .when span{display:inline-block;padding:6px 12px;border-radius:999px;font-size:12px;letter-spacing:.05em;background:rgba(8,17,42,.9);border:1px solid rgba(124,196,255,.3);color:#cfe6ff;position:relative;z-index:1}
+.milestone.gold .when span{border-color:rgba(255,217,138,.55);color:var(--gold);box-shadow:0 0 22px rgba(255,217,138,.16)}
+.milestone .node{width:11px;height:11px;border-radius:50%;background:var(--sky);box-shadow:0 0 0 5px rgba(124,196,255,.14);margin:0 0 18px;position:relative;z-index:2}
+.milestone.gold .node{background:var(--gold);box-shadow:0 0 0 5px rgba(255,217,138,.16),0 0 22px rgba(255,217,138,.5)}
+.milestone h3{margin:0 0 8px;font-size:16px;color:#f2f6ff}
+.milestone p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.85}
+
+/* ---------- 架构 ---------- */
+.arch{display:grid;gap:16px;margin-top:8px}
+.arch-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.arch-node{padding:20px 22px;border-radius:18px;background:linear-gradient(160deg,rgba(18,32,74,.8),rgba(8,16,40,.82));border:1px solid var(--line)}
+.arch-node .k{font-size:11px;letter-spacing:.16em;color:var(--gold);margin-bottom:6px}
+.arch-node h3{margin:0 0 6px;font-size:16px;font-weight:600}
+.arch-node p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+.arch-arrow{display:flex;align-items:center;justify-content:center;color:var(--sky);font-size:13px;letter-spacing:.12em;gap:10px}
+.arch-arrow::before,.arch-arrow::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(124,196,255,.35))}
+.arch-arrow::after{background:linear-gradient(90deg,rgba(124,196,255,.35),transparent)}
+.arch-plugin{border-color:rgba(255,217,138,.42);background:linear-gradient(150deg,rgba(40,44,80,.85),rgba(14,22,54,.9));box-shadow:0 18px 44px rgba(2,6,20,.35)}
+.arch-plugin .k{color:var(--gold)}
+.arch-plugin h3{font-family:var(--serif);font-size:21px}
+.arch-single{display:grid;grid-template-columns:1fr;gap:8px}
+
+/* ---------- 开源 ---------- */
+.oss{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:center;padding:40px;border-radius:26px;background:linear-gradient(150deg,rgba(24,36,82,.78),rgba(8,15,40,.88));border:1px solid rgba(255,217,138,.22);position:relative;overflow:hidden}
+.oss::before{content:"";position:absolute;right:-80px;top:-100px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,217,138,.13),transparent 65%);pointer-events:none}
+.oss h2{margin-bottom:12px}
+.oss p{margin:0 0 18px;color:var(--muted);font-size:14.5px;line-height:1.9}
+.oss-points{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.pill{padding:5px 13px;border-radius:999px;font-size:12px;color:#dbe6ff;background:rgba(124,196,255,.09);border:1px solid rgba(124,196,255,.22)}
+.oss-badge{padding:28px;border-radius:20px;background:rgba(5,10,28,.55);border:1px dashed rgba(255,217,138,.35);text-align:center}
+.oss-badge .mit{font-family:var(--serif);font-size:44px;letter-spacing:.04em;color:var(--gold);line-height:1.1}
+.oss-badge .who{margin-top:8px;color:#e7eeff;font-size:14px}
+.oss-badge .small{margin-top:4px;color:var(--dim);font-size:12px}
+.oss-badge .gh{margin-top:18px}
+
+/* ---------- 页脚 ---------- */
+footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124,196,255,.12);padding:30px 0 38px;color:var(--dim);font-size:12.5px}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;align-items:center}
+.foot b{color:#c9d6f6;font-weight:500}
+.draft-note{display:inline-block;margin-top:8px;color:#ffd98a;opacity:.85}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1080px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .roadmap{grid-template-columns:repeat(2,1fr);gap:26px 0}
+  .roadmap::before{display:none}
+  .hero{gap:26px}
+}
+@media (max-width:880px){
+  .nav-links a.hide-sm{display:none}
+  .hero{grid-template-columns:1fr;padding:64px 0 56px}
+  .hero-art{min-height:400px;order:2}
+  .hero-copy{order:1}
+  .oss{grid-template-columns:1fr;padding:28px}
+  .arch-row{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .wrap{width:calc(100% - 36px)}
+  h1{font-size:clamp(30px,8vw,36px)}
+  .float-card{max-width:min(200px,calc(100vw - 40px))}
+  .nav-links{gap:14px}
+  .nav-links a:not(.nav-cta){display:none}
+  .grid,.roadmap{grid-template-columns:1fr}
+  .roadmap{gap:22px}
+  .milestone{padding:0}
+  .milestone .when{height:auto;margin-bottom:10px}
+  .milestone .node{display:none}
+  .section{padding:60px 0}
+  .hero-art{min-height:360px}
+  .float-card{font-size:11.5px;padding:10px 12px}
+  .fc-1{right:0;top:8px}
+  .fc-2{left:0;bottom:38px}
+  .fc-3{right:6px;bottom:-8px}
+  .meta{gap:6px 14px}
+}
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="派蒙的冒险笔记 首页">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <path d="M13 1.8l2.6 7.2 7.6.3-6 4.8 2.1 7.3L13 17.2l-6.3 4.2 2.1-7.3-6-4.8 7.6-.3L13 1.8z" stroke="#ffd98a" stroke-width="1.3" stroke-linejoin="round"/>
+        <circle cx="13" cy="12" r="2.2" fill="#ffd98a"/>
+      </svg>
+      派蒙的冒险笔记
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#features">功能</a>
+      <a href="#roadmap" class="hide-sm">路线图</a>
+      <a href="#architecture" class="hide-sm">架构</a>
+      <a href="#opensource" class="hide-sm">开源</a>
+      <a class="nav-cta" href="https://github.com/shenqidehu/paimon-adventure-notes" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="wrap hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Paimon's Adventure Notes</p>
+      <h1>把每一道错题，<br>变成冒险笔记里的星图。</h1>
+      <p class="lead">拍下整页试卷，自动切题、识别公式与手写；<b>AI 把题目挂进知识树</b>，同类题聚成一组，错题变成每天可复习的星图，还能打印成随身的冒险卡片。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#features">翻开笔记 <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#opensource">了解开源</a>
+      </div>
+      <div class="meta">
+        <span><i class="dot"></i>发布者 · 提瓦特闪光</span>
+        <span><i class="dot"></i>MIT License</span>
+        <span><i class="dot"></i>Android + Windows</span>
+        <span><i class="dot"></i>非官方 · 与官方无关</span>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="halo"></div>
+      <svg class="starmap" viewBox="0 0 520 520" fill="none" role="img" aria-label="星图与冒险笔记的原创插画">
+        <defs>
+          <radialGradient id="core" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffe9b8" stop-opacity=".55"/>
+            <stop offset="55%" stop-color="#7cc4ff" stop-opacity=".12"/>
+            <stop offset="100%" stop-color="#7cc4ff" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffd98a" stop-opacity=".75"/>
+            <stop offset="50%" stop-color="#7cc4ff" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#b79cff" stop-opacity=".6"/>
+          </linearGradient>
+          <linearGradient id="book" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#243b7a"/>
+            <stop offset="100%" stop-color="#0d193c"/>
+          </linearGradient>
+          <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="4" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <circle cx="260" cy="260" r="238" fill="url(#core)"/>
+        <circle cx="260" cy="260" r="206" stroke="url(#ring)" stroke-width="1.2" stroke-dasharray="2 9" opacity=".85"/>
+        <circle cx="260" cy="260" r="168" stroke="rgba(124,196,255,.2)" stroke-width="1"/>
+        <circle cx="260" cy="260" r="118" stroke="rgba(255,217,138,.22)" stroke-width="1" stroke-dasharray="1 7"/>
+
+        <!-- 刻度 -->
+        <g stroke="rgba(255,217,138,.5)" stroke-width="1.4">
+          <path d="M260 26v12M260 482v12M26 260h12M482 260h12"/>
+        </g>
+        <g stroke="rgba(124,196,255,.35)" stroke-width="1">
+          <path d="M94 94l8 8M418 94l-8 8M94 426l8-8M418 426l-8-8"/>
+        </g>
+
+        <!-- 星座连线 -->
+        <g stroke="rgba(124,196,255,.55)" stroke-width="1.2" stroke-linecap="round">
+          <path d="M96 196 L152 128 L214 150 L246 102"/>
+          <path d="M328 96 L376 150 L432 142 L458 208"/>
+          <path d="M74 330 L132 372 L196 358 L236 408"/>
+          <path d="M312 420 L368 384 L436 400 L452 340"/>
+          <path d="M246 102 L214 150 L152 128 L96 196" opacity=".45"/>
+        </g>
+        <g fill="#ffe9b8" filter="url(#glow)">
+          <circle cx="96" cy="196" r="3.4"/><circle cx="152" cy="128" r="4.2"/><circle cx="214" cy="150" r="3"/><circle cx="246" cy="102" r="3.6"/>
+          <circle cx="328" cy="96" r="3.2"/><circle cx="376" cy="150" r="4.4"/><circle cx="432" cy="142" r="3"/><circle cx="458" cy="208" r="3.6"/>
+          <circle cx="74" cy="330" r="3.2"/><circle cx="132" cy="372" r="4"/><circle cx="196" cy="358" r="3"/><circle cx="236" cy="408" r="3.8"/>
+          <circle cx="312" cy="420" r="3.2"/><circle cx="368" cy="384" r="4.2"/><circle cx="436" cy="400" r="3"/><circle cx="452" cy="340" r="3.8"/>
+        </g>
+        <g fill="#bfe1ff">
+          <circle cx="176" cy="226" r="1.8"/><circle cx="352" cy="242" r="1.8"/><circle cx="260" cy="452" r="2"/><circle cx="260" cy="70" r="2"/>
+          <circle cx="60" cy="256" r="1.6"/><circle cx="470" cy="278" r="1.6"/><circle cx="118" cy="300" r="1.4"/><circle cx="398" cy="316" r="1.4"/>
+        </g>
+
+        <!-- 冒险笔记（打开的书） -->
+        <g transform="translate(0,10)">
+          <path d="M260 218 C226 196 184 192 148 204 L148 344 C184 332 226 336 260 358 Z" fill="url(#book)" stroke="rgba(255,217,138,.55)" stroke-width="1.4"/>
+          <path d="M260 218 C294 196 336 192 372 204 L372 344 C336 332 294 336 260 358 Z" fill="url(#book)" stroke="rgba(124,196,255,.5)" stroke-width="1.4"/>
+          <path d="M260 218v140" stroke="rgba(255,217,138,.55)" stroke-width="1.2"/>
+          <!-- 左页：知识树/星图节点 -->
+          <g stroke="rgba(255,217,138,.55)" stroke-width="1" fill="none">
+            <path d="M186 244 L210 268 L186 292 M210 268 L238 258"/>
+            <circle cx="186" cy="244" r="4" fill="#ffd98a" stroke="none"/>
+            <circle cx="210" cy="268" r="3" fill="#7cc4ff" stroke="none"/>
+            <circle cx="186" cy="292" r="2.6" fill="#b79cff" stroke="none"/>
+            <circle cx="238" cy="258" r="2.6" fill="#ffd98a" stroke="none"/>
+          </g>
+          <g stroke="rgba(255,217,138,.3)" stroke-width="2" stroke-linecap="round">
+            <path d="M176 316h44M176 326h30"/>
+          </g>
+          <!-- 右页：公式与横线 -->
+          <g stroke="rgba(191,225,255,.5)" stroke-width="1.4" stroke-linecap="round">
+            <path d="M288 246h56M288 260h40"/>
+            <path d="M292 284c8-12 12-12 20 0s12 12 20 0"/>
+            <path d="M288 306h56M288 318h34"/>
+          </g>
+          <circle cx="352" cy="238" r="2.4" fill="#ffd98a"/>
+        </g>
+
+        <!-- 羽毛笔（原创简化） -->
+        <g transform="rotate(32 360 190)" stroke="#ffd98a" stroke-width="1.4" fill="none" stroke-linecap="round">
+          <path d="M368 90 C392 112 394 150 372 188 C364 160 362 128 368 90 Z" fill="rgba(255,217,138,.12)"/>
+          <path d="M368 90 C362 128 364 160 372 188"/>
+          <path d="M370 120l12 4M370 138l10 2M371 154l7 1" stroke="rgba(255,217,138,.5)"/>
+          <path d="M372 188 L352 218"/>
+        </g>
+      </svg>
+
+      <div class="float-card fc-1"><span class="k">TODAY · 今日星图</span><span class="v">3 道待复习</span><span class="s"> · 导数与单调性</span></div>
+      <div class="float-card fc-2"><span class="k">KNOWLEDGE TREE</span><span class="v">导数及其应用</span><span class="s"> · 已挂 12 题 / 4 个题型</span></div>
+      <div class="float-card fc-3"><span class="k">SAME TYPE</span><span class="v">圆锥曲线 · 定值问题</span><span class="s"> · 典型题 + 变式 6 道</span></div>
+    </div>
+  </section>
+
+  <div class="wrap divider"></div>
+
+  <section id="features" class="wrap section">
+    <div class="section-head">
+      <p class="eyebrow">What's inside</p>
+      <h2>一本会自己整理错题的冒险笔记</h2>
+      <p>从一张试卷照片开始，到一棵能生长的知识树、一组同类题、一张随身卡片。首期覆盖数学与物理，其他科目后续适配。</p>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <div class="num">01</div>
+        <h3>整页切题，自动成册</h3>
+        <p>整页试卷或练习册拍照，自动裁切切题；切题框可拖动、合并、拆分。手写与批改痕迹可擦除，原图永久保留对照。</p>
+        <span class="tag tag-plan">规划中</span>
+      </article>
+      <article class="card">
+        <div class="num">02</div>
+        <h3>公式与手写都认得</h3>
+        <p>印刷体、手写题干、手写批注与解题过程分别识别；公式转 LaTeX 并实时预览，多页批量排队处理。</p>
+        <span class="tag tag-plan">规划中</span>
+      </article>
+      <article class="card">
+        <div class="num">03</div>
+        <h3>会生长的知识树</h3>
+        <p>课标主干 + 教材章节映射 + 5·3 题型叶子；知识点挂题型模型、素养标签、前置与易混关联。AI 只提议，人工审核入树。</p>
+        <span class="tag tag-plan">规划中</span>
+      </article>
+      <article class="card">
+        <div class="num">04</div>
+        <h3>同类题聚成一组</h3>
+        <p>按知识点 + 题型模型聚组，自动选典型例题、变式题与我的错题；跨章节同源题互相关联，举一反三。</p>
+        <span class="tag tag-plan">规划中</span>
+      </article>
+      <article class="card">
+        <div class="num">05</div>
+        <h3>错因与薄弱点</h3>
+        <p>标注概念不清、计算失误、审题偏差、方法缺失等错因；按知识点统计错题密度与掌握度，给出补强顺序。</p>
+        <span class="tag tag-plan">规划中</span>
+      </article>
+      <article class="card">
+        <div class="num">06</div>
+        <h3>每日星图复习</h3>
+        <p>按知识点随机抽题 + 间隔重复排程；遮答案重做、手写作答留存；AI 现场生成同类变式题，人工审核后入库。</p>
+        <span class="tag tag-plan">规划中</span>
+      </article>
+      <article class="card">
+        <div class="num">07</div>
+        <h3>随身打印与 A4 错题册</h3>
+        <p>58mm 便携热敏打印机打印错题卡片、同类题组、复习清单与小抄；整章错题册走 A4 普通打印机。题卡二维码扫码回 App。</p>
+        <span class="tag tag-hard">2027-01-25 后开工</span>
+      </article>
+      <article class="card">
+        <div class="num">08</div>
+        <h3>可插拔 AI 接口</h3>
+        <p>OpenAI 兼容、多模型可切换、本机/局域网优先；AI 网关为独立仓库/独立组件，不随本体发布，可整体替换或移除。</p>
+        <span class="tag tag-plan">独立组件</span>
+      </article>
+    </div>
+  </section>
+
+  <div class="wrap divider"></div>
+
+  <section id="roadmap" class="wrap section">
+    <div class="section-head">
+      <p class="eyebrow">Roadmap</p>
+      <h2>按时间表推进的三段冒险</h2>
+      <p>软件现在开工；打印机硬件等 2027-01-25 之后动手。日期为估算，按实际进度滚动修订。</p>
+    </div>
+    <div class="roadmap">
+      <div class="milestone gold">
+        <div class="when"><span>2026-12-20 · 已开工</span></div>
+        <div class="node"></div>
+        <h3>规范落地，网关先行</h3>
+        <p>项目规范与目录分类完成；需求、品牌、开源许可与发布流程落地；介绍网页设计稿获用户审批并发布。</p>
+      </div>
+      <div class="milestone">
+        <div class="when"><span>2027-01-24 · 软件 MVP 目标</span></div>
+        <div class="node"></div>
+        <h3>Windows 服务端 + Android 录入闭环</h3>
+        <p>账号与题库三层模型、知识树 CRUD、任务队列；Android 拍照 → 切题 → 校对 → AI 分类 → 入库。</p>
+      </div>
+      <div class="milestone gold">
+        <div class="when"><span>2027-01-25 · 硬件开工</span></div>
+        <div class="node"></div>
+        <h3>58mm 便携打印机</h3>
+        <p>成品热敏模组 + ESP32-S3 + 电池 + BLE 起步；预留 WiFi 与云端 API，规划断联后的 OCR 与基础错题打印。</p>
+      </div>
+      <div class="milestone">
+        <div class="when"><span>2027-03 底 · 估算</span></div>
+        <div class="node"></div>
+        <h3>软件 v1.0 + 样机验收</h3>
+        <p>网关安卓移植、热敏打印联调、同类题组与复习模块、小范围试用修复。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap divider"></div>
+
+  <section id="architecture" class="wrap section">
+    <div class="section-head">
+      <p class="eyebrow">Architecture</p>
+      <h2>三块积木，彼此独立</h2>
+      <p>客户端只认 OpenAI 兼容接口；网关可整体剥离；打印机硬件是独立阶段，不阻塞软件。</p>
+    </div>
+    <div class="arch">
+      <div class="arch-row">
+        <div class="arch-node">
+          <div class="k">ANDROID APP</div>
+          <h3>随身冒险手账</h3>
+          <p>拍照录入、切题校对、LaTeX 预览、知识树浏览、同类题组、复习重做、本地按账户保存。</p>
+        </div>
+        <div class="arch-node">
+          <div class="k">WINDOWS</div>
+          <h3>服务端 + 全设备控制中心</h3>
+          <p>常驻家中电脑：总题库与个人库、知识树、导入任务队列、模型配置、设备状态、备份。</p>
+        </div>
+      </div>
+      <div class="arch-arrow">OpenAI 兼容 · baseUrl + token</div>
+      <div class="arch-node arch-plugin">
+        <div class="k">PLUGGABLE AI · 外部独立组件</div>
+        <h3>可插拔 AI 接口</h3>
+        <p>本体通过 OpenAI 兼容接口调用；AI 网关为独立仓库/独立组件，不随本仓库发布，可整体替换或移除；本仓库不包含反代代码。</p>
+      </div>
+      <div class="arch-arrow">OpenAI 兼容 · 凭据由用户配置</div>
+      <div class="arch-node">
+        <div class="k">MODEL SERVICE · 用户配置</div>
+        <h3>模型服务</h3>
+        <p>用户配置的模型服务，本地/局域网优先；云端与本地模型只留接口，默认不出局域网。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap divider"></div>
+
+  <section id="opensource" class="wrap section">
+    <div class="oss">
+      <div>
+        <p class="eyebrow">Open source</p>
+        <h2>开源，是一起写下去的笔记</h2>
+        <p>项目本体采用 MIT License：可以自由使用、修改、合并、发布与再许可，只需保留版权与许可声明。第三方依赖各自保留其许可；本仓库不包含反代模块、上游源码与账号数据。</p>
+        <p>本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方图片、Logo、角色立绘、音乐或其他官方素材。</p>
+        <div class="oss-points">
+          <span class="pill">MIT License</span>
+          <span class="pill">发布者 · 提瓦特闪光</span>
+          <span class="pill">Android + Windows</span>
+          <span class="pill">可剥离 AI 网关</span>
+        </div>
+        <a class="btn btn-primary" href="https://github.com/shenqidehu/paimon-adventure-notes" rel="noopener">在 GitHub 查看 <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="oss-badge">
+        <div class="mit">MIT</div>
+        <div class="who">派蒙的冒险笔记</div>
+        <div class="small">Copyright (c) 2026 提瓦特闪光</div>
+        <div class="small gh">Paimon's Adventure Notes · v0.1 预览</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div><b>派蒙的冒险笔记</b> · Paimon's Adventure Notes · © 2026 提瓦特闪光 · MIT License</div>
+    <div>非官方同人风格项目 · 与原神、米哈游及其关联公司无关 · 不使用官方素材</div>
+  </div>
+  <div class="wrap"><span class="draft-note">v0.1 · 2026-12-21 发布 · MIT License · 原创视觉与文案</span></div>
+</footer>
+</body>
+</html>

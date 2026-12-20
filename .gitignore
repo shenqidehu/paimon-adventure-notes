@@ -1,0 +1,39 @@
+# 本地环境与密钥（绝不提交）
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets/
+credentials*
+
+# 独立反代模块不随本体发布（独立仓库/独立目录，不在此仓库内）
+
+# 用户素材与原始资料：仅本地保留，不入库
+docs/research/intake/
+docs/research/sources/
+
+# 本地依赖与工具缓存
+.tools/
+.cache/
+.dsh-highres-vision/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# 构建产物
+dist/
+build/
+out/
+*.log
+
+# 编辑器/系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
