@@ -5,6 +5,7 @@
 - 日期：2026-12-20
 - 负责人：Lead
 - 基线：[需求规格 v1.1（公开版）](requirements-v1.1.md)
+- 说明：2026-12-23 起本体功能与产品设计以 [需求规格 v1.3](requirements-v1.3.md) 为准；本文的品牌、发布、反代边界继续有效。
 - 关联：[品牌与发布规范](../standards/07-brand-and-release.md)、[README](../../README.md)、[LICENSE](../../LICENSE)
 
 ## 变更摘要

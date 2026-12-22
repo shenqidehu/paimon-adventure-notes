@@ -39,9 +39,9 @@ docs/
 
 | 文件类型 | 位置 | 例子 |
 | --- | --- | --- |
-| 需求、路线图、研究摘要 | `docs/product/` | `requirements-v1.2.md` |
+| 需求、路线图、研究摘要、产品设计 | `docs/product/` | `requirements-v1.3.md`、`roadmap-v1.2.md`、`design-proposal-v0.3.md` |
 | 规范 | `docs/standards/` | `07-brand-and-release.md` |
-| 架构设计 | `docs/architecture/` | `overview.md` |
+| 架构设计、技术路线图 | `docs/architecture/` | `overview.md`、`tech-roadmap-v1.0.md` |
 | 阶段计划/任务卡 | `docs/plans/` | `PLAN-20261221-公开发布.md` |
 | 公开调研 | `docs/research/` | 脱敏后的调研报告 |
 | 用户素材/原始资料 | 本地 `docs/research/intake/`、`docs/research/sources/`（不入库） | 试卷照片、课标 PDF/zip |

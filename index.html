@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>派蒙的冒险笔记 · 把每一道错题，变成冒险笔记里的星图</title>
-<meta name="description" content="派蒙的冒险笔记（Paimon's Adventure Notes）——把整页试卷自动切题、识别公式与手写，归入可生长的知识树，同类题聚组、错因诊断、间隔复习与随身打印。发布者：提瓦特闪光 · MIT 开源。本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材。">
-<meta property="og:title" content="派蒙的冒险笔记 · 错题体系化与知识树">
-<meta property="og:description" content="把每一道错题，变成冒险笔记里的星图。Android + Windows + 可剥离 AI 网关，MIT 开源。">
+<meta name="description" content="派蒙的冒险笔记（Paimon's Adventure Notes）——知识库+题库双底座，知识星图（知识树+星图）、万卷库题型卡、卷轴工坊组卷打印、回响四阶重做、批阅台与问派蒙。发布者：提瓦特闪光 · MIT 开源。本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材。">
+<meta property="og:title" content="派蒙的冒险笔记 · 知识星图与万卷库">
+<meta property="og:description" content="把每一道错题，变成冒险笔记里的星图。知识星图、万卷库、卷轴工坊、回响、批阅台与问派蒙。Android + Windows + 可剥离 AI 网关，MIT 开源。">
 <meta property="og:type" content="website">
 <style>
 :root{
@@ -261,7 +261,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     <div class="hero-copy">
       <p class="eyebrow">Paimon's Adventure Notes</p>
       <h1>把每一道错题，<br>变成冒险笔记里的星图。</h1>
-      <p class="lead">拍下整页试卷，自动切题、识别公式与手写；<b>AI 把题目挂进知识树</b>，同类题聚成一组，错题变成每天可复习的星图，还能打印成随身的冒险卡片。</p>
+      <p class="lead">拍下整页试卷，自动切题、识别公式与手写；题目与知识一起长成<b>知识星图</b>——知识树作骨、星座连线作脉；<b>万卷库</b>把同类题整理成题型卡，<b>卷轴工坊</b>按错题与新题组卷打印，<b>批阅台</b>按高考标准逐点批改，<b>回响</b>陪你四阶重做，<b>问派蒙</b>随时拆题、改笔记、理体系。</p>
       <div class="actions">
         <a class="btn btn-primary" href="#features">翻开笔记 <span aria-hidden="true">→</span></a>
         <a class="btn btn-ghost" href="#opensource">了解开源</a>
@@ -364,9 +364,9 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
         </g>
       </svg>
 
-      <div class="float-card fc-1"><span class="k">TODAY · 今日星图</span><span class="v">3 道待复习</span><span class="s"> · 导数与单调性</span></div>
-      <div class="float-card fc-2"><span class="k">KNOWLEDGE TREE</span><span class="v">导数及其应用</span><span class="s"> · 已挂 12 题 / 4 个题型</span></div>
-      <div class="float-card fc-3"><span class="k">SAME TYPE</span><span class="v">圆锥曲线 · 定值问题</span><span class="s"> · 典型题 + 变式 6 道</span></div>
+      <div class="float-card fc-1"><span class="k">TODAY · 今日星图</span><span class="v">3 道待巩固</span><span class="s"> · 平面向量</span></div>
+      <div class="float-card fc-2"><span class="k">KNOWLEDGE STAR</span><span class="v">知识星图</span><span class="s"> · 平面向量 · 12 星点 / 4 张题型卡</span></div>
+      <div class="float-card fc-3"><span class="k">QUESTION TYPE</span><span class="v">动量守恒题型卡</span><span class="s"> · 典型题 + 变式 6 道</span></div>
     </div>
   </section>
 
@@ -376,7 +376,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     <div class="section-head">
       <p class="eyebrow">What's inside</p>
       <h2>一本会自己整理错题的冒险笔记</h2>
-      <p>从一张试卷照片开始，到一棵能生长的知识树、一组同类题、一张随身卡片。首期覆盖数学与物理，其他科目后续适配。</p>
+      <p>从一张试卷照片开始，长成知识树与星图合一的<b>知识星图</b>；在<b>万卷库</b>看题型卡，去<b>卷轴工坊</b>组卷打印，用<b>批阅台</b>按高考标准批改、在<b>回响</b>里四阶重做。首期覆盖数学与物理，其他科目后续适配。</p>
     </div>
     <div class="grid">
       <article class="card">
@@ -393,33 +393,33 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
       </article>
       <article class="card">
         <div class="num">03</div>
-        <h3>会生长的知识树</h3>
-        <p>课标主干 + 教材章节映射 + 5·3 题型叶子；知识点挂题型模型、素养标签、前置与易混关联。AI 只提议，人工审核入树。</p>
+        <h3>知识星图：知识树 × 星图</h3>
+        <p>课标主干 + 教材章节 + 教辅考点长成知识树，前置、易混、跨章与方法关联连成星图；思维导图、知识总结卡、个人批注，掌握度点亮星点。AI 只提议，人工审核入树。</p>
         <span class="tag tag-plan">规划中</span>
       </article>
       <article class="card">
         <div class="num">04</div>
-        <h3>同类题聚成一组</h3>
-        <p>按知识点 + 题型模型聚组，自动选典型例题、变式题与我的错题；跨章节同源题互相关联，举一反三。</p>
+        <h3>万卷库：题型卡</h3>
+        <p>按知识点、按思考方式两种索引看题型卡：同类题的相似点、做题流程、易错与规范、典型例题与变式。AI 归纳初稿，人工审核，版本化更新。</p>
         <span class="tag tag-plan">规划中</span>
       </article>
       <article class="card">
         <div class="num">05</div>
-        <h3>错因与薄弱点</h3>
-        <p>标注概念不清、计算失误、审题偏差、方法缺失等错因；按知识点统计错题密度与掌握度，给出补强顺序。</p>
+        <h3>卷轴工坊：组卷与打印</h3>
+        <p>把题加入选题单，或按回响、新题型、知识点一键成套；生成空白卷、答案卷、解析卷，A4、系统打印或 58mm 便携热敏打印，题卡二维码回 App。</p>
         <span class="tag tag-plan">规划中</span>
       </article>
       <article class="card">
         <div class="num">06</div>
-        <h3>每日星图复习</h3>
-        <p>按知识点随机抽题 + 间隔重复排程；遮答案重做、手写作答留存；AI 现场生成同类变式题，人工审核后入库。</p>
+        <h3>回响四阶与我的行囊</h3>
+        <p>错题与待巩固题在原题、改题、同类型题、同方法难题四阶重做；改题分 A/B/C 档，上限清北强基参考并标注。攻克后收进我的行囊，可取出复测。</p>
         <span class="tag tag-plan">规划中</span>
       </article>
       <article class="card">
         <div class="num">07</div>
-        <h3>随身打印与 A4 错题册</h3>
-        <p>58mm 便携热敏打印机打印错题卡片、同类题组、复习清单与小抄；整章错题册走 A4 普通打印机。题卡二维码扫码回 App。</p>
-        <span class="tag tag-hard">2027-01-25 后开工</span>
+        <h3>批阅台与问派蒙</h3>
+        <p>手写答卷拍照，按高考评分细则逐采分点批改，指出错误与不规范处，解析卡标出体现的知识点；问派蒙全局随叫随到，改笔记、出变式、理体系。</p>
+        <span class="tag tag-plan">规划中</span>
       </article>
       <article class="card">
         <div class="num">08</div>
@@ -440,16 +440,16 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     </div>
     <div class="roadmap">
       <div class="milestone gold">
-        <div class="when"><span>2026-12-20 · 已开工</span></div>
+        <div class="when"><span>2026-12-23 · 设计定稿</span></div>
         <div class="node"></div>
-        <h3>规范落地，网关先行</h3>
-        <p>项目规范与目录分类完成；需求、品牌、开源许可与发布流程落地；介绍网页设计稿获用户审批并发布。</p>
+        <h3>双库与三大板块定稿</h3>
+        <p>本体设计方案 v0.3、需求 v1.3、路线图 v1.2、技术路线图 v1.0 落地；知识星图、万卷库、卷轴工坊、回响、批阅台与问派蒙定名；网页沿用星空 UI。</p>
       </div>
       <div class="milestone">
-        <div class="when"><span>2027-01-24 · 软件 MVP 目标</span></div>
+        <div class="when"><span>2027-01-13 · 内容底座（估算）</span></div>
         <div class="node"></div>
-        <h3>Windows 服务端 + Android 录入闭环</h3>
-        <p>账号与题库三层模型、知识树 CRUD、任务队列；Android 拍照 → 切题 → 校对 → AI 分类 → 入库。</p>
+        <h3>S1：双库、出处簿与把关台</h3>
+        <p>知识库/题库、出处簿、人工审核、录入管线与教学路径（物理跳过必修三）；接着做数学平面向量与物理选必一全册样板。</p>
       </div>
       <div class="milestone gold">
         <div class="when"><span>2027-01-25 · 硬件开工</span></div>
@@ -458,10 +458,10 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
         <p>成品热敏模组 + ESP32-S3 + 电池 + BLE 起步；预留 WiFi 与云端 API，规划断联后的 OCR 与基础错题打印。</p>
       </div>
       <div class="milestone">
-        <div class="when"><span>2027-03 底 · 估算</span></div>
+        <div class="when"><span>2027-03-17 · 三大板块闭环（估算）</span></div>
         <div class="node"></div>
-        <h3>软件 v1.0 + 样机验收</h3>
-        <p>网关安卓移植、热敏打印联调、同类题组与复习模块、小范围试用修复。</p>
+        <h3>S3：全链路可跑</h3>
+        <p>知识星图、万卷库、卷轴工坊、回响四阶、批阅台、问派蒙；一阶段小功能热身小练、星卡、冒险沙漏；软件继续迭代至 v1.0。</p>
       </div>
     </div>
   </section>
@@ -479,12 +479,12 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
         <div class="arch-node">
           <div class="k">ANDROID APP</div>
           <h3>随身冒险手账</h3>
-          <p>拍照录入、切题校对、LaTeX 预览、知识树浏览、同类题组、复习重做、本地按账户保存。</p>
+          <p>拍照录入、切题校对、知识星图（知识树 + 星图）、万卷库题型卡、卷轴工坊组卷打印、回响四阶、批阅台、问派蒙；本地按账户保存，离线可用。</p>
         </div>
         <div class="arch-node">
           <div class="k">WINDOWS</div>
           <h3>服务端 + 全设备控制中心</h3>
-          <p>常驻家中电脑：总题库与个人库、知识树、导入任务队列、模型配置、设备状态、备份。</p>
+          <p>常驻家中电脑：知识库与题库双底座、出处簿与把关台、任务队列、批阅与打印任务、模型配置、设备状态、备份。</p>
         </div>
       </div>
       <div class="arch-arrow">OpenAI 兼容 · baseUrl + token</div>
@@ -523,7 +523,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
         <div class="mit">MIT</div>
         <div class="who">派蒙的冒险笔记</div>
         <div class="small">Copyright (c) 2026 提瓦特闪光</div>
-        <div class="small gh">Paimon's Adventure Notes · v0.1 预览</div>
+        <div class="small gh">Paimon's Adventure Notes · v0.2 文案同步</div>
       </div>
     </div>
   </section>
@@ -534,7 +534,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     <div><b>派蒙的冒险笔记</b> · Paimon's Adventure Notes · © 2026 提瓦特闪光 · MIT License</div>
     <div>非官方同人风格项目 · 与原神、米哈游及其关联公司无关 · 不使用官方素材</div>
   </div>
-  <div class="wrap"><span class="draft-note">v0.1 · 2026-12-21 发布 · MIT License · 原创视觉与文案</span></div>
+  <div class="wrap"><span class="draft-note">v0.2 · 2026-12-23 文案同步（星空 UI 沿用 v0.1）· MIT License · 原创视觉与文案</span></div>
 </footer>
 </body>
 </html>
