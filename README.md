@@ -20,7 +20,7 @@
 - **项目规范**：`AGENTS.md` + `docs/standards/`（目录与命名、文档与版本、工程、安全与隐私、多 Agent 协作、品牌与发布）。
 - **反代模块不在本仓库**：反代模块已独立为私有仓库（私人自用，不对外公开），并完成独立 Android App（用户 2026-12-22 反馈真机验证成功）；其代码、契约、上游调研、验证资料、实现细节与素材均不在本仓库，不随本体发布。本仓库只保留抽象的“可插拔 AI 接口”设计。
 - **实际进度（2026-12-23）**：本体软件 `server/`、`android/`、`desktop/`、`firmware/` 仍未开工，为占位 README；下一步 S1 内容底座（契约、服务端骨架、双库/出处簿/把关台/录入管线）。打印机硬件 **2027-01-25 后**开工。
-- **介绍网页**：v0.1 已审批并发布；v0.2 文案已同步新设计（**星空 UI 设计沿用 v0.1，不改**），效果图 `website/preview/desktop-v0.2.png`（1440×4100）与 `mobile-v0.2.png`（600×6200）**待用户审核**，通过后提交并推送。
+- **介绍网页**：v0.1 已审批并发布；v0.2 文案已同步新设计（**星空 UI 设计沿用 v0.1，不改**），效果图 `website/preview/desktop-v0.2.png`（1440×4100）与 `mobile-v0.2.png`（600×6200）于 2026-12-23 获用户审核通过并已推送（commit `8d35976`），GitHub Pages 线上已验证包含 v0.2 文案。
 - **视觉风格**：程序 UI（Android、Windows 控制中心等）沿用介绍网页的星空风格；知识树与星图合并为知识星图的树视图/星图视图。
 - **变更记录**：[CHANGELOG.md](CHANGELOG.md)；本次全量文档更新见 [PLAN-20261223-本体设计方案定稿与全量文档更新.md](docs/plans/PLAN-20261223-本体设计方案定稿与全量文档更新.md)。
 
@@ -73,7 +73,7 @@ Q1/
 | [docs/architecture/tech-roadmap-v1.0.md](docs/architecture/tech-roadmap-v1.0.md) | 技术路线图 v1.0：技术栈、数据契约、关键流程、实施路线、评测与风险 |
 | [docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md) | A 级权威来源核对锚点候选清单（待用户审核） |
 | [docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md) | 品牌、产品命名体系、声明、MIT、GitHub 发布、Pages、UI 审批 |
-| [website/README.md](website/README.md) | 介绍网页说明与效果图（v0.2 文案待审；v0.1 已发布） |
+| [website/README.md](website/README.md) | 介绍网页说明与效果图（v0.2 已审核并推送；v0.1 已发布） |
 | [CHANGELOG.md](CHANGELOG.md) | 变更日志 |
 
 ## 开源许可

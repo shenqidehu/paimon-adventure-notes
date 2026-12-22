@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 · 介绍网页（v0.2 文案同步，星空 UI 沿用 v0.1）
 
-- 状态：**待用户审核效果图（2026-12-23）**；审核通过后再推送 GitHub / GitHub Pages
+- 状态：**已获用户审核通过（2026-12-23 用户回复“推送”）并已推送 GitHub / GitHub Pages**
 - 日期：2026-12-23
 - 发布者：提瓦特闪光
 - 许可：MIT（见根目录 [LICENSE](../LICENSE)）
@@ -11,7 +11,7 @@
 - GitHub Pages：https://shenqidehu.github.io/paimon-adventure-notes/
 - 仓库：https://github.com/shenqidehu/paimon-adventure-notes
 - Pages 入口：仓库根目录 `index.html`（与 `website/index.html` 保持同步）
-- 当前线上版本：v0.1（2026-12-21 审批并发布）；v0.2 文案已写入本地，待审核后推送
+- 当前线上版本：v0.2（2026-12-23 审核通过并推送，commit `8d35976`；GitHub Pages 线上已验证包含 v0.2 文案）
 
 ## 声明
 
@@ -27,7 +27,7 @@
 - 架构区块同步：Android 手账（知识星图、万卷库、卷轴工坊、回响、批阅台、问派蒙）；Windows 服务端 + 控制中心（知识库/题库双底座、出处簿与把关台、任务队列、批阅与打印任务）；可插拔 AI 接口与模型服务不变。
 - 开源区块与页脚标注 v0.2 文案同步（星空 UI 沿用 v0.1），声明保留。
 
-## 效果图（v0.2，待审核）
+## 效果图（v0.2，已审核）
 
 | 设备 | 文件 | 尺寸 |
 | --- | --- | --- |
@@ -49,8 +49,8 @@
 
 直接用浏览器打开 `website/index.html` 或根目录 `index.html`；效果图在 `website/preview/`。
 
-## 审核与推送
+## 审核与推送（已完成）
 
-1. 用户查看 `desktop-v0.2.png`、`mobile-v0.2.png` 并明确通过。
-2. 通过后：提交本仓库全部新内容（设计/需求/路线图/架构/技术路线图/规范/README/AGENTS/CHANGELOG/网页与效果图），推送 GitHub `main`；GitHub Pages 自动更新。
-3. 未通过：按反馈改文案，重截图再审；不改星空 UI 设计。
+1. 用户 2026-12-23 审核效果图并回复“推送”。
+2. 已提交本仓库全部新内容（26 个文件：设计/需求/路线图/架构/技术路线图/规范/README/AGENTS/CHANGELOG/网页与效果图），commit `8d35976`，推送 GitHub `main`。
+3. GitHub Pages 已更新，线上页面验证包含“万卷库”“卷轴工坊”“v0.2 文案同步”等 v0.2 文案。
