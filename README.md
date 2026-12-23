@@ -60,13 +60,15 @@ Q1/
 │   ├── architecture/           # 架构总览 v0.6、技术路线图 v1.2
 │   ├── adr/                    # ADR-0001～0009（V3 规划、AI 配置/记忆、项目级基线决策）
 │   ├── plans/                  # 阶段计划、任务卡（TASK-S1-D1）、STATUS.md 进度台账、START-HERE.md 开工入口
-│   └── research/               # 公开调研与来源锚点；intake/ 与 sources/ 仅本地且不入库
+│   └── research/               # 公开调研与来源锚点；intake/ 与 sources/ 为旧本地资料目录（不入库）
 ├── website/                    # 介绍网页源码、README、preview/ 效果图
 ├── shared/                     # 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md）
 ├── server/ android/ desktop/ firmware/   # 后续模块（当前占位 README）
 ├── tools/                      # check_links.py、check_env.py、research/kebiao/ 课标脚本
 └── .tools/ .cache/ .dsh-highres-vision/  # 本地缓存（不入库）
 ```
+
+> **用户资料目录（仓库外，2026-12-24 约定）**：本机 `D:\归档\资料` 是用户搜集资料与以后初步新资料的默认存放处，仅本地、只读、不入库；现有 2026 版 5·3 高中同步物理选必一（主书/答案册/疑难破/增分测评卷）与 2026 版 53 高中知识清单（数学）PDF。详见 [规范 01](docs/standards/01-directory-and-naming.md) 第 6 节与 [STATUS](docs/plans/STATUS.md)。
 
 ## 文档索引
 
@@ -91,6 +93,7 @@ Q1/
 | [docs/plans/TASK-S1-D1.md](docs/plans/TASK-S1-D1.md) | 首日五张自包含任务卡（环境骨架、health/capabilities、SQLite 迁移、契约首批、冒烟测试） |
 | [docs/plans/PLAN-20261224-开工前文档规范与交接准备.md](docs/plans/PLAN-20261224-开工前文档规范与交接准备.md) | 开工前文档、规范与交接准备记录（含验证结果） |
 | [docs/plans/PLAN-20261224-文档修订与错误检查.md](docs/plans/PLAN-20261224-文档修订与错误检查.md) | 推送前文档修订与错误检查记录（过时引用、契约、Markdown、README、忽略规则） |
+| [docs/plans/PLAN-20261224-资料目录约定与归档说明.md](docs/plans/PLAN-20261224-资料目录约定与归档说明.md) | 用户资料目录约定（本机 `D:\归档\资料`，新资料默认存放、只读、不入库）与现有资料只读清单 |
 | [docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md) | A 级权威来源核对锚点候选清单（待用户审核） |
 | [docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md) | 品牌、产品命名体系、声明、MIT、GitHub 发布、Pages、UI 审批 |
 | [website/README.md](website/README.md) | 介绍网页说明与效果图（v0.3 文案已审核并推送；v0.1/v0.2 历史） |

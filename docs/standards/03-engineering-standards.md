@@ -41,7 +41,7 @@ Python 运行环境：基线 3.12，本机实测 3.12.10；项目使用仓库根
 
 - 配置只放环境变量或 `.env.local`（被忽略）；`.env.example` 只放占位符。
 - 真实密钥不入库、不进日志、不进截图、不进文档；本机凭据只允许运行期读取到内存。
-- 用户素材与课标原文仅本地保存（`docs/research/intake/`、`docs/research/sources/` 整体被忽略）。
+- 用户素材与课标原文仅本地保存：新资料根目录为本机 `D:\归档\资料`（仓库外，只读、不入库）；旧资料在 `docs/research/intake/`、`docs/research/sources/`（整体被忽略）。程序与脚本只读访问资料目录，默认输出/派生文件写到 `.cache/` 或任务指定目录，路径不写死进公开代码。
 
 ## 5. 测试与质量
 
@@ -57,6 +57,6 @@ Python 运行环境：基线 3.12，本机实测 3.12.10；项目使用仓库根
 - **不自动 commit/push**（除非用户明确要求；本次公开发布已获批准）。
 - 提交信息：Conventional Commits，如 `feat(server): add question bank schema`、`docs(standards): update release rules`。
 - 分支：`main` 稳定；`feat/<scope>`、`fix/<scope>`、`docs/<scope>`；小步提交。
-- 不提交：`.env.local`、真实凭据、`.tools/`、`.cache/`、`.dsh-highres-vision/`、`docs/research/intake/`、`docs/research/sources/`、`server/data/`、`*.db`/`*.db-wal`/`*.db-shm`、构建产物、反代模块文件、大文件。
+- 不提交：`.env.local`、真实凭据、`.tools/`、`.cache/`、`.dsh-highres-vision/`、`docs/research/intake/`、`docs/research/sources/`、`D:\归档\资料` 中的任何文件（仓库外，禁止复制进仓库）、`server/data/`、`*.db`/`*.db-wal`/`*.db-shm`、构建产物、反代模块文件、大文件。
 - `.gitignore` 已覆盖上述内容；推送前运行 `git -c core.quotepath=false ls-files --others --exclude-standard` 与隐私扫描。
 - 提交前确认任务卡状态、[STATUS.md](../plans/STATUS.md) 与 [CHANGELOG.md](../../CHANGELOG.md) 已更新。

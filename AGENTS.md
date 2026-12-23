@@ -26,6 +26,7 @@
 | `docs/adr/` | 架构决策记录（ADR） | Lead |
 | `docs/plans/` | 阶段计划、任务卡（TASK-*）、进度台账 STATUS.md、开工入口 START-HERE.md | Lead（STATUS 仅 Lead 更新） |
 | `docs/research/` | 公开调研；`intake/`、`sources/` 仅本地保留且不入库 | 调研任务负责人；原始资料只读 |
+| `D:\归档\资料`（仓库外） | **新资料根目录**：用户搜集与后续初步的新资料默认放这里；仅本地、只读、不入库（详见规范 01 第 6 节） | 用户放置；Agent 只读，不改写/不移动/不删除 |
 | `website/` | 介绍网页正式版与效果图 | 网页/设计任务负责人 |
 | `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md；S1 起落 JSON Schema/OpenAPI） | 契约任务负责人 |
 | `server/`、`android/`、`desktop/`、`firmware/` | 本体模块（截至 2026-12-24 占位 README；`server/` 2026-12-25 开工，其余按路线图） | 对应模块负责人 |
@@ -39,8 +40,8 @@
 1. **不创建 git commit、不 push**，除非用户明确要求（本次发布已获用户批准）。
 2. **密钥不入库、不进日志、不进截图、不进文档**。真实密钥只从环境变量或本机凭据运行期读取；仓库只放 `.env.example` 占位符。客户端本地 API 密钥存设备加密凭据（Windows 凭据管理器/Android Keystore），不写日志、不上传服务端；官方实例主库签名密钥只从部署环境注入。
 3. **子 Agent 只写任务卡指定的目录/文件**；不改 `AGENTS.md`、`docs/standards/`、他人负责的文件；发现问题写“建议”。
-4. **原始资料只读**：`docs/research/sources/`、`docs/research/intake/` 中的原始文件不改写；这两个目录**整体不入库**（`.gitignore` 已忽略）。
-5. **敏感素材仅本地**：用户上传的试卷含姓名/班级等个人信息，只用于本地评测，不上传第三方、不放入公开仓库/文档/截图。用户上传或搜集的未授权扫描件可用于个人学习（本地/个人库），但不得进入公开仓库、公开网页与公开构建，不对外分发。
+4. **原始资料只读**：本机新资料根目录 `D:\归档\资料`（仓库外，仅本地，不入库；用户以后初步的新资料都放这里）以及旧目录 `docs/research/sources/`、`docs/research/intake/` 中的原始文件不改写、不移动、不重命名、不覆盖；旧目录**整体不入库**（`.gitignore` 已忽略）。需要派生/脱敏/切图时写到 `.cache/` 或任务指定输出目录，不写回资料目录。
+5. **敏感素材仅本地**：用户上传的试卷含姓名/班级等个人信息，只用于本地评测，不上传第三方、不放入公开仓库/文档/截图。用户上传或搜集的未授权扫描件/教辅电子版（含 `D:\归档\资料` 下的 PDF）可用于个人学习（本地/个人库），但不得进入公开仓库、公开网页与公开构建，不对外分发；公开文档只写摘要与来源，不贴原文、原图或下载链接。
 6. **契约先行**：跨模块接口先写进 `shared/` 再实现；实现与测试以契约为准。
 7. **先验证再汇报**：运行测试/命令并给出真实输出摘要；失败就写失败原因与下一步。
 8. **中文文档**；代码标识符、命令、日志保持原文。
@@ -76,6 +77,8 @@ python --version                          # 3.12
 python tools/check_links.py               # Markdown 相对链接检查
 .\.venv\Scripts\python.exe tools/check_env.py   # 开工环境自检（只读、不联网）
 .\.venv\Scripts\python.exe -m pytest server/tests -q   # S1 起：离线测试
+# 用户资料（仅本地、只读；新资料默认放这里，不入库）
+Get-ChildItem -LiteralPath 'D:\归档\资料'
 # 课标研究脚本（原始课标仅本地，不入库）
 python tools/research/kebiao/query_kebiao.py math
 ```
@@ -100,6 +103,7 @@ python tools/research/kebiao/query_kebiao.py math
 - 首日任务卡：[docs/plans/TASK-S1-D1.md](docs/plans/TASK-S1-D1.md)
 - 开工前文档规范与交接准备计划：[docs/plans/PLAN-20261224-开工前文档规范与交接准备.md](docs/plans/PLAN-20261224-开工前文档规范与交接准备.md)
 - 来源锚点：[docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md)
+- 用户资料根目录（仓库外、仅本地、只读、不入库）：`D:\归档\资料`（约定见 [规范 01](docs/standards/01-directory-and-naming.md) 第 6 节；现状见 [STATUS](docs/plans/STATUS.md)）
 - 品牌与发布规范：[docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md)
 - 介绍网页：[website/](website/README.md)（根目录 `index.html` 为 Pages 入口）
 - 发布计划：[docs/plans/PLAN-20261221-公开发布.md](docs/plans/PLAN-20261221-公开发布.md)

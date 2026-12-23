@@ -47,7 +47,7 @@
 
 ## 4. 发布前检查清单
 
-1. `git status` 检查变更范围；不提交 `.env.local`、真实密钥、`docs/research/intake/`、`docs/research/sources/`、`.tools/`、`.dsh-highres-vision/`、`__pycache__/`。
+1. `git status` 检查变更范围；不提交 `.env.local`、真实密钥、`docs/research/intake/`、`docs/research/sources/`、`.tools/`、`.dsh-highres-vision/`、`__pycache__/`；本机资料目录 `D:\归档\资料` 在仓库外，任何文件不得复制进仓库或暂存区。
 2. **主仓库不含反代模块**：无反代模块代码、无其契约、无上游调研/适配/验证资料、无反代素材；无上游名称、内部端口、模型清单、密钥变量名。
 3. 根目录有 `LICENSE`（MIT）、`README.md`（品牌/发布者/许可/声明/官网入口/当前状态）、`CHANGELOG.md`。
 4. 网页包含无关声明与 MIT/发布者署名；`index.html` 与 `website/index.html` 同步。

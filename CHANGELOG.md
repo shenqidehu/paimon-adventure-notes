@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### Added（2026-12-24，第五轮：用户资料目录约定）
+
+- 约定本机 `D:\归档\资料`（仓库外）为**用户资料根目录**：用户搜集的资料与以后初步的新资料默认都放这里；仅本地、只读、不入库、不对外分发。写入 [AGENTS.md](AGENTS.md) 硬规则 4/5 与目录速查、[规范 01](docs/standards/01-directory-and-naming.md) 第 1/3/6 节、[规范 03](docs/standards/03-engineering-standards.md)、[规范 04](docs/standards/04-security-and-privacy.md)、[规范 07](docs/standards/07-brand-and-release.md)、[README.md](README.md)、[STATUS.md](docs/plans/STATUS.md)。
+- 只读核实资料目录现状：5 个 PDF、约 1.46 GB——2026 版 5·3 高中同步物理选必一（主书 117 页 / 答案册 89 页 / 疑难破 78 页 / 增分测评卷 25 页）与 2026 版 53 高中知识清单（数学，552 页）。未改动、未复制资料文件。
+- 计划 [PLAN-20261224-资料目录约定与归档说明.md](docs/plans/PLAN-20261224-资料目录约定与归档说明.md)。
+
+### Changed（2026-12-24，第五轮：用户资料目录约定）
+
+- 旧仓库内资料目录 `docs/research/intake/`、`docs/research/sources/` 保留现状（被 `.gitignore` 忽略，仍不入库）；新资料不再放入仓库内。
+- 派生/脱敏/切图/OCR 输出写 `.cache/` 或任务指定目录，不写回资料目录；公开文档只写摘要与来源定位，不贴原文、原图或下载链接。
+
 ### Fixed（2026-12-24，第四轮：文档修订与错误检查）
 
 - 过时版本引用：[需求 v1.5](docs/product/requirements-v1.5.md) 8A 节“设计方案 v0.4 第 12 节”改为 [设计方案 v0.5](docs/product/design-proposal-v0.5.md) 第 12 节；[规范 07](docs/standards/07-brand-and-release.md) 命名细节改引设计方案 v0.5 第 1 节；[课标研究](docs/product/research-kebiao-53-v1.1.md) 关联补现行基线、第 9 节改引 v0.5 第 9 节（注明内容沿用 v0.3）；[路线图 v1.4](docs/product/roadmap-v1.4.md) 已完成事项规范清单改为“01–06、07”并补第三轮开工准备条目。
