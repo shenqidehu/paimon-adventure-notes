@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 — 本体设计方案 v0.3（定稿）
 
-- 状态：accepted（定稿，2026-12-23；正式需求、架构、路线图、规范已同步更新）
+- 状态：superseded（已被 [design-proposal-v0.4.md](design-proposal-v0.4.md) 取代，保留历史）
 - 日期：2026-12-23
 - 负责人：Lead
 - 前一版：[design-proposal-v0.2.md](design-proposal-v0.2.md)（已取代）

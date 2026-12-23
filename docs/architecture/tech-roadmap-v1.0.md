@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 — 技术路线图 v1.0
 
-- 状态：accepted
+- 状态：superseded（已被 [tech-roadmap-v1.1.md](tech-roadmap-v1.1.md) 取代，保留历史）
 - 日期：2026-12-23
 - 负责人：Lead
 - 关联：[本体设计方案 v0.3（定稿）](../product/design-proposal-v0.3.md)、[需求规格 v1.3](../product/requirements-v1.3.md)、[路线图 v1.2](../product/roadmap-v1.2.md)、[架构总览 v0.4](overview.md)

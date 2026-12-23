@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 — 项目总体规划 v1.2
 
-- 状态：accepted（取代 [roadmap-v1.1.md](roadmap-v1.1.md)，旧版保留为历史，硬件方案细节仍可参考）
+- 状态：superseded（已被 [roadmap-v1.3.md](roadmap-v1.3.md) 取代，保留历史；硬件方案细节仍可参考）
 - 日期：2026-12-23
 - 负责人：Lead
 - 关联：[需求规格 v1.3](requirements-v1.3.md)、[本体设计方案 v0.3（定稿）](design-proposal-v0.3.md)、[架构总览 v0.4](../architecture/overview.md)、[技术路线图 v1.0](../architecture/tech-roadmap-v1.0.md)

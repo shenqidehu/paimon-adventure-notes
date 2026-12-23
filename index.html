@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>派蒙的冒险笔记 · 把每一道错题，变成冒险笔记里的星图</title>
-<meta name="description" content="派蒙的冒险笔记（Paimon's Adventure Notes）——知识库+题库双底座，知识星图（知识树+星图）、万卷库题型卡、卷轴工坊组卷打印、回响四阶重做、批阅台与问派蒙。发布者：提瓦特闪光 · MIT 开源。本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材。">
+<meta name="description" content="派蒙的冒险笔记（Paimon's Adventure Notes）——知识库+题库双底座，知识星图（知识树+星图）、万卷库题型卡、卷轴工坊组卷打印、回响四阶重做、批阅台与核心 AI Agent 问派蒙（随时解释文本、增补知识、本地 API）；无账号本地可用、数据包随版本更新。发布者：提瓦特闪光 · MIT 开源。本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材。">
 <meta property="og:title" content="派蒙的冒险笔记 · 知识星图与万卷库">
-<meta property="og:description" content="把每一道错题，变成冒险笔记里的星图。知识星图、万卷库、卷轴工坊、回响、批阅台与问派蒙。Android + Windows + 可剥离 AI 网关，MIT 开源。">
+<meta property="og:description" content="把每一道错题，变成冒险笔记里的星图。知识星图、万卷库、卷轴工坊、回响、批阅台与核心 AI Agent 问派蒙；无账号本地可用、可配自己的 API、数据包随版本更新。Android + Windows + 可插拔 AI，MIT 开源。">
 <meta property="og:type" content="website">
 <style>
 :root{
@@ -261,7 +261,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     <div class="hero-copy">
       <p class="eyebrow">Paimon's Adventure Notes</p>
       <h1>把每一道错题，<br>变成冒险笔记里的星图。</h1>
-      <p class="lead">拍下整页试卷，自动切题、识别公式与手写；题目与知识一起长成<b>知识星图</b>——知识树作骨、星座连线作脉；<b>万卷库</b>把同类题整理成题型卡，<b>卷轴工坊</b>按错题与新题组卷打印，<b>批阅台</b>按高考标准逐点批改，<b>回响</b>陪你四阶重做，<b>问派蒙</b>随时拆题、改笔记、理体系。</p>
+      <p class="lead">拍下整页试卷，自动切题、识别公式与手写；题目与知识一起长成<b>知识星图</b>——知识树作骨、星座连线作脉；<b>万卷库</b>把同类题整理成题型卡，<b>卷轴工坊</b>按错题与新题组卷打印，<b>批阅台</b>按高考标准逐点批改，<b>回响</b>陪你四阶重做；<b>问派蒙</b>是随时在线的核心 AI Agent，划词解释文本、增补知识、拆题改笔记；无账号也能本地用，接上自己的 API 就行。</p>
       <div class="actions">
         <a class="btn btn-primary" href="#features">翻开笔记 <span aria-hidden="true">→</span></a>
         <a class="btn btn-ghost" href="#opensource">了解开源</a>
@@ -366,7 +366,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
 
       <div class="float-card fc-1"><span class="k">TODAY · 今日星图</span><span class="v">3 道待巩固</span><span class="s"> · 平面向量</span></div>
       <div class="float-card fc-2"><span class="k">KNOWLEDGE STAR</span><span class="v">知识星图</span><span class="s"> · 平面向量 · 12 星点 / 4 张题型卡</span></div>
-      <div class="float-card fc-3"><span class="k">QUESTION TYPE</span><span class="v">动量守恒题型卡</span><span class="s"> · 典型题 + 变式 6 道</span></div>
+      <div class="float-card fc-3"><span class="k">ASK PAIMON · 问派蒙</span><span class="v">随时解释文本</span><span class="s"> · 增补知识 · 划词即问</span></div>
     </div>
   </section>
 
@@ -376,7 +376,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     <div class="section-head">
       <p class="eyebrow">What's inside</p>
       <h2>一本会自己整理错题的冒险笔记</h2>
-      <p>从一张试卷照片开始，长成知识树与星图合一的<b>知识星图</b>；在<b>万卷库</b>看题型卡，去<b>卷轴工坊</b>组卷打印，用<b>批阅台</b>按高考标准批改、在<b>回响</b>里四阶重做。首期覆盖数学与物理，其他科目后续适配。</p>
+      <p>从一张试卷照片开始，长成知识树与星图合一的<b>知识星图</b>；在<b>万卷库</b>看题型卡，去<b>卷轴工坊</b>组卷打印，用<b>批阅台</b>按高考标准批改、在<b>回响</b>里四阶重做；<b>问派蒙</b>随时解释文本、增补知识。首期覆盖数学与物理，其他科目后续适配。</p>
     </div>
     <div class="grid">
       <article class="card">
@@ -417,14 +417,14 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
       </article>
       <article class="card">
         <div class="num">07</div>
-        <h3>批阅台与问派蒙</h3>
-        <p>手写答卷拍照，按高考评分细则逐采分点批改，指出错误与不规范处，解析卡标出体现的知识点；问派蒙全局随叫随到，改笔记、出变式、理体系。</p>
+        <h3>批阅台与核心 AI Agent 问派蒙</h3>
+        <p>手写答卷拍照，按高考评分细则逐采分点批改，解析卡标出体现的知识点；问派蒙随叫随到，划词解释文本、增补知识、改个人笔记、出变式、理体系；总库改动走把关台。</p>
         <span class="tag tag-plan">规划中</span>
       </article>
       <article class="card">
         <div class="num">08</div>
-        <h3>可插拔 AI 接口</h3>
-        <p>OpenAI 兼容、多模型可切换、本机/局域网优先；AI 网关为独立仓库/独立组件，不随本体发布，可整体替换或移除。</p>
+        <h3>可插拔 AI 与本地 API</h3>
+        <p>OpenAI 兼容、多模型可切换；未连接服务端或无账号也能配置自己的 API 直接调用问派蒙与本地 AI；已连接可选本地或服务端 AI 配置；不预置模型与密钥，网关独立可替换。</p>
         <span class="tag tag-plan">独立组件</span>
       </article>
     </div>
@@ -435,33 +435,33 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
   <section id="roadmap" class="wrap section">
     <div class="section-head">
       <p class="eyebrow">Roadmap</p>
-      <h2>按时间表推进的三段冒险</h2>
-      <p>软件现在开工；打印机硬件等 2027-01-25 之后动手。日期为估算，按实际进度滚动修订。</p>
+      <h2>从定稿到 V3 的冒险计划</h2>
+      <p>2026-12-25 正式开工；打印机硬件等 2027-01-25 之后动手。日期为估算，按实际进度滚动修订。</p>
     </div>
     <div class="roadmap">
       <div class="milestone gold">
-        <div class="when"><span>2026-12-23 · 设计定稿</span></div>
+        <div class="when"><span>2026-12-24 · V3 规划定稿</span></div>
         <div class="node"></div>
-        <h3>双库与三大板块定稿</h3>
-        <p>本体设计方案 v0.3、需求 v1.3、路线图 v1.2、技术路线图 v1.0 落地；知识星图、万卷库、卷轴工坊、回响、批阅台与问派蒙定名；网页沿用星空 UI。</p>
+        <h3>单服务端与问派蒙 AI Agent</h3>
+        <p>V3 规划通过：单一电脑服务端、官方主库数据包随版本分发、自建服务端导出导入、无账号本地可用、本地 API、客户端 Agent；2026-12-25 正式开工。</p>
       </div>
       <div class="milestone">
         <div class="when"><span>2027-01-13 · 内容底座（估算）</span></div>
         <div class="node"></div>
         <h3>S1：双库、出处簿与把关台</h3>
-        <p>知识库/题库、出处簿、人工审核、录入管线与教学路径（物理跳过必修三）；接着做数学平面向量与物理选必一全册样板。</p>
+        <p>2026-12-25 开工：知识库/题库、出处簿、人工审核、录入管线与教学路径（物理跳过必修三）；接着做数学平面向量与物理选必一全册样板。</p>
       </div>
       <div class="milestone gold">
         <div class="when"><span>2027-01-25 · 硬件开工</span></div>
         <div class="node"></div>
         <h3>58mm 便携打印机</h3>
-        <p>成品热敏模组 + ESP32-S3 + 电池 + BLE 起步；预留 WiFi 与云端 API，规划断联后的 OCR 与基础错题打印。</p>
+        <p>成品热敏模组 + ESP32-S3 + 电池 + BLE 起步；服务端打印控制与客户端基础设置先行，预留 WiFi 与云端 API，规划断联后的 OCR 与基础错题打印。</p>
       </div>
       <div class="milestone">
         <div class="when"><span>2027-03-17 · 三大板块闭环（估算）</span></div>
         <div class="node"></div>
         <h3>S3：全链路可跑</h3>
-        <p>知识星图、万卷库、卷轴工坊、回响四阶、批阅台、问派蒙；一阶段小功能热身小练、星卡、冒险沙漏；软件继续迭代至 v1.0。</p>
+        <p>知识星图、万卷库、卷轴工坊、回响四阶、批阅台、核心 AI Agent 问派蒙；一阶段小功能热身小练、星卡、冒险沙漏；随后 V3.1–V3.4：本地独立、账号直连、电脑服务端完整版（打印控制、客户端 Agent、数据包导出导入）、扩展。</p>
       </div>
     </div>
   </section>
@@ -471,33 +471,33 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
   <section id="architecture" class="wrap section">
     <div class="section-head">
       <p class="eyebrow">Architecture</p>
-      <h2>三块积木，彼此独立</h2>
-      <p>客户端只认 OpenAI 兼容接口；网关可整体剥离；打印机硬件是独立阶段，不阻塞软件。</p>
+      <h2>一套数据底座，多端直连</h2>
+      <p>客户端直通所连接的服务端；未连接/无账号也能用本地档案与自己的 API；AI 接口可插拔，打印机硬件是独立阶段。</p>
     </div>
     <div class="arch">
       <div class="arch-row">
         <div class="arch-node">
           <div class="k">ANDROID APP</div>
           <h3>随身冒险手账</h3>
-          <p>拍照录入、切题校对、知识星图（知识树 + 星图）、万卷库题型卡、卷轴工坊组卷打印、回响四阶、批阅台、问派蒙；本地按账户保存，离线可用。</p>
+          <p>拍照录入、切题校对、知识星图、万卷库题型卡、卷轴工坊组卷打印、回响四阶、批阅台；问派蒙随时解释文本、增补知识；本地档案无账号可用，本地 API 配置未连接也能调用；本地按账户保存，离线可用。</p>
         </div>
         <div class="arch-node">
           <div class="k">WINDOWS</div>
           <h3>服务端 + 全设备控制中心</h3>
-          <p>常驻家中电脑：知识库与题库双底座、出处簿与把关台、任务队列、批阅与打印任务、模型配置、设备状态、备份。</p>
+          <p>常驻家中电脑：知识库与题库双底座、出处簿与把关台、账号与共享、打印机控制、客户端 Agent 管理、主库数据包定时更新、导出导入与备份；官方服务端可推送主库，自建实例不能。</p>
         </div>
       </div>
       <div class="arch-arrow">OpenAI 兼容 · baseUrl + token</div>
       <div class="arch-node arch-plugin">
         <div class="k">PLUGGABLE AI · 外部独立组件</div>
         <h3>可插拔 AI 接口</h3>
-        <p>本体通过 OpenAI 兼容接口调用；AI 网关为独立仓库/独立组件，不随本仓库发布，可整体替换或移除；本仓库不包含反代代码。</p>
+        <p>本体通过 OpenAI 兼容接口调用；问派蒙与本地 AI 可用客户端自己设置的 API（未连接/无账号也可用），已连接可选服务端 AI 配置；不预置模型与密钥；AI 网关独立可替换，本仓库不包含反代代码。</p>
       </div>
       <div class="arch-arrow">OpenAI 兼容 · 凭据由用户配置</div>
       <div class="arch-node">
         <div class="k">MODEL SERVICE · 用户配置</div>
         <h3>模型服务</h3>
-        <p>用户配置的模型服务，本地/局域网优先；云端与本地模型只留接口，默认不出局域网。</p>
+        <p>用户自行配置的模型服务：本地/局域网优先，也可显式配置云端 API；密钥存设备加密凭据，不上传服务端；首次/切换云端提示出网。</p>
       </div>
     </div>
   </section>
@@ -515,7 +515,8 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
           <span class="pill">MIT License</span>
           <span class="pill">发布者 · 提瓦特闪光</span>
           <span class="pill">Android + Windows</span>
-          <span class="pill">可剥离 AI 网关</span>
+          <span class="pill">问派蒙 AI Agent</span>
+          <span class="pill">本地 API</span>
         </div>
         <a class="btn btn-primary" href="https://github.com/shenqidehu/paimon-adventure-notes" rel="noopener">在 GitHub 查看 <span aria-hidden="true">↗</span></a>
       </div>
@@ -523,7 +524,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
         <div class="mit">MIT</div>
         <div class="who">派蒙的冒险笔记</div>
         <div class="small">Copyright (c) 2026 提瓦特闪光</div>
-        <div class="small gh">Paimon's Adventure Notes · v0.2 文案同步</div>
+        <div class="small gh">Paimon's Adventure Notes · v0.3 文案同步</div>
       </div>
     </div>
   </section>
@@ -534,7 +535,7 @@ footer{position:relative;z-index:1;margin-top:36px;border-top:1px solid rgba(124
     <div><b>派蒙的冒险笔记</b> · Paimon's Adventure Notes · © 2026 提瓦特闪光 · MIT License</div>
     <div>非官方同人风格项目 · 与原神、米哈游及其关联公司无关 · 不使用官方素材</div>
   </div>
-  <div class="wrap"><span class="draft-note">v0.2 · 2026-12-23 文案同步（星空 UI 沿用 v0.1）· MIT License · 原创视觉与文案</span></div>
+  <div class="wrap"><span class="draft-note">v0.3 · 2026-12-24 文案同步（星空 UI 沿用 v0.1，不改风格）· MIT License · 原创视觉与文案</span></div>
 </footer>
 </body>
 </html>
