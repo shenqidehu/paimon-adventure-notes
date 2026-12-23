@@ -12,7 +12,7 @@
 | 日期 | 2026-12-24 准备日；**2026-12-25 正式开工** |
 | 阶段 | S1 内容底座（2026-12-25 ~ 2027-01-13，约 3 周） |
 | 阶段状态 | 准备就绪、未开工（`server/`、`android/`、`desktop/`、`firmware/` 仍为占位 README） |
-| 最新提交 | 见 `git log --oneline -1`（2026-12-24 第四轮文档修订；推送记录提交另见 git log） |
+| 最新提交 | `473b201`（2026-12-24 第四轮文档修订）；推送记录提交见 `git log --oneline -1` |
 | 设计基线 | 需求 v1.5 / 设计方案 v0.5 / 路线图 v1.4 / 架构总览 v0.6 / 技术路线图 v1.2 / V3 契约草案 + AI 契约草案 / ADR-0001～0009 |
 | 下一个任务 | `TASK-S1-D1-01` 环境自检与仓库骨架 |
 | 阻塞 | 无 |
@@ -93,6 +93,7 @@ S2 样板内容与全链路、S3 基础 AI 配置/记忆/基线加载、V3.1–V
 - **完成摘要**：推送前复核现行文档，修复过时版本引用、历史文档状态、契约字段/错误码冲突、Markdown 表格错误、模块 README 旧技术栈与旧链接；补运行期 SQLite 忽略规则。网页 HTML 未改。
 - **产出文件**：新增 `docs/plans/PLAN-20261224-文档修订与错误检查.md`；修改 `docs/product/requirements-v1.1.md`、`requirements-v1.2.md`、`requirements-v1.5.md`、`research-kebiao-53-v1.1.md`、`roadmap-v1.4.md`、`docs/standards/01-directory-and-naming.md`、`03-engineering-standards.md`、`07-brand-and-release.md`、`docs/adr/ADR-0001～0006`、`shared/contracts-v3.md`、`shared/contracts-ai-v3.md`、`android/README.md`、`desktop/README.md`、`firmware/README.md`、`website/README.md`、`docs/plans/TASK-S1-D1.md`、`docs/plans/PLAN-20261224-开工前文档规范与交接准备.md`、`.gitignore`、`README.md`、`CHANGELOG.md`。
 - **验证**：`.cache/md_check.py`（临时脚本）→ 62 个 Markdown 文件 0 问题；`python tools/check_links.py` → `checked 586 relative links in 62 markdown files`；`.\.venv\Scripts\python.exe tools/check_env.py` → 通过 12 / 警告 1 / 失败 0（警告为未提交改动，预期）；`git diff --check` 通过；`git diff -- website/index.html index.html` 为空。
+- **推送**：`473b201` 已推送 `origin main`（`1215874..473b201`）；`git ls-remote origin refs/heads/main` 返回 `473b201fd305d3d8284b4debb7d804ba1ea45e83`。网页 HTML 未改，Pages 内容不变。
 - **未决问题与风险**：无。
 - **下一步**：`TASK-S1-D1-01`（2026-12-25 开工）；新对话从 [START-HERE](START-HERE.md) 开始。
 - **环境变化**：无。
@@ -102,6 +103,6 @@ S2 样板内容与全链路、S3 基础 AI 配置/记忆/基线加载、V3.1–V
 - **完成摘要**：新增规范 06（新会话开工与交接）、STATUS、START-HERE、首日任务卡 TASK-S1-D1；统一规范 03 的目录布局/测试框架与开工计划的冲突，清理规范与 README 的过时引用；新增 `tools/check_env.py`，创建 `.venv` 并装好运行时与开发依赖。网页未改，未创建提交。
 - **产出文件**：新增 `docs/standards/06-session-startup-and-handoff.md`、`docs/plans/STATUS.md`、`docs/plans/START-HERE.md`、`docs/plans/TASK-S1-D1.md`、`tools/check_env.py`、`docs/plans/PLAN-20261224-开工前文档规范与交接准备.md`；修改 `AGENTS.md`、`README.md`、`CHANGELOG.md`、`docs/standards/README.md`、`01`、`02`、`03`、`04`、`05`、`docs/plans/PLAN-20261225-正式开工.md`、`shared/README.md`、`server/README.md`。
 - **验证**：`.\.venv\Scripts\python.exe tools/check_env.py` → 通过 12 / 警告 1 / 失败 0（警告为工作区有未提交改动，预期）；`python tools/check_links.py` → `checked 533 relative links in 61 markdown files`；`git diff --check` 通过；`git diff -- website/ index.html` 为空；`git status` 显示本轮新增/修改文件（未提交）。
-- **未决问题与风险**：无阻塞；本轮改动未提交，新对话先看 `git status --short`，不要覆盖。
+- **未决问题与风险**：无阻塞；本轮改动已于 2026-12-24 第四轮随 `473b201` 提交推送。
 - **下一步**：`TASK-S1-D1-01`（见 [TASK-S1-D1.md](TASK-S1-D1.md)）。
 - **环境变化**：创建 `.venv/`（已 gitignore），安装 fastapi 0.168.4、uvicorn 0.58.0、pydantic 2.14.4、pytest 9.2.0、httpx 0.29.0、jsonschema 4.26.0、ruff 0.17.8 及其传递依赖；系统 Python 未改动。
