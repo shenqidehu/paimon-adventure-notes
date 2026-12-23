@@ -12,7 +12,7 @@
 
 ## 当前状态（2026-12-24）
 
-- **V3 规划定稿（2026-12-24）**：[本体设计方案 v0.4](docs/product/design-proposal-v0.4.md)；需求基线 [requirements-v1.4.md](docs/product/requirements-v1.4.md)、路线图 [roadmap-v1.3.md](docs/product/roadmap-v1.3.md)、架构总览 [overview.md](docs/architecture/overview.md) v0.5、技术路线图 [tech-roadmap-v1.1.md](docs/architecture/tech-roadmap-v1.1.md)、[V3 契约草案](shared/contracts-v3.md)、[ADR-0001～0006](docs/adr/)。**2026-12-25 正式开工**，S1 首日/首周/三周计划见 [PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)。
+- **V3 规划定稿 + AI 配置/记忆补充（2026-12-24 两轮）**：[本体设计方案 v0.5](docs/product/design-proposal-v0.5.md)；需求基线 [requirements-v1.5.md](docs/product/requirements-v1.5.md)、路线图 [roadmap-v1.4.md](docs/product/roadmap-v1.4.md)、架构总览 [overview.md](docs/architecture/overview.md) v0.6、技术路线图 [tech-roadmap-v1.2.md](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、[ADR-0001～0009](docs/adr/)。**2026-12-25 正式开工**，S1 首日/首周/三周计划见 [PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)。
 - **设计结论**：知识库 + 题库双底座；三大板块 **知识星图**（知识梳理）、**万卷库**（题型总结）、**卷轴工坊**（做题中心）；题型卡；选题单；**回响**（个人错题与待巩固题 + 四阶重做）；**我的行囊**（成就）；**新题型**；**批阅台**（高考标准批改）；**问派蒙**（核心 AI Agent，随时解释文本、增补知识、讲解、改写、改个人笔记）；**出处簿/出处签**、**把关台**；小功能 **启程手册、留声机、冒险沙漏、热身小练、星卡、派蒙的每日一问、绘图板、冒险日程、冒险小队**。
 - **V3 规划要点**：只有一种 **电脑服务端**（Windows 主机，功能完整，用户可自建），客户端数据直通所连接的服务端；**只有官方服务端可推送 GitHub 主库**，自建服务端不能推送主库但可导出/导入数据库分享包并在本实例内修改、审核、发布。主库数据库以**版本化数据包随版本更新分发**（官方签名、校验、失败回滚）。客户端**可无账号本地运行**，本地账户可绑定并合并到所连服务端账号；**AI 修改只存本地，只提供手动批量上传，不提供自动上传**。**问派蒙**是核心 AI Agent，可在使用中随时调用；**未连接服务端的客户端也可配置自己的 API（OpenAI 兼容）直接调用**。客户端 **Agent（设备代理）**负责配对、心跳、能力上报、任务执行与回执、管理后台可吊销；电脑服务端提供打印机控制，客户端提供打印机基础设置。双端 UI 保留各自差异，整体星空风格一致。
 - **一阶段样板**：数学人教 A 版必修第二册平面向量（教材第六章“平面向量及其应用”，学校教学中的必修二第一章）；物理人教版 2019 选择性必修第一册全册（动量守恒定律、机械振动、机械波、光）。学校教学直接跳过必修三，教学路径可配置。
@@ -23,7 +23,7 @@
 - **实际进度（2026-12-24）**：本体软件 `server/`、`android/`、`desktop/`、`firmware/` 仍未开工，为占位 README；**2026-12-25 正式开工**，S1 内容底座（契约、服务端骨架、双库/出处簿/把关台/录入管线/教学路径/任务队列/备份）。打印机硬件 **2027-01-25 后**开工。
 - **介绍网页**：v0.1 已审批并发布；v0.2 文案已同步（commit `8d35976`）；v0.3 文案于 2026-12-24 经用户审核通过并推送（commit `e34befd`，**星空 UI 设计沿用 v0.1，不改 CSS/SVG/布局/风格**），新增 V3 规划、问派蒙核心 AI Agent、本地 API、无账号本地、数据包更新、自建服务端导出导入与 2026-12-25 开工信息；预览图 `website/preview/desktop-v0.3.png`、`mobile-v0.3.png`；GitHub Pages 线上已验证包含 v0.3 文案。
 - **视觉风格**：程序 UI（Android、Windows 控制中心等）沿用介绍网页的星空风格；各端保留布局/交互差异，统一设计 token、组件样式基调与文案规范；知识树与星图合并为知识星图的树视图/星图视图。
-- **变更记录**：[CHANGELOG.md](CHANGELOG.md)；本次 V3 规划定稿与文档同步见 [PLAN-20261224-V3规划定稿与文档同步.md](docs/plans/PLAN-20261224-V3规划定稿与文档同步.md)。
+- **变更记录**：[CHANGELOG.md](CHANGELOG.md)；V3 规划定稿见 [PLAN-20261224-V3规划定稿与文档同步.md](docs/plans/PLAN-20261224-V3规划定稿与文档同步.md)，AI 配置/记忆补充见 [PLAN-20261224-AI配置与记忆规划补充.md](docs/plans/PLAN-20261224-AI配置与记忆规划补充.md)。
 
 ## 产品要点
 
@@ -36,6 +36,9 @@
 - **批阅台**：手写答卷为主；按高考评分细则逐采分点批改，指出错误与不规范处；用户可复核修改；解析卡给出标准答案、分步解析、评分细则、一题多解与体现的知识点。
 - **问派蒙（核心 AI Agent）**：随时呼出，划词/选中文本解释、增补知识（草稿确认后写入个人笔记/知识卡/星点批注/个人知识库）、带上下文提问、修改个人手账/总结、生成题与归纳知识体系；总库改动必须经把关台人工审核；无账号/未连接可用客户端本地 API 配置，已连接可选本地或服务端 AI 配置。
 - **AI 接口与本地 API**：OpenAI 兼容；不预置任何 provider/密钥/默认云端地址；用户可在客户端“设置 → AI 接口”配置自己的 API（密钥存系统加密凭据，不写日志、不上传服务端）；未连接服务端或无账号也可用；云端出网前提示。
+- **服务端 AI 配置中心（V3 增补）**：电脑服务端管理员后台“AI 配置”——接口与模型（多套 OpenAI 兼容 provider、密钥加密/掩码、测试连接）、任务路由与模型参数、提示词模板（版本/发布/回滚/测试/防注入）、记忆策略、检索与工具、用量与日志脱敏、配置版本/审计；仅管理员可改，密钥不回显、不下发客户端、不写日志。
+- **项目级 AI 基线（上线前配置）**：`AIBaselinePackage` 随软件/主库版本发布——项目级提示词、种子记忆（角色/教学原则/课程范围/术语/示例/常见误区/输出偏好）、默认模型路由、工具与安全规则、上线评测用例；客户端/服务端启动加载只读，无账号客户端也可用内置基线 + 本地 API。层级：安全红线/项目级基线 → 实例管理员覆盖（白名单项）→ 用户个人偏好/个人记忆。教学原则属于可编辑项，后期通过新基线版本修改并评测/回滚。
+- **AI 记忆（轻量分层）**：默认内置 `MemoryStore`（SQLite + FTS5，预留向量）；记忆默认需用户确认后写入，可编辑/删除/清空/导出，删除同步索引；按账号隔离，管理员默认不读他人原文。可选 extras 只取轻量用法：Mem0 OSS 库模式（嵌入式 Qdrant 单进程、SQLite 历史库、关闭遥测、OpenAI 兼容/Ollama）与 LangMem functional primitives（离线评估/提示词优化，不启用 LangGraph 存储/运行时）；核心不装重依赖；记忆大后端（Mem0 server/Postgres+pgvector、Graphiti/Neo4j、Letta、Memobase 等）列入 V4 远期规划。
 - **客户端 Agent（设备代理）**：电脑/手机客户端上的后台代理，经用户授权配对后向所连电脑服务端上报能力/心跳、执行白名单任务（打印、题库同步、导入导出、拍照扫描上传、备份辅助、诊断）并回执；服务端后台可查看、解绑、吊销、轮换凭证；禁止远程桌面/任意命令/静默读文件。与问派蒙（AI 助手 Agent）是两类 Agent。
 - **服务端与数据包（V3）**：单一电脑服务端形态（官方实例/自建实例）；官方主库数据包随 GitHub Release 版本发布并签名；电脑服务端定时检查更新、失败回滚；自建服务端可导出内容分享包/完整备份包、导入他人分享包并在本实例修改；AI 修改只手动批量上传到个人库，不自动上传；无账号本地档案可绑定合并到账号。
 - **我的行囊**：成就收藏——已解决错题、已攻克题型、点亮星点、里程碑徽章；可取出复测。
@@ -51,13 +54,13 @@ Q1/
 ├── .gitignore / .editorconfig
 ├── docs/
 │   ├── standards/              # 规范：目录命名、文档版本、工程、安全隐私、多 Agent、品牌与发布
-│   ├── product/                # 需求 v1.4（历史 v1.1-v1.3）、路线图 v1.3、设计方案 v0.4、课标研究摘要
-│   ├── architecture/           # 架构总览 v0.5、技术路线图 v1.1
-│   ├── adr/                    # ADR-0001～0006（V3 规划决策）
-│   ├── plans/                  # 阶段计划与任务卡（含 V3 文档同步、2026-12-25 开工计划）
+│   ├── product/                # 需求 v1.5（历史 v1.1-v1.4）、路线图 v1.4、设计方案 v0.5、课标研究摘要
+│   ├── architecture/           # 架构总览 v0.6、技术路线图 v1.2
+│   ├── adr/                    # ADR-0001～0009（V3 规划、AI 配置/记忆、项目级基线决策）
+│   ├── plans/                  # 阶段计划与任务卡（含 V3 文档同步、AI 配置/记忆补充、2026-12-25 开工计划）
 │   └── research/               # 公开调研与来源锚点；intake/ 与 sources/ 仅本地且不入库
 ├── website/                    # 介绍网页源码、README、preview/ 效果图
-├── shared/                     # 本体跨模块契约（V3 契约草案 contracts-v3.md）
+├── shared/                     # 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md）
 ├── server/ android/ desktop/ firmware/   # 后续模块（当前占位 README）
 ├── tools/                      # check_links.py、research/kebiao/ 课标脚本
 └── .tools/ .cache/ .dsh-highres-vision/  # 本地缓存（不入库）
@@ -69,15 +72,16 @@ Q1/
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | 项目级硬规则：目录、密钥、时间边界、多 Agent、UI 审批、品牌声明、发布范围、来源与版权边界 |
 | [docs/standards/README.md](docs/standards/README.md) | 规范总览 |
-| [docs/product/requirements-v1.4.md](docs/product/requirements-v1.4.md) | 需求规格 v1.4（V3 规划定稿版，当前基线）：FR-20～FR-29 |
-| [docs/product/requirements-v1.3.md](docs/product/requirements-v1.3.md) | 需求 v1.3（已被 v1.4 取代，历史） |
-| [docs/product/design-proposal-v0.4.md](docs/product/design-proposal-v0.4.md) | 本体设计方案 v0.4（V3 规划定稿）：第 12 节部署形态、数据包、问派蒙、本地 API、客户端 Agent、打印、UI |
-| [docs/product/roadmap-v1.3.md](docs/product/roadmap-v1.3.md) | 项目总体规划 v1.3：S0–S4、V3.1–V3.4、2026-12-25 开工、一阶段范围、风险 |
+| [docs/product/requirements-v1.5.md](docs/product/requirements-v1.5.md) | 需求规格 v1.5（当前基线）：FR-20～FR-29 V3 规划；FR-30～FR-32 服务端 AI 配置中心、AI 记忆、项目级 AI 基线 |
+| [docs/product/requirements-v1.4.md](docs/product/requirements-v1.4.md) | 需求 v1.4（已被 v1.5 取代，历史） |
+| [docs/product/design-proposal-v0.5.md](docs/product/design-proposal-v0.5.md) | 本体设计方案 v0.5：第 12 节 V3 部署/数据包/Agent；第 13 节服务端 AI 配置与记忆；第 14 节项目级 AI 基线与上线前配置 |
+| [docs/product/roadmap-v1.4.md](docs/product/roadmap-v1.4.md) | 项目总体规划 v1.4：S0–S4、V3.1–V3.4、V4 远期记忆大后端、2026-12-25 开工、一阶段范围、风险 |
 | [docs/product/research-kebiao-53-v1.1.md](docs/product/research-kebiao-53-v1.1.md) | 数学/物理课标要点与知识树映射；一阶段样板与教学路径 |
-| [docs/architecture/overview.md](docs/architecture/overview.md) | 本体架构总览 v0.5 |
-| [docs/architecture/tech-roadmap-v1.1.md](docs/architecture/tech-roadmap-v1.1.md) | 技术路线图 v1.1：技术栈、数据契约、关键流程、V3 技术设计、实施路线、评测与风险 |
+| [docs/architecture/overview.md](docs/architecture/overview.md) | 本体架构总览 v0.6 |
+| [docs/architecture/tech-roadmap-v1.2.md](docs/architecture/tech-roadmap-v1.2.md) | 技术路线图 v1.2：技术栈、数据契约、V3 技术设计、5.9 服务端 AI 配置/记忆/项目级基线、实施路线、评测与风险 |
 | [shared/contracts-v3.md](shared/contracts-v3.md) | V3 契约草案：数据包、无账号、AI Agent、客户端 Agent、打印 |
-| [docs/adr/](docs/adr/) | ADR-0001～0006：V3 架构决策 |
+| [shared/contracts-ai-v3.md](shared/contracts-ai-v3.md) | AI 契约草案：服务端 AI 配置、提示词、记忆、项目级 AI 基线、评测门禁 |
+| [docs/adr/](docs/adr/) | ADR-0001～0009：V3 架构、AI 配置/记忆、项目级基线决策 |
 | [docs/plans/PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md) | 2026-12-25 开工计划（首日/首周/三周） |
 | [docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md) | A 级权威来源核对锚点候选清单（待用户审核） |
 | [docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md) | 品牌、产品命名体系、声明、MIT、GitHub 发布、Pages、UI 审批 |

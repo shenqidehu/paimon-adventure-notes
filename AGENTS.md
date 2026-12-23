@@ -4,7 +4,7 @@
 
 ## 1. 项目一句话
 
-**派蒙的冒险笔记（Paimon's Adventure Notes）**，发布者 **提瓦特闪光**，项目本体 **MIT** 开源。以**知识库 + 题库**为双底座，前端三大板块 **知识星图**（知识梳理）、**万卷库**（题型总结）、**卷轴工坊**（做题中心），配 **批阅台**、**问派蒙**（核心 AI Agent）、**回响**（个人题库+四阶重做）、**我的行囊**（成就）；Android App + Windows 服务端/控制中心 + 便携打印机（2027-01-25 后开工）。设计基线见 [本体设计方案 v0.4](docs/product/design-proposal-v0.4.md) 与 [需求 v1.4](docs/product/requirements-v1.4.md)。
+**派蒙的冒险笔记（Paimon's Adventure Notes）**，发布者 **提瓦特闪光**，项目本体 **MIT** 开源。以**知识库 + 题库**为双底座，前端三大板块 **知识星图**（知识梳理）、**万卷库**（题型总结）、**卷轴工坊**（做题中心），配 **批阅台**、**问派蒙**（核心 AI Agent）、**回响**（个人题库+四阶重做）、**我的行囊**（成就）；Android App + Windows 服务端/控制中心 + 便携打印机（2027-01-25 后开工）。设计基线见 [本体设计方案 v0.5](docs/product/design-proposal-v0.5.md) 与 [需求 v1.5](docs/product/requirements-v1.5.md)。
 
 > **声明**：本项目为个人非商业开源项目，**与原神、米哈游及其关联公司无关**；“派蒙”等名称仅用于同人风格的项目命名，不使用官方图片、Logo、角色立绘、音乐或其他官方素材。项目不冒充官方，不使用“官方”“正版授权”等表述。
 
@@ -14,7 +14,7 @@
 - 介绍网页随仓库发布，并通过 **GitHub Pages** 提供访问；Pages 源为 `main` 分支根目录的 `index.html`（与 `website/index.html` 同步）。
 - **反代模块不在本仓库**：反代模块已独立为**私有仓库**（私人自用，不对外公开），并完成独立 Android App（用户 2026-12-22 反馈真机验证成功）。其接口契约、上游适配代码、上游调研、验证资料、实现细节与素材均在私有仓库，**不随本体仓库发布**。本仓库不包含任何反代代码、上游逆向资料、实现细节或反代素材，也不要将它们提交进来。
 - 软件部分（本体 App、服务端、桌面端、打印模板/模拟器）现在可开工；**打印机硬件（采购、焊接、组装、点亮）2027-01-25 之后才可开工**。
-- V3 规划于 2026-12-24 定稿（[需求 v1.4](docs/product/requirements-v1.4.md)、[设计方案 v0.4](docs/product/design-proposal-v0.4.md)、[路线图 v1.3](docs/product/roadmap-v1.3.md)、[架构总览 v0.5](docs/architecture/overview.md)、[技术路线图 v1.1](docs/architecture/tech-roadmap-v1.1.md)、[V3 契约草案](shared/contracts-v3.md)、ADR-0001～0006）；一阶段样板为数学人教 A 版必修二平面向量、物理人教版选必一全册（学校跳过必修三，教学路径可配置）；本体代码截至 2026-12-24 仍未开工，**2026-12-25 正式开工**，S1 起按 [技术路线图 v1.1](docs/architecture/tech-roadmap-v1.1.md) 与 [开工计划](docs/plans/PLAN-20261225-正式开工.md) 实施。
+- V3 规划于 2026-12-24 定稿并完成第二轮 AI 配置/记忆补充（[需求 v1.5](docs/product/requirements-v1.5.md)、[设计方案 v0.5](docs/product/design-proposal-v0.5.md)、[路线图 v1.4](docs/product/roadmap-v1.4.md)、[架构总览 v0.6](docs/architecture/overview.md)、[技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、ADR-0001～0009）；一阶段样板为数学人教 A 版必修二平面向量、物理人教版选必一全册（学校跳过必修三，教学路径可配置）；本体代码截至 2026-12-24 仍未开工，**2026-12-25 正式开工**，S1 起按 [技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md) 与 [开工计划](docs/plans/PLAN-20261225-正式开工.md) 实施。
 
 ## 3. 目录速查
 
@@ -27,7 +27,7 @@
 | `docs/plans/` | 阶段计划与任务卡 | Lead |
 | `docs/research/` | 公开调研；`intake/`、`sources/` 仅本地保留且不入库 | 调研任务负责人；原始资料只读 |
 | `website/` | 介绍网页正式版与效果图 | 网页/设计任务负责人 |
-| `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md；后续转 JSON Schema/OpenAPI） | 契约任务负责人 |
+| `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md；后续转 JSON Schema/OpenAPI） | 契约任务负责人 |
 | `server/`、`android/`、`desktop/`、`firmware/` | 本体模块（截至 2026-12-24 占位 README；2026-12-25 开工） | 对应模块负责人 |
 | `tools/` | 可复用脚本（链接检查、课标研究脚本） | 脚本作者 |
 | `.tools/`、`.cache/`、`.dsh-highres-vision/` | 本地依赖/工具缓存，**不入库** | 任何人本地使用 |
@@ -56,6 +56,9 @@
 18. **AI 接口与出网**：不预置任何 AI provider/密钥/默认云端地址；用户可在客户端本地配置 OpenAI 兼容 API，未连接服务端或无账号也可调用问派蒙与本地 AI；已连接可选本地或所连服务端 AI 配置；首次/切换云端接口时提示出网，只发必要上下文；离线/不可达时降级。
 19. **主库推送权**：只有官方服务端（项目维护者实例）可推送 GitHub 主库；自建服务端功能完整但不能推送主库，管理员也不能开启；自建服务端可导出内容分享包、导入他人分享包并在本实例内修改，修改只在本实例生效；分享包无官方签名，不冒充主库。
 20. **AI 修改上传**：AI 修改默认只存本地；只提供用户手动发起的批量上传到所连服务端个人库，不提供自动上传功能/自动上传开关/后台自动上传；上传仅进个人库，可手动撤回，不自动进总库或主库。
+21. **服务端 AI 配置与提示词**：仅实例管理员可改服务端 AI 配置；API Key 加密/环境变量引用、只显示掩码、不回显、不下发客户端、不写日志；配置导出不含密钥；提示词模板版本化（草稿/发布/回滚/测试），发布版本不可改；用户输入、检索内容、记忆内容作为数据分区，不拼进系统指令，防提示注入。
+22. **AI 记忆**：默认内置 `MemoryStore`（SQLite + FTS5，预留向量）；写入默认需用户确认，可编辑/删除/清空/导出，删除同步索引；按账号隔离，管理员默认不读他人原文；核心安装不包含 Mem0/LangMem；`memory-mem0`/`memory-langmem` 仅 optional extras 轻量用法（Mem0 库模式嵌入式 Qdrant 单进程、关闭遥测；LangMem 仅 functional primitives 离线评估，不启用 LangGraph 存储/运行时）；记忆大后端（Mem0 server/Postgres+pgvector、Graphiti/Neo4j、Letta、Memobase 等）列入 V4 远期规划，不默认引入。
+23. **项目级 AI 基线**：`AIBaselinePackage` 随软件/主库版本发布，客户端/服务端加载只读；无账号客户端也可用内置基线 + 本地 API；层级：安全红线/项目级基线 → 实例管理员覆盖（白名单项）→ 用户个人偏好/个人记忆；安全红线不可覆盖，项目级种子记忆只读；教学原则属于可编辑项，后期通过新基线版本修改并评测/回滚，不得写死一阶段范围；上线前评测门禁。
 
 ## 5. 多 Agent 协作协议（摘要）
 
@@ -77,14 +80,16 @@ python tools/research/kebiao/query_kebiao.py math
 ## 7. 文档索引
 
 - 规范总览：[docs/standards/README.md](docs/standards/README.md)
-- 需求：[docs/product/requirements-v1.4.md](docs/product/requirements-v1.4.md)（当前基线）；历史 [v1.3](docs/product/requirements-v1.3.md)、[v1.2](docs/product/requirements-v1.2.md)、[v1.1](docs/product/requirements-v1.1.md)
-- 产品设计：[docs/product/design-proposal-v0.4.md](docs/product/design-proposal-v0.4.md)（V3 规划定稿；v0.1～v0.3 已被取代）
-- 路线图：[docs/product/roadmap-v1.3.md](docs/product/roadmap-v1.3.md)（v1.1/v1.2 已被取代）
+- 需求：[docs/product/requirements-v1.5.md](docs/product/requirements-v1.5.md)（当前基线）；历史 [v1.4](docs/product/requirements-v1.4.md)、[v1.3](docs/product/requirements-v1.3.md)、[v1.2](docs/product/requirements-v1.2.md)、[v1.1](docs/product/requirements-v1.1.md)
+- 产品设计：[docs/product/design-proposal-v0.5.md](docs/product/design-proposal-v0.5.md)（V3 规划 + AI 配置/记忆；v0.1～v0.4 已被取代）
+- 路线图：[docs/product/roadmap-v1.4.md](docs/product/roadmap-v1.4.md)（v1.1～v1.3 已被取代）
 - 课标研究：[docs/product/research-kebiao-53-v1.1.md](docs/product/research-kebiao-53-v1.1.md)
-- 架构：[docs/architecture/overview.md](docs/architecture/overview.md)（v0.5）
-- 技术路线图：[docs/architecture/tech-roadmap-v1.1.md](docs/architecture/tech-roadmap-v1.1.md)
+- 架构：[docs/architecture/overview.md](docs/architecture/overview.md)（v0.6）
+- 技术路线图：[docs/architecture/tech-roadmap-v1.2.md](docs/architecture/tech-roadmap-v1.2.md)
 - V3 契约草案：[shared/contracts-v3.md](shared/contracts-v3.md)
-- 架构决策：[docs/adr/](docs/adr/)（ADR-0001～0006）
+- AI 契约草案：[shared/contracts-ai-v3.md](shared/contracts-ai-v3.md)
+- 架构决策：[docs/adr/](docs/adr/)（ADR-0001～0009）
+- AI 配置/记忆补充计划：[docs/plans/PLAN-20261224-AI配置与记忆规划补充.md](docs/plans/PLAN-20261224-AI配置与记忆规划补充.md)
 - 开工计划：[docs/plans/PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)
 - 来源锚点：[docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md)
 - 品牌与发布规范：[docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md)

@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+### Added（2026-12-24，第二轮：服务端 AI 配置、记忆与项目级 AI 基线）
+
+- 需求 [v1.5](docs/product/requirements-v1.5.md)：新增 FR-30 服务端 AI 配置中心、FR-31 AI 记忆与轻量依赖分层、FR-32 项目级 AI 基线与上线前配置；非功能、验收标准与变更记录同步。
+- 设计方案 [v0.5](docs/product/design-proposal-v0.5.md)：第 13 节服务端 AI 配置与记忆、第 14 节项目级 AI 基线与上线前配置（自定义内容清单、种子记忆示例、上线评测门禁、教学原则后期可修改）。
+- 路线图 [v1.4](docs/product/roadmap-v1.4.md)：S1 只落 AI 配置/记忆/基线表骨架；S3 基础；V3.3 完整实例级配置与上线门禁；V3.4 评估 Mem0/LangMem extras；**V4 远期规划记忆大后端**（Mem0 self-hosted server/Postgres+pgvector、Graphiti/Neo4j、Letta、Memobase 等，按触发条件评估，不默认引入）；新增模块 M10、风险 R21–R25。
+- 架构总览 [v0.6](docs/architecture/overview.md)、技术路线图 [v1.2](docs/architecture/tech-roadmap-v1.2.md)（5.9 服务端 AI 配置/提示词/记忆/项目级基线技术设计、依赖分层、实现顺序）。
+- [AI 契约草案](shared/contracts-ai-v3.md)：`AIProviderConfig`、`ModelRoute`、`PromptTemplate/PromptVersion`、`ToolPolicy`、`MemorySettings/MemoryItem/MemoryProvider`、`AIBaselinePackage`、`AIUsageLog`、`AIEvalCase/Result` 与接口清单。
+- [ADR-0007](docs/adr/ADR-0007-服务端AI配置中心与提示词版本管理.md) 服务端 AI 配置中心与提示词版本管理；[ADR-0008](docs/adr/ADR-0008-AI记忆轻量依赖分层与大后端后期规划.md) AI 记忆轻量依赖分层与大后端后期规划；[ADR-0009](docs/adr/ADR-0009-项目级AI基线与上线前配置.md) 项目级 AI 基线与上线前配置。
+- 计划 [PLAN-20261224-AI配置与记忆规划补充.md](docs/plans/PLAN-20261224-AI配置与记忆规划补充.md)。
+
+### Changed（2026-12-24，第二轮：服务端 AI 配置、记忆与项目级 AI 基线）
+
+- **服务端 AI 配置中心**：仅实例管理员可改；provider/接口、任务路由与模型参数、提示词模板（草稿/发布/回滚/测试沙盒/防注入）、记忆策略、检索/工具策略、用量/日志脱敏、配置版本/审计；API Key 加密/环境变量引用、只显示掩码、不回显、不下发客户端、不写日志。
+- **AI 记忆轻量依赖分层**：默认自建 `MemoryStore`（SQLite + FTS5，预留向量）；可选 extras 仅轻量用法——`memory-mem0`（Mem0 OSS Apache-2.0 库模式：嵌入式 Qdrant 单进程、SQLite 历史库、OpenAI 兼容/Ollama、关闭 PostHog 遥测、不启用 server/Postgres/graph）与 `memory-langmem`（LangMem MIT 仅 functional primitives，用于离线记忆提取评估/提示词优化，不启用 LangGraph 存储/运行时）；核心安装不包含两者；**大后端列入 V4 远期版本规划**。
+- **项目级 AI 基线（上线前配置）**：`AIBaselinePackage` 随软件/主库版本发布，含项目级提示词、种子记忆、默认模型路由、工具/安全规则、上线评测用例；客户端/服务端启动加载只读；无账号客户端也可用内置基线 + 本地 API；层级：安全红线/项目级基线 → 实例管理员覆盖（白名单项）→ 用户个人偏好/个人记忆；安全红线不可覆盖。
+- **教学原则后期可修改**：教学原则（学段/学科范围、一阶段范围、教学路径、分步提示/直接讲解策略、错因口径、难度上限、AI 生成标注等）属于项目级基线的可编辑项，不是不可变安全红线；后期通过新基线版本修改，保留版本、评测与回滚，不写死一阶段范围。
+- 旧版标 `superseded`：需求 v1.4、设计方案 v0.4、路线图 v1.3、技术路线图 v1.1（保留历史）。
+- 同步 `README.md`、`AGENTS.md`（设计基线 v0.5/v1.5、硬规则 21–23）、`docs/standards/04`、`07`、`README.md`、`shared/README.md`、[开工计划](docs/plans/PLAN-20261225-正式开工.md)（S1 增加 AI 配置/提示词/记忆/基线表骨架预留）；**本轮不改网页，介绍网页保持 v0.3 文案与星空 UI**。
+
 ### Added（2026-12-24）
 
 - **V3 规划定稿**（用户 2026-12-24 审核通过）：[需求 v1.4](docs/product/requirements-v1.4.md)（新增 FR-20～FR-29）、[设计方案 v0.4](docs/product/design-proposal-v0.4.md)（第 12 节）、[路线图 v1.3](docs/product/roadmap-v1.3.md)（V3.1–V3.4、2026-12-25 开工）、[架构总览 v0.5](docs/architecture/overview.md)、[技术路线图 v1.1](docs/architecture/tech-roadmap-v1.1.md)（5.8 V3 技术设计）。

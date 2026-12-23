@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 — 技术路线图 v1.1（含 V3 技术设计）
 
-- 状态：accepted（2026-12-24 V3 规划定稿同步；2026-12-25 正式开工）
+- 状态：superseded（已被 [tech-roadmap-v1.2.md](tech-roadmap-v1.2.md) 取代，保留历史）
 - 日期：2026-12-24
 - 负责人：Lead
 - 前版：[tech-roadmap-v1.0.md](tech-roadmap-v1.0.md)（已被本版取代，保留历史）
