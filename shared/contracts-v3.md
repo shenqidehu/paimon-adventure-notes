@@ -1,8 +1,8 @@
 # V3 契约草案（数据包、无账号、AI Agent、客户端 Agent、打印）
 
-- 状态：draft（2026-12-24 V3 规划定稿；实现阶段转 JSON Schema/OpenAPI，按 `/api/v1` 版本化）
+- 状态：draft（2026-12-24 V3 规划定稿；S1 首日按 [TASK-S1-D1-04](../docs/plans/TASK-S1-D1.md) 落首批 JSON Schema/OpenAPI，按 `/api/v1` 版本化）
 - 负责人：Lead / 契约任务负责人
-- 关联：[需求 v1.4](../docs/product/requirements-v1.4.md)、[设计方案 v0.4](../docs/product/design-proposal-v0.4.md) 第 12 节、[架构总览 v0.5](../docs/architecture/overview.md)、[技术路线图 v1.1](../docs/architecture/tech-roadmap-v1.1.md) 5.8
+- 关联：[需求 v1.5](../docs/product/requirements-v1.5.md)、[设计方案 v0.5](../docs/product/design-proposal-v0.5.md) 第 12 节、[架构总览 v0.6](../docs/architecture/overview.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md) 5.8、[AI 契约草案](contracts-ai-v3.md)、[规范 06](../docs/standards/06-session-startup-and-handoff.md)
 - 规则：契约先行；破坏性变更新建版本；密钥只放占位符；实现与测试以契约为准。
 
 ## 0. 通用约定
@@ -142,14 +142,14 @@
 
 ```json
 {
-  "AIProviderConfig": {"id": "ai_xxx", "scope": "client_local|server", "name": "my-api", "base_url": "https://example.invalid/v1", "api_key_ref": "system_credential:ai_xxx", "model": "REPLACE_ME", "timeout_s": 60, "max_retries": 2, "is_default": true},
+  "AIProviderConfig": {"id": "ai_xxx", "scope": "client_local", "name": "my-api", "base_url": "https://example.invalid/v1", "api_key_ref": "system_credential:ai_xxx", "model": "REPLACE_ME", "timeout_s": 60, "max_retries": 2, "is_default": true},
   "AssistantSession": {"id": "as_xxx", "title": "...", "messages": [{"role": "user|assistant|tool", "content": "...", "refs": ["source_id"], "model": "REPLACE_ME"}], "created_at": "...", "synced": false},
   "AssistantToolCall": {"id": "at_xxx", "session_id": "as_xxx", "tool": "read_context|search_library|draft_note|add_personal_knowledge|edit_personal_item|submit_to_review", "arguments": {}, "status": "proposed|confirmed|applied|rejected|reverted", "requires_confirmation": true},
   "AssistantSuggestion": {"id": "sg_xxx", "type": "note|knowledge_card|question|summary|edit_diff", "target": "personal_note|personal_knowledge|personal_review|draft", "diff": null, "status": "draft|adopted|discarded|reverted"}
 }
 ```
 
-- `AIProviderConfig` 的密钥只存系统加密凭据（`api_key_ref` 引用），服务端/文档/日志不出现明文；服务端配置的密钥不下发客户端。
+- `AIProviderConfig` 按 scope 分两处定义：客户端本地（本节示例，`scope: client_local`，密钥存系统加密凭据 `api_key_ref`）与服务端实例级（[AI 契约草案](contracts-ai-v3.md) 1.1，`scope: server`，仅管理员可改，字段以该文为准）；两者都只允许引用/掩码，服务端/文档/日志不出现明文；服务端配置的密钥不下发客户端。
 - 未连接/无账号：客户端直接调用本地配置的 OpenAI 兼容接口；不调用服务端 AI 接口。
 - 已连接：客户端可选本地配置或服务端 AI 配置；`submit_to_review` 仅在有账号且已连接时可用。
 - 写操作必须 `requires_confirmation: true` → 用户确认 → 应用 → 可撤销；总库/主库/他人数据不可直接写。
@@ -185,7 +185,7 @@
 | `PATCH /api/v1/admin/agents/{id}` | 重命名/设默认 |
 | `POST /api/v1/admin/agents/{id}/revoke`、`.../rotate-token`、`.../diagnose` | 吊销/轮换/诊断 |
 | `DELETE /api/v1/admin/agents/{id}` | 解绑（保留历史任务/审计） |
-| `GET /api/v1/admin/agent-tasks`、`POST /api/v1/admin/agent-tasks/{id}/retry|cancel` | 任务中心 |
+| `GET /api/v1/admin/agent-tasks`、`POST /api/v1/admin/agent-tasks/{id}/retry`、`POST /api/v1/admin/agent-tasks/{id}/cancel` | 任务中心 |
 
 ### 6.3 消息与状态
 

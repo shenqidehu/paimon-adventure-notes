@@ -1,11 +1,11 @@
 # 派蒙的冒险笔记 — 需求规格说明书 v1.1（公开版）
 
-- 状态：accepted
+- 状态：superseded（已被 [requirements-v1.2.md](requirements-v1.2.md) 取代，保留历史）
 - 版本：v1.1
 - 日期：2026-12-20（2026-12-21 公开版清理：移除反代/上游细节）
 - 负责人：Lead
-- 关联：[需求增补 v1.2](requirements-v1.2.md)、[需求规格 v1.3](requirements-v1.3.md)（2026-12-23 起当前基线）、[路线图 v1.2](roadmap-v1.2.md)、[课标研究](research-kebiao-53-v1.1.md)
-- 说明：本文为历史基线；功能与产品设计以 v1.3 为准，品牌/发布/时间边界继续有效。
+- 关联：[需求增补 v1.2](requirements-v1.2.md)、[需求规格 v1.3](requirements-v1.3.md)（历史版本）、[路线图 v1.2](roadmap-v1.2.md)、[课标研究](research-kebiao-53-v1.1.md)；现行基线见 [requirements-v1.5.md](requirements-v1.5.md)
+- 说明：本文为历史基线；功能与产品设计以现行 [v1.5](requirements-v1.5.md) 为准（v1.1 → v1.2 → v1.3 → v1.4 → v1.5），品牌/发布/时间边界继续有效。
 - 声明：本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方素材。
 
 ## 1. 项目主目标

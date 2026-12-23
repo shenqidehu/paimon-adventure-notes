@@ -1,6 +1,6 @@
 # AGENTS.md — 项目级协作规范（所有 Agent 必读）
 
-> 本文件对本仓库内所有人类开发者与 AI Agent（含子 Agent）生效。开始任何任务前先读本文件，再读 [docs/standards/README.md](docs/standards/README.md) 与任务卡。冲突时优先级：用户当前指令 > 本文件 > 规范细则 > 任务卡。
+> 本文件对本仓库内所有人类开发者与 AI Agent（含子 Agent）生效。开始任何任务前先读本文件，再读 [docs/standards/README.md](docs/standards/README.md) 与任务卡。**新对话、新 Agent 或上下文压缩之后**，先读 [docs/plans/STATUS.md](docs/plans/STATUS.md)（唯一进度事实来源）与 [docs/plans/START-HERE.md](docs/plans/START-HERE.md)，按 [规范 06](docs/standards/06-session-startup-and-handoff.md) 做开工自检并领取任务。冲突时优先级：用户当前指令 > 本文件 > 规范细则 > 任务卡。
 
 ## 1. 项目一句话
 
@@ -14,22 +14,22 @@
 - 介绍网页随仓库发布，并通过 **GitHub Pages** 提供访问；Pages 源为 `main` 分支根目录的 `index.html`（与 `website/index.html` 同步）。
 - **反代模块不在本仓库**：反代模块已独立为**私有仓库**（私人自用，不对外公开），并完成独立 Android App（用户 2026-12-22 反馈真机验证成功）。其接口契约、上游适配代码、上游调研、验证资料、实现细节与素材均在私有仓库，**不随本体仓库发布**。本仓库不包含任何反代代码、上游逆向资料、实现细节或反代素材，也不要将它们提交进来。
 - 软件部分（本体 App、服务端、桌面端、打印模板/模拟器）现在可开工；**打印机硬件（采购、焊接、组装、点亮）2027-01-25 之后才可开工**。
-- V3 规划于 2026-12-24 定稿并完成第二轮 AI 配置/记忆补充（[需求 v1.5](docs/product/requirements-v1.5.md)、[设计方案 v0.5](docs/product/design-proposal-v0.5.md)、[路线图 v1.4](docs/product/roadmap-v1.4.md)、[架构总览 v0.6](docs/architecture/overview.md)、[技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、ADR-0001～0009）；一阶段样板为数学人教 A 版必修二平面向量、物理人教版选必一全册（学校跳过必修三，教学路径可配置）；本体代码截至 2026-12-24 仍未开工，**2026-12-25 正式开工**，S1 起按 [技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md) 与 [开工计划](docs/plans/PLAN-20261225-正式开工.md) 实施。
+- V3 规划于 2026-12-24 定稿并完成第二轮 AI 配置/记忆补充（[需求 v1.5](docs/product/requirements-v1.5.md)、[设计方案 v0.5](docs/product/design-proposal-v0.5.md)、[路线图 v1.4](docs/product/roadmap-v1.4.md)、[架构总览 v0.6](docs/architecture/overview.md)、[技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、ADR-0001～0009）；一阶段样板为数学人教 A 版必修二平面向量、物理人教版选必一全册（学校跳过必修三，教学路径可配置）；本体代码截至 2026-12-24 仍未开工，**2026-12-25 正式开工**，S1 起按 [技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[开工计划](docs/plans/PLAN-20261225-正式开工.md) 与 [首日任务卡](docs/plans/TASK-S1-D1.md) 实施；新对话从 [START-HERE](docs/plans/START-HERE.md) 开始，进度以 [STATUS](docs/plans/STATUS.md) 为准。
 
 ## 3. 目录速查
 
 | 路径 | 用途 | 谁能改 |
 | --- | --- | --- |
-| `docs/standards/` | 项目规范（01–05、07） | Lead 统一维护；子 Agent 只读 |
+| `docs/standards/` | 项目规范（01–06、07；06 为新会话开工与交接） | Lead 统一维护；子 Agent 只读 |
 | `docs/product/` | 需求、路线图、产品设计、课标研究（公开版） | Lead / 文档任务负责人 |
 | `docs/architecture/` | 本体架构总览、技术路线图 | Lead / 架构任务负责人 |
 | `docs/adr/` | 架构决策记录（ADR） | Lead |
-| `docs/plans/` | 阶段计划与任务卡 | Lead |
+| `docs/plans/` | 阶段计划、任务卡（TASK-*）、进度台账 STATUS.md、开工入口 START-HERE.md | Lead（STATUS 仅 Lead 更新） |
 | `docs/research/` | 公开调研；`intake/`、`sources/` 仅本地保留且不入库 | 调研任务负责人；原始资料只读 |
 | `website/` | 介绍网页正式版与效果图 | 网页/设计任务负责人 |
-| `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md；后续转 JSON Schema/OpenAPI） | 契约任务负责人 |
-| `server/`、`android/`、`desktop/`、`firmware/` | 本体模块（截至 2026-12-24 占位 README；2026-12-25 开工） | 对应模块负责人 |
-| `tools/` | 可复用脚本（链接检查、课标研究脚本） | 脚本作者 |
+| `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md；S1 起落 JSON Schema/OpenAPI） | 契约任务负责人 |
+| `server/`、`android/`、`desktop/`、`firmware/` | 本体模块（截至 2026-12-24 占位 README；`server/` 2026-12-25 开工，其余按路线图） | 对应模块负责人 |
+| `tools/` | 可复用脚本（`check_links.py`、`check_env.py`、课标研究脚本） | 脚本作者 |
 | `.tools/`、`.cache/`、`.dsh-highres-vision/` | 本地依赖/工具缓存，**不入库** | 任何人本地使用 |
 
 完整目录与命名规则见 [01-directory-and-naming.md](docs/standards/01-directory-and-naming.md)。
@@ -59,12 +59,13 @@
 21. **服务端 AI 配置与提示词**：仅实例管理员可改服务端 AI 配置；API Key 加密/环境变量引用、只显示掩码、不回显、不下发客户端、不写日志；配置导出不含密钥；提示词模板版本化（草稿/发布/回滚/测试），发布版本不可改；用户输入、检索内容、记忆内容作为数据分区，不拼进系统指令，防提示注入。
 22. **AI 记忆**：默认内置 `MemoryStore`（SQLite + FTS5，预留向量）；写入默认需用户确认，可编辑/删除/清空/导出，删除同步索引；按账号隔离，管理员默认不读他人原文；核心安装不包含 Mem0/LangMem；`memory-mem0`/`memory-langmem` 仅 optional extras 轻量用法（Mem0 库模式嵌入式 Qdrant 单进程、关闭遥测；LangMem 仅 functional primitives 离线评估，不启用 LangGraph 存储/运行时）；记忆大后端（Mem0 server/Postgres+pgvector、Graphiti/Neo4j、Letta、Memobase 等）列入 V4 远期规划，不默认引入。
 23. **项目级 AI 基线**：`AIBaselinePackage` 随软件/主库版本发布，客户端/服务端加载只读；无账号客户端也可用内置基线 + 本地 API；层级：安全红线/项目级基线 → 实例管理员覆盖（白名单项）→ 用户个人偏好/个人记忆；安全红线不可覆盖，项目级种子记忆只读；教学原则属于可编辑项，后期通过新基线版本修改并评测/回滚，不得写死一阶段范围；上线前评测门禁。
+24. **状态同步与交接**：新对话/上下文压缩后先读 `STATUS.md`、`START-HERE.md` 与当前任务卡，再跑 `tools/check_env.py`；进度只认 STATUS + 任务卡 + `git log`，不凭旧对话记忆。每完成一张任务卡或每轮结束，更新任务卡状态与 `STATUS.md` 交接日志（完成摘要/产出/验证/未决问题/下一步/环境变化）；子 Agent 不直接改 `STATUS.md`，由 Lead 汇总；未更新 STATUS 不得结束一轮工作。详见 [规范 06](docs/standards/06-session-startup-and-handoff.md)。
 
 ## 5. 多 Agent 协作协议（摘要）
 
 - 角色：**Lead**（拆分、契约、整合、最终验收）；**Researcher**（调研与对比）；**Implementer**（实现）；**Verifier**（独立测试与验收）；**Archivist**（资料归档，按需）。
 - 每个子任务必须有任务卡（`docs/plans/`），写明：目标、输入、允许写的路径、产出、验收标准。
-- 子 Agent 开工前必须读本文件、规范索引、任务卡；完成后按“交接格式”返回：完成摘要 / 产出文件 / 验证命令与结果 / 未决问题与风险 / 建议。
+- 子 Agent 开工前必须读本文件、`STATUS.md`、`START-HERE.md`、规范索引、任务卡；完成后按“交接格式”返回：完成摘要 / 产出文件 / 验证命令与结果 / 未决问题与风险 / 建议；由 Lead 汇总进 STATUS。
 - 详细规范见 [05-multi-agent-collaboration.md](docs/standards/05-multi-agent-collaboration.md)。
 
 ## 6. 常用命令
@@ -73,6 +74,8 @@
 Set-Location D:\deepseekproject\Q1
 python --version                          # 3.12
 python tools/check_links.py               # Markdown 相对链接检查
+.\.venv\Scripts\python.exe tools/check_env.py   # 开工环境自检（只读、不联网）
+.\.venv\Scripts\python.exe -m pytest server/tests -q   # S1 起：离线测试
 # 课标研究脚本（原始课标仅本地，不入库）
 python tools/research/kebiao/query_kebiao.py math
 ```
@@ -80,6 +83,9 @@ python tools/research/kebiao/query_kebiao.py math
 ## 7. 文档索引
 
 - 规范总览：[docs/standards/README.md](docs/standards/README.md)
+- 新会话开工与交接规范：[docs/standards/06-session-startup-and-handoff.md](docs/standards/06-session-startup-and-handoff.md)
+- 进度台账（唯一进度事实来源）：[docs/plans/STATUS.md](docs/plans/STATUS.md)
+- 新对话开工入口：[docs/plans/START-HERE.md](docs/plans/START-HERE.md)
 - 需求：[docs/product/requirements-v1.5.md](docs/product/requirements-v1.5.md)（当前基线）；历史 [v1.4](docs/product/requirements-v1.4.md)、[v1.3](docs/product/requirements-v1.3.md)、[v1.2](docs/product/requirements-v1.2.md)、[v1.1](docs/product/requirements-v1.1.md)
 - 产品设计：[docs/product/design-proposal-v0.5.md](docs/product/design-proposal-v0.5.md)（V3 规划 + AI 配置/记忆；v0.1～v0.4 已被取代）
 - 路线图：[docs/product/roadmap-v1.4.md](docs/product/roadmap-v1.4.md)（v1.1～v1.3 已被取代）
@@ -91,6 +97,8 @@ python tools/research/kebiao/query_kebiao.py math
 - 架构决策：[docs/adr/](docs/adr/)（ADR-0001～0009）
 - AI 配置/记忆补充计划：[docs/plans/PLAN-20261224-AI配置与记忆规划补充.md](docs/plans/PLAN-20261224-AI配置与记忆规划补充.md)
 - 开工计划：[docs/plans/PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)
+- 首日任务卡：[docs/plans/TASK-S1-D1.md](docs/plans/TASK-S1-D1.md)
+- 开工前文档规范与交接准备计划：[docs/plans/PLAN-20261224-开工前文档规范与交接准备.md](docs/plans/PLAN-20261224-开工前文档规范与交接准备.md)
 - 来源锚点：[docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md)
 - 品牌与发布规范：[docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md)
 - 介绍网页：[website/](website/README.md)（根目录 `index.html` 为 Pages 入口）

@@ -4,6 +4,33 @@
 
 ## [Unreleased]
 
+### Fixed（2026-12-24，第四轮：文档修订与错误检查）
+
+- 过时版本引用：[需求 v1.5](docs/product/requirements-v1.5.md) 8A 节“设计方案 v0.4 第 12 节”改为 [设计方案 v0.5](docs/product/design-proposal-v0.5.md) 第 12 节；[规范 07](docs/standards/07-brand-and-release.md) 命名细节改引设计方案 v0.5 第 1 节；[课标研究](docs/product/research-kebiao-53-v1.1.md) 关联补现行基线、第 9 节改引 v0.5 第 9 节（注明内容沿用 v0.3）；[路线图 v1.4](docs/product/roadmap-v1.4.md) 已完成事项规范清单改为“01–06、07”并补第三轮开工准备条目。
+- 历史文档状态：[需求 v1.1](docs/product/requirements-v1.1.md)、[需求 v1.2](docs/product/requirements-v1.2.md) 由 `accepted` 改为 `superseded`（分别被 v1.2、v1.3 取代），说明与关联指向现行 v1.5。
+- 契约：[contracts-v3.md](shared/contracts-v3.md) 中 `retry|cancel` 未转义导致表格列数错误，拆成两个 POST 路径；`AIProviderConfig` 明确客户端本地（本节，`scope: client_local`）与服务端实例级（[AI 契约](shared/contracts-ai-v3.md) 1.1，`scope: server`）两种定义，示例 scope 改为 `client_local`；[contracts-ai-v3.md](shared/contracts-ai-v3.md) 错误码 `AI_UPSTREAM_PUBLISH_FORBIDDEN` 统一为 V3 契约的 `UPSTREAM_PUBLISH_FORBIDDEN`（403）。
+- 模块 README：[android/README.md](android/README.md) 必读改需求 v1.5、路线图 v1.4、技术路线图 v1.2；[desktop/README.md](desktop/README.md) 技术栈改为 Tauri 2 + Vue 3（pywebview 备选，技术路线图 3.3）；[firmware/README.md](firmware/README.md) 必读改路线图 v1.4（BOM 细节参考 roadmap-v1.1 第 5 节）；[website/README.md](website/README.md) 关联改现行 v1.5/v0.5/v1.4，注明网页文案仍为 v0.3 审核版（HTML 未改）。
+- ADR-0001～0006 保留原历史关联，追加现行基线链接（需求 v1.5、设计方案 v0.5、架构总览 v0.6）。
+- `.gitignore` 增 `server/data/`、`*.db`、`*.db-wal`、`*.db-shm`；规范 03 不提交列表同步；首日任务卡 D1-01 白名单加 `.gitignore`（仅追加忽略规则），D1-03 验收加 `git check-ignore server/data/q1.db` 命中。
+- 规范 01 命名示例改 `requirements-v1.5.md`。
+- 计划 [PLAN-20261224-文档修订与错误检查.md](docs/plans/PLAN-20261224-文档修订与错误检查.md)。
+
+### Added（2026-12-24，第三轮：开工前文档、规范与交接准备）
+
+- 新规范 [06 新会话开工与交接](docs/standards/06-session-startup-and-handoff.md)：新对话必读顺序、开工自检、任务领取、收工交接字段、上下文压缩恢复、自检清单与禁止项。
+- 开工交接三件套：[STATUS.md](docs/plans/STATUS.md)（唯一进度事实来源：当前快照、任务看板、环境事实、未决问题、交接日志）、[START-HERE.md](docs/plans/START-HERE.md)（一页入口与首日顺序）、[TASK-S1-D1.md](docs/plans/TASK-S1-D1.md)（首日五张自包含任务卡：输入、允许写路径、产出、验收、依赖）。
+- 环境自检脚本 [tools/check_env.py](tools/check_env.py)（只读、不联网）：检查 Python 版本、SQLite/FTS5、运行时与开发依赖、开工文件、Git 状态；支持 `--strict`。
+- 本地开发环境 `.venv/`（已 gitignore，不入库）已装 fastapi 0.168.4、uvicorn 0.58.0、pydantic 2.14.4、pytest 9.2.0、httpx 0.29.0、jsonschema 4.26.0、ruff 0.17.8 及其传递依赖。
+- 计划 [PLAN-20261224-开工前文档规范与交接准备.md](docs/plans/PLAN-20261224-开工前文档规范与交接准备.md)。
+
+### Changed（2026-12-24，第三轮：开工前文档、规范与交接准备）
+
+- [AGENTS.md](AGENTS.md)：开头加新对话必读 STATUS/START-HERE/规范 06；新增硬规则 24（状态同步与交接）；目录速查、多 Agent 摘要、常用命令、文档索引同步。
+- [规范 03](docs/standards/03-engineering-standards.md)：服务端目录布局统一为 `server/app/` + `server/tests/`（与开工计划 D1-1 一致）；测试框架改为 pytest（dev 依赖）+ httpx/TestClient + jsonschema，运行时核心不依赖 pytest；运行环境明确 `.venv/`、依赖写 `pyproject.toml`、开工自检命令。
+- 规范 [01](docs/standards/01-directory-and-naming.md)/[02](docs/standards/02-documentation-and-versioning.md)/[04](docs/standards/04-security-and-privacy.md)/[05](docs/standards/05-multi-agent-collaboration.md)/[README](docs/standards/README.md)：补规范 06 索引；`shared/` 状态改为草案已先行；`docs/` 子树补 `adr/`；历史版本保留原位并标 `superseded`；来源分级引用需求 v1.5；多 Agent 必读与复核清单加入 STATUS；DoD 加状态交接。
+- [开工计划 PLAN-20261225](docs/plans/PLAN-20261225-正式开工.md)：头部关联更新为技术路线图 v1.2/路线图 v1.4/需求 v1.5/AI 契约；新增“开工前准备（2026-12-24 已完成）”；首日任务加 TASK-S1-D1-0x 编号；验收、协作与风险补交接要求。
+- [README.md](README.md)、[shared/README.md](shared/README.md)、[server/README.md](server/README.md)、[contracts-v3.md](shared/contracts-v3.md)、[contracts-ai-v3.md](shared/contracts-ai-v3.md) 同步当前基线、开工入口与 S1 契约落地说明；**本轮不改网页**。
+
 ### Added（2026-12-24，第二轮：服务端 AI 配置、记忆与项目级 AI 基线）
 
 - 需求 [v1.5](docs/product/requirements-v1.5.md)：新增 FR-30 服务端 AI 配置中心、FR-31 AI 记忆与轻量依赖分层、FR-32 项目级 AI 基线与上线前配置；非功能、验收标准与变更记录同步。

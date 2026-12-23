@@ -4,7 +4,8 @@
 - 日期：2026-12-24
 - 发布者：提瓦特闪光
 - 许可：MIT（见根目录 [LICENSE](../LICENSE)）
-- 关联：[品牌与发布规范](../docs/standards/07-brand-and-release.md)、[需求 v1.4](../docs/product/requirements-v1.4.md)、[本体设计方案 v0.4](../docs/product/design-proposal-v0.4.md)、[路线图 v1.3](../docs/product/roadmap-v1.3.md)
+- 关联：[品牌与发布规范](../docs/standards/07-brand-and-release.md)、[需求 v1.5](../docs/product/requirements-v1.5.md)、[本体设计方案 v0.5](../docs/product/design-proposal-v0.5.md)、[路线图 v1.4](../docs/product/roadmap-v1.4.md)
+- 说明：网页文案为 v0.3 审核版（2026-12-24 审核时对应需求 v1.4 / 设计方案 v0.4 / 路线图 v1.3）；现行产品基线见上列文档。2026-12-24 开工准备与文档修订两轮均未改网页。
 
 ## 发布地址
 

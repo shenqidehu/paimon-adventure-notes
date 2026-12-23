@@ -3,7 +3,7 @@
 - 状态：accepted
 - 日期：2026-12-24
 - 决策者：用户 / Lead
-- 关联：[需求 v1.4](../product/requirements-v1.4.md) FR-27、FR-28、[设计方案 v0.4](../product/design-proposal-v0.4.md) 12.8、12.9
+- 关联：[需求 v1.4](../product/requirements-v1.4.md) FR-27、FR-28、[设计方案 v0.4](../product/design-proposal-v0.4.md) 12.8、12.9；现行基线：[需求 v1.5](../product/requirements-v1.5.md)、[设计方案 v0.5](../product/design-proposal-v0.5.md)
 
 ## 背景
 

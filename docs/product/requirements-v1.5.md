@@ -159,7 +159,7 @@
 
 ## 8A. V3 部署形态、Agent 与数据流（FR-20～FR-29）
 
-> 2026-12-24 用户审核通过。详细设计见 [设计方案 v0.4](design-proposal-v0.4.md) 第 12 节与 [契约草案](../../shared/contracts-v3.md)。
+> 2026-12-24 用户审核通过。详细设计见 [设计方案 v0.5](design-proposal-v0.5.md) 第 12 节与 [契约草案](../../shared/contracts-v3.md)。
 
 ### FR-20 服务端形态与官方主库推送权
 

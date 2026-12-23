@@ -1,11 +1,11 @@
 # 派蒙的冒险笔记 — 需求增补 v1.2
 
-- 状态：accepted
+- 状态：superseded（已被 [requirements-v1.3.md](requirements-v1.3.md) 取代，保留历史）
 - 版本：v1.2（2026-12-22 更新：反代私有仓库与独立 Android App 状态、审批记录）
 - 日期：2026-12-20
 - 负责人：Lead
 - 基线：[需求规格 v1.1（公开版）](requirements-v1.1.md)
-- 说明：2026-12-23 起本体功能与产品设计以 [需求规格 v1.3](requirements-v1.3.md) 为准；本文的品牌、发布、反代边界继续有效。
+- 说明：本体功能与产品设计以现行 [需求规格 v1.5](requirements-v1.5.md) 为准（v1.2 → v1.3 → v1.4 → v1.5）；本文的品牌、发布、反代边界继续有效。
 - 关联：[品牌与发布规范](../standards/07-brand-and-release.md)、[README](../../README.md)、[LICENSE](../../LICENSE)
 
 ## 变更摘要

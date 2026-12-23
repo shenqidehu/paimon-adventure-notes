@@ -32,6 +32,12 @@ build/
 out/
 *.log
 
+# 运行期数据（SQLite 主库/WAL/临时文件）
+server/data/
+*.db
+*.db-wal
+*.db-shm
+
 # 编辑器/系统
 .idea/
 .vscode/

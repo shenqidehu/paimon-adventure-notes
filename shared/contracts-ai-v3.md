@@ -1,6 +1,6 @@
 # AI 契约草案（服务端 AI 配置、提示词、记忆、项目级 AI 基线）
 
-- 状态：draft（2026-12-24 第二轮补充定稿；实现阶段转 JSON Schema/OpenAPI，按 `/api/v1` 版本化）
+- 状态：draft（2026-12-24 第二轮补充定稿；S1 首日按 [TASK-S1-D1-04](../docs/plans/TASK-S1-D1.md) 落首批 JSON Schema/OpenAPI，按 `/api/v1` 版本化）
 - 负责人：Lead / 契约任务负责人
 - 关联：[需求 v1.5](../docs/product/requirements-v1.5.md) FR-30～FR-32、[设计方案 v0.5](../docs/product/design-proposal-v0.5.md) 第 13–14 节、[架构总览 v0.6](../docs/architecture/overview.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md) 5.9、[ADR-0007～0009](../docs/adr/)
 - 规则：契约先行；破坏性变更新建版本；密钥只放引用/占位符，不出现明文；实现与测试以契约为准。
@@ -8,7 +8,7 @@
 ## 0. 通用约定
 
 - 前缀 `/api/v1`；除公开接口外使用 `Authorization: Bearer <session_token>`；管理接口仅管理员。
-- 错误：`{"error": {"code": "STRING_CODE", "message": "...", "details": {}}}`；AI 配置错误码：`AI_PROVIDER_NOT_FOUND`、`AI_PROVIDER_DISABLED`、`AI_ROUTE_NOT_CONFIGURED`、`AI_KEY_MISSING`、`AI_PROVIDER_UNREACHABLE`、`AI_PROMPT_VERSION_CONFLICT`、`AI_MEMORY_NOT_FOUND`、`AI_BASELINE_VERSION_CONFLICT`、`AI_UPSTREAM_PUBLISH_FORBIDDEN`（后者属主库）。
+- 错误：`{"error": {"code": "STRING_CODE", "message": "...", "details": {}}}`；AI 配置错误码：`AI_PROVIDER_NOT_FOUND`、`AI_PROVIDER_DISABLED`、`AI_ROUTE_NOT_CONFIGURED`、`AI_KEY_MISSING`、`AI_PROVIDER_UNREACHABLE`、`AI_PROMPT_VERSION_CONFLICT`、`AI_MEMORY_NOT_FOUND`、`AI_BASELINE_VERSION_CONFLICT`。主库推送错误沿用 V3 契约的 `UPSTREAM_PUBLISH_FORBIDDEN`（403，仅官方实例可推送，见 [contracts-v3.md](contracts-v3.md) 第 0 节）。
 - 时间 UTC ISO 8601；ID 不可猜测；分页 `cursor/limit`。
 
 ## 1. 服务端 AI 配置实体

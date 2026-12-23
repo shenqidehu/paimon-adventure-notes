@@ -13,14 +13,16 @@
 ## 当前状态（2026-12-24）
 
 - **V3 规划定稿 + AI 配置/记忆补充（2026-12-24 两轮）**：[本体设计方案 v0.5](docs/product/design-proposal-v0.5.md)；需求基线 [requirements-v1.5.md](docs/product/requirements-v1.5.md)、路线图 [roadmap-v1.4.md](docs/product/roadmap-v1.4.md)、架构总览 [overview.md](docs/architecture/overview.md) v0.6、技术路线图 [tech-roadmap-v1.2.md](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、[ADR-0001～0009](docs/adr/)。**2026-12-25 正式开工**，S1 首日/首周/三周计划见 [PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)。
+- **开工准备（2026-12-24 完成）**：新对话从 [START-HERE.md](docs/plans/START-HERE.md) 开始，进度只看 [STATUS.md](docs/plans/STATUS.md)；新增 [规范 06 新会话开工与交接](docs/standards/06-session-startup-and-handoff.md)、首日五张自包含任务卡 [TASK-S1-D1.md](docs/plans/TASK-S1-D1.md)；`tools/check_env.py` 可只读自检；本地 `.venv/`（不入库）已装 fastapi/uvicorn/pydantic/pytest/httpx/jsonschema/ruff，版本见 STATUS“环境事实”。网页未改。
+- **文档修订（2026-12-24 第四轮）**：清理现行文档的过时版本引用与历史文档状态，统一两份契约的 `AIProviderConfig` 定义与错误码，修正 Markdown 表格、模块 README 旧技术栈与旧链接，补运行期 SQLite 忽略规则；记录见 [PLAN-20261224-文档修订与错误检查.md](docs/plans/PLAN-20261224-文档修订与错误检查.md)。网页 HTML 未改。
 - **设计结论**：知识库 + 题库双底座；三大板块 **知识星图**（知识梳理）、**万卷库**（题型总结）、**卷轴工坊**（做题中心）；题型卡；选题单；**回响**（个人错题与待巩固题 + 四阶重做）；**我的行囊**（成就）；**新题型**；**批阅台**（高考标准批改）；**问派蒙**（核心 AI Agent，随时解释文本、增补知识、讲解、改写、改个人笔记）；**出处簿/出处签**、**把关台**；小功能 **启程手册、留声机、冒险沙漏、热身小练、星卡、派蒙的每日一问、绘图板、冒险日程、冒险小队**。
 - **V3 规划要点**：只有一种 **电脑服务端**（Windows 主机，功能完整，用户可自建），客户端数据直通所连接的服务端；**只有官方服务端可推送 GitHub 主库**，自建服务端不能推送主库但可导出/导入数据库分享包并在本实例内修改、审核、发布。主库数据库以**版本化数据包随版本更新分发**（官方签名、校验、失败回滚）。客户端**可无账号本地运行**，本地账户可绑定并合并到所连服务端账号；**AI 修改只存本地，只提供手动批量上传，不提供自动上传**。**问派蒙**是核心 AI Agent，可在使用中随时调用；**未连接服务端的客户端也可配置自己的 API（OpenAI 兼容）直接调用**。客户端 **Agent（设备代理）**负责配对、心跳、能力上报、任务执行与回执、管理后台可吊销；电脑服务端提供打印机控制，客户端提供打印机基础设置。双端 UI 保留各自差异，整体星空风格一致。
 - **一阶段样板**：数学人教 A 版必修第二册平面向量（教材第六章“平面向量及其应用”，学校教学中的必修二第一章）；物理人教版 2019 选择性必修第一册全册（动量守恒定律、机械振动、机械波、光）。学校教学直接跳过必修三，教学路径可配置。
 - **小功能优先级**：一阶段先做热身小练（随机基础题）、星卡、冒险沙漏；启程手册随打印模板一阶段做；每日一问、绘图板、冒险日程、冒险小队放后期；留声机英语阶段。
 - **来源策略**：可下载任意来源资料但内容须证明正确；A/B/C 分级审核（A 级权威来源更严格）；用户上传或搜集的未授权扫描件可用，但仅个人本地/个人库，不入公开仓库、公开网页、公开构建，不对外分发。
-- **项目规范**：`AGENTS.md` + `docs/standards/`（目录与命名、文档与版本、工程、安全与隐私、多 Agent 协作、品牌与发布）。
+- **项目规范**：`AGENTS.md` + `docs/standards/`（目录与命名、文档与版本、工程、安全与隐私、多 Agent 协作、新会话开工与交接、品牌与发布）。
 - **反代模块不在本仓库**：反代模块已独立为私有仓库（私人自用，不对外公开），并完成独立 Android App（用户 2026-12-22 反馈真机验证成功）；其代码、契约、上游调研、验证资料、实现细节与素材均不在本仓库，不随本体发布。本仓库只保留抽象的“可插拔 AI 接口”设计。
-- **实际进度（2026-12-24）**：本体软件 `server/`、`android/`、`desktop/`、`firmware/` 仍未开工，为占位 README；**2026-12-25 正式开工**，S1 内容底座（契约、服务端骨架、双库/出处簿/把关台/录入管线/教学路径/任务队列/备份）。打印机硬件 **2027-01-25 后**开工。
+- **实际进度（2026-12-24）**：本体软件 `server/`、`android/`、`desktop/`、`firmware/` 仍未开工，为占位 README；开工准备已完成（规范 06、STATUS、START-HERE、首日任务卡、`.venv` 依赖）；**2026-12-25 正式开工**，S1 内容底座（契约、服务端骨架、双库/出处簿/把关台/录入管线/教学路径/任务队列/备份）。打印机硬件 **2027-01-25 后**开工。
 - **介绍网页**：v0.1 已审批并发布；v0.2 文案已同步（commit `8d35976`）；v0.3 文案于 2026-12-24 经用户审核通过并推送（commit `e34befd`，**星空 UI 设计沿用 v0.1，不改 CSS/SVG/布局/风格**），新增 V3 规划、问派蒙核心 AI Agent、本地 API、无账号本地、数据包更新、自建服务端导出导入与 2026-12-25 开工信息；预览图 `website/preview/desktop-v0.3.png`、`mobile-v0.3.png`；GitHub Pages 线上已验证包含 v0.3 文案。
 - **视觉风格**：程序 UI（Android、Windows 控制中心等）沿用介绍网页的星空风格；各端保留布局/交互差异，统一设计 token、组件样式基调与文案规范；知识树与星图合并为知识星图的树视图/星图视图。
 - **变更记录**：[CHANGELOG.md](CHANGELOG.md)；V3 规划定稿见 [PLAN-20261224-V3规划定稿与文档同步.md](docs/plans/PLAN-20261224-V3规划定稿与文档同步.md)，AI 配置/记忆补充见 [PLAN-20261224-AI配置与记忆规划补充.md](docs/plans/PLAN-20261224-AI配置与记忆规划补充.md)。
@@ -53,16 +55,16 @@ Q1/
 ├── index.html                  # GitHub Pages 入口（与 website/index.html 同步）
 ├── .gitignore / .editorconfig
 ├── docs/
-│   ├── standards/              # 规范：目录命名、文档版本、工程、安全隐私、多 Agent、品牌与发布
+│   ├── standards/              # 规范：目录命名、文档版本、工程、安全隐私、多 Agent、新会话开工与交接、品牌与发布
 │   ├── product/                # 需求 v1.5（历史 v1.1-v1.4）、路线图 v1.4、设计方案 v0.5、课标研究摘要
 │   ├── architecture/           # 架构总览 v0.6、技术路线图 v1.2
 │   ├── adr/                    # ADR-0001～0009（V3 规划、AI 配置/记忆、项目级基线决策）
-│   ├── plans/                  # 阶段计划与任务卡（含 V3 文档同步、AI 配置/记忆补充、2026-12-25 开工计划）
+│   ├── plans/                  # 阶段计划、任务卡（TASK-S1-D1）、STATUS.md 进度台账、START-HERE.md 开工入口
 │   └── research/               # 公开调研与来源锚点；intake/ 与 sources/ 仅本地且不入库
 ├── website/                    # 介绍网页源码、README、preview/ 效果图
 ├── shared/                     # 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md）
 ├── server/ android/ desktop/ firmware/   # 后续模块（当前占位 README）
-├── tools/                      # check_links.py、research/kebiao/ 课标脚本
+├── tools/                      # check_links.py、check_env.py、research/kebiao/ 课标脚本
 └── .tools/ .cache/ .dsh-highres-vision/  # 本地缓存（不入库）
 ```
 
@@ -72,6 +74,9 @@ Q1/
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | 项目级硬规则：目录、密钥、时间边界、多 Agent、UI 审批、品牌声明、发布范围、来源与版权边界 |
 | [docs/standards/README.md](docs/standards/README.md) | 规范总览 |
+| [docs/standards/06-session-startup-and-handoff.md](docs/standards/06-session-startup-and-handoff.md) | 新会话开工与交接规范：必读顺序、开工自检、任务领取、收工交接、上下文压缩恢复 |
+| [docs/plans/STATUS.md](docs/plans/STATUS.md) | 项目状态台账（唯一进度事实来源）：当前快照、任务看板、环境事实、未决问题、交接日志 |
+| [docs/plans/START-HERE.md](docs/plans/START-HERE.md) | 新对话开工入口：5 分钟必读、首日顺序、环境与硬边界速查 |
 | [docs/product/requirements-v1.5.md](docs/product/requirements-v1.5.md) | 需求规格 v1.5（当前基线）：FR-20～FR-29 V3 规划；FR-30～FR-32 服务端 AI 配置中心、AI 记忆、项目级 AI 基线 |
 | [docs/product/requirements-v1.4.md](docs/product/requirements-v1.4.md) | 需求 v1.4（已被 v1.5 取代，历史） |
 | [docs/product/design-proposal-v0.5.md](docs/product/design-proposal-v0.5.md) | 本体设计方案 v0.5：第 12 节 V3 部署/数据包/Agent；第 13 节服务端 AI 配置与记忆；第 14 节项目级 AI 基线与上线前配置 |
@@ -83,6 +88,9 @@ Q1/
 | [shared/contracts-ai-v3.md](shared/contracts-ai-v3.md) | AI 契约草案：服务端 AI 配置、提示词、记忆、项目级 AI 基线、评测门禁 |
 | [docs/adr/](docs/adr/) | ADR-0001～0009：V3 架构、AI 配置/记忆、项目级基线决策 |
 | [docs/plans/PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md) | 2026-12-25 开工计划（首日/首周/三周） |
+| [docs/plans/TASK-S1-D1.md](docs/plans/TASK-S1-D1.md) | 首日五张自包含任务卡（环境骨架、health/capabilities、SQLite 迁移、契约首批、冒烟测试） |
+| [docs/plans/PLAN-20261224-开工前文档规范与交接准备.md](docs/plans/PLAN-20261224-开工前文档规范与交接准备.md) | 开工前文档、规范与交接准备记录（含验证结果） |
+| [docs/plans/PLAN-20261224-文档修订与错误检查.md](docs/plans/PLAN-20261224-文档修订与错误检查.md) | 推送前文档修订与错误检查记录（过时引用、契约、Markdown、README、忽略规则） |
 | [docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md) | A 级权威来源核对锚点候选清单（待用户审核） |
 | [docs/standards/07-brand-and-release.md](docs/standards/07-brand-and-release.md) | 品牌、产品命名体系、声明、MIT、GitHub 发布、Pages、UI 审批 |
 | [website/README.md](website/README.md) | 介绍网页说明与效果图（v0.3 文案已审核并推送；v0.1/v0.2 历史） |

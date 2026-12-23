@@ -5,14 +5,14 @@
 | 目录/文件 | 职责 | 当前状态 |
 | --- | --- | --- |
 | `docs/` | 所有公开文档：规范、产品、架构、计划、公开调研 | 已有 |
-| `server/` | Windows 服务端（FastAPI + SQLite，后续） | 占位 |
-| `desktop/` | Windows 桌面壳/控制中心（后续） | 占位 |
-| `android/` | Android App（Kotlin + Compose，后续） | 占位 |
+| `server/` | Windows 服务端（FastAPI + SQLite） | 占位；2026-12-25 开工（S1） |
+| `desktop/` | Windows 桌面壳/控制中心（Tauri 2 + Vue 3，后续） | 占位；S3 起 |
+| `android/` | Android App（Kotlin + Compose，后续） | 占位；S3 起 |
 | `firmware/` | 打印机固件与协议（2027-01-25 后才动手） | 占位 |
-| `shared/` | 本体跨模块契约：打印协议、题库/知识树 JSON Schema、错误码表、事件定义 | 占位 |
+| `shared/` | 本体跨模块契约：V3 与 AI 契约草案；S1 起落 JSON Schema/OpenAPI、错误码表、事件定义 | 草案已先行 |
 | `website/` | 项目介绍网页正式版、说明与效果图 | 已有 |
 | `index.html` | GitHub Pages 入口（与 `website/index.html` 同步） | 已有 |
-| `tools/` | 可复用开发/研究脚本；`tools/research/kebiao/` 为课标处理脚本 | 已有 |
+| `tools/` | 可复用开发/研究脚本：`check_links.py`、`check_env.py`、`research/kebiao/` 课标处理脚本 | 已有 |
 | `LICENSE` | 项目本体 MIT 许可（Copyright (c) 2026 提瓦特闪光） | 已有 |
 | `.tools/`、`.cache/`、`.dsh-highres-vision/` | 本地依赖/工具缓存，**不入库** | 本地 |
 
@@ -28,10 +28,11 @@
 
 ```text
 docs/
-├── standards/          # 项目规范（01–05、07）
+├── standards/          # 项目规范（01–06、07）
 ├── product/            # 公开版产品文档：需求、路线图、课标研究摘要
 ├── architecture/       # 本体架构总览
-├── plans/              # 阶段计划、任务卡（PLAN-YYYYMMDD-*.md、TASK-*.md）
+├── adr/                # 架构决策记录（ADR-0001～0009）
+├── plans/              # 阶段计划、任务卡（PLAN-YYYYMMDD-*.md、TASK-*.md）、STATUS.md、START-HERE.md
 └── research/           # 公开调研；intake/ 与 sources/ 仅本地且被 gitignore
 ```
 
@@ -39,14 +40,15 @@ docs/
 
 | 文件类型 | 位置 | 例子 |
 | --- | --- | --- |
-| 需求、路线图、研究摘要、产品设计 | `docs/product/` | `requirements-v1.3.md`、`roadmap-v1.2.md`、`design-proposal-v0.3.md` |
+| 需求、路线图、研究摘要、产品设计 | `docs/product/` | `requirements-v1.5.md`、`roadmap-v1.4.md`、`design-proposal-v0.5.md` |
 | 规范 | `docs/standards/` | `07-brand-and-release.md` |
-| 架构设计、技术路线图 | `docs/architecture/` | `overview.md`、`tech-roadmap-v1.0.md` |
-| 阶段计划/任务卡 | `docs/plans/` | `PLAN-20261221-公开发布.md` |
+| 架构设计、技术路线图 | `docs/architecture/` | `overview.md`、`tech-roadmap-v1.2.md` |
+| 阶段计划/任务卡 | `docs/plans/` | `PLAN-20261225-正式开工.md`、`TASK-S1-D1.md` |
+| 进度台账/开工入口 | `docs/plans/` | `STATUS.md`、`START-HERE.md` |
 | 公开调研 | `docs/research/` | 脱敏后的调研报告 |
 | 用户素材/原始资料 | 本地 `docs/research/intake/`、`docs/research/sources/`（不入库） | 试卷照片、课标 PDF/zip |
-| 跨模块契约 | `shared/` | 打印协议、题库 Schema |
-| 模块代码/测试 | 对应模块 `src/`、`tests/` | `server/src/`、`android/app/` |
+| 跨模块契约 | `shared/` | `shared/contracts-v3.md`、`shared/contracts-ai-v3.md`、`shared/schemas/*.schema.json`（S1 起） |
+| 模块代码/测试 | 对应模块源码目录、`tests/` | `server/app/`、`server/tests/`、`android/app/` |
 | 介绍网页 | `website/index.html`、`website/preview/` | 效果图 `desktop-v0.1.png` |
 | 可复用脚本 | `tools/` | `tools/check_links.py` |
 | 一次性脚本/临时产物 | `.cache/` 或任务指定输出目录 | 不长期保留、不入库 |
@@ -54,7 +56,7 @@ docs/
 ## 4. 命名规则
 
 - 目录名、代码文件名：小写英文 `kebab-case` 或 `snake_case`，不含空格、中文。
-- 文档文件名：`<主题>-v<MAJOR>.<MINOR>.md`（如 `requirements-v1.2.md`）；规范文件 `NN-topic.md`。
+- 文档文件名：`<主题>-v<MAJOR>.<MINOR>.md`（如 `requirements-v1.5.md`）；规范文件 `NN-topic.md`。
 - 计划：`PLAN-YYYYMMDD-kebab-title.md`；任务卡：`TASK-<scope>-<NN>.md`。
 - 日期：`YYYY-MM-DD`；版本：`vMAJOR.MINOR[.PATCH]`。
 - 图片/素材：`中文主题-序号.jpg` 或英文 kebab-case；派生/脱敏文件加后缀 `-derived` / `-redacted`。
@@ -78,6 +80,6 @@ docs/
 
 ## 7. 归档与清理
 
-- 被取代的文档移入 `docs/product/archive/`（若公开）或移出主仓库；头部标注 `superseded by ...`；更新引用链接。
+- 被取代的产品文档保留在 `docs/product/` 原位置（如 `requirements-v1.4.md`），头部标注 `superseded` 并链接新版；不移动历史文件，避免破坏既有链接；如需移入 `archive/`，先更新全部引用。
 - 缓存目录不提交、不归档；`.gitignore` 已覆盖。
 - 反代相关历史文档已随独立模块迁出，不得再复制回主仓库。
