@@ -12,7 +12,7 @@
 | 日期 | 2026-12-24 准备日；**2026-12-25 正式开工** |
 | 阶段 | S1 内容底座（2026-12-25 ~ 2027-01-13，约 3 周） |
 | 阶段状态 | 准备就绪、未开工（`server/`、`android/`、`desktop/`、`firmware/` 仍为占位 README） |
-| 最新提交 | `f131402`（第四轮推送记录）；第五轮资料目录约定改动在工作区，见“交接日志” |
+| 最新提交 | `94a75f2`（第五轮：登记用户资料目录约定并推送）；推送记录提交见 `git log --oneline -1` |
 | 设计基线 | 需求 v1.5 / 设计方案 v0.5 / 路线图 v1.4 / 架构总览 v0.6 / 技术路线图 v1.2 / V3 契约草案 + AI 契约草案 / ADR-0001～0009 |
 | 下一个任务 | `TASK-S1-D1-01` 环境自检与仓库骨架 |
 | 阻塞 | 无 |
@@ -93,7 +93,8 @@ S2 样板内容与全链路、S3 基础 AI 配置/记忆/基线加载、V3.1–V
 
 - **完成摘要**：用户告知本机 `D:\归档\资料` 为其搜集的资料目录，以后初步的新资料都放这里。已只读核实目录：5 个 PDF（约 1.46 GB），内容为 2026 版 5·3 高中同步物理选必一（主书/答案册/疑难破/增分测评卷）与 2026 版 53 高中知识清单（数学）；未改动、未复制任何资料文件。已把约定写入规范 01/03/04/07、AGENTS、README 与 STATUS：新资料根目录在仓库外、只读、不入库、不对外分发。
 - **产出文件**：新增 `docs/plans/PLAN-20261224-资料目录约定与归档说明.md`；修改 `AGENTS.md`（目录速查、硬规则 4/5、常用命令、索引）、`docs/standards/01-directory-and-naming.md`（第 1/3/6 节）、`03-engineering-standards.md`、`04-security-and-privacy.md`、`07-brand-and-release.md`、`README.md`、`CHANGELOG.md`、`docs/plans/STATUS.md`。
-- **验证**：`python tools/check_links.py` → `checked 608 relative links in 63 markdown files`，exit 0；`.\.venv\Scripts\python.exe tools/check_env.py` → 通过 12 / 警告 1 / 失败 0（警告为未提交改动，预期）；`.cache/md_check.py` → 63 文件 0 问题；`git diff --check` 通过；`git status --short` 仅 8 个修改文档 + 计划，不含资料文件；`D:\归档\资料` 5 个文件修改时间仍为 01:28～01:40，未改动；网页 HTML 未改。改动在工作区，未提交。
+- **验证**：`python tools/check_links.py` → `checked 608 relative links in 63 markdown files`，exit 0；`.\.venv\Scripts\python.exe tools/check_env.py` → 通过 12 / 警告 1 / 失败 0（警告为未提交改动，预期）；`.cache/md_check.py` → 63 文件 0 问题；`git diff --check` 通过；`git status --short` 仅 8 个修改文档 + 计划，不含资料文件；`D:\归档\资料` 5 个文件修改时间仍为 01:28～01:40，未改动；网页 HTML 未改。
+- **推送**：用户回复“推送”；提交 `94a75f2 docs: 登记用户资料目录约定与只读归档说明` 已推送 `origin main`（`f131402..94a75f2`）；`git ls-remote origin refs/heads/main` 返回 `94a75f24d27603a0fc101ba580cc331cde3bd69e`。网页 HTML 未改，Pages 内容不变。
 - **未决问题与风险**：资料为未授权教辅电子版，仅个人本地学习；是否对其做 OCR/切题/评测留待 S2 相关任务。
 - **下一步**：`TASK-S1-D1-01`（2026-12-25 开工）；新对话从 [START-HERE](START-HERE.md) 开始，需要原始资料时只读访问 `D:\归档\资料`。
 - **环境变化**：无（仅登记资料目录约定，未安装依赖）。
