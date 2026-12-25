@@ -1,6 +1,6 @@
 # shared/ — 跨模块契约与共享定义
 
-- 状态：V3 与 AI 契约草案已先行（2026-12-24 两轮补充）；**首批 12 个 JSON Schema 与 OpenAPI 骨架已于 2026-12-25 落地（TASK-S1-D1-04）**，并通过离线契约测试。
+- 状态：V3 与 AI 契约草案已先行（2026-12-24 两轮补充）；**首批 12 个 JSON Schema 与 OpenAPI 骨架已于 2026-12-25 落地（TASK-S1-D1-04）**，并通过离线契约测试。**2026-12-31 第一周收口：12 Schema 与表骨架已落、5 组业务 API 按契约实现；静态 OpenAPI 仍只含 health/capabilities，业务路由待第三周契约补齐**（详见 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)）。
 - 负责人：契约任务负责人（Lead 审阅、冻结）
 - 关联：[TASK-S1-D1.md](../docs/plans/TASK-S1-D1.md)、[需求 v1.5](../docs/product/requirements-v1.5.md)、[设计方案 v0.5](../docs/product/design-proposal-v0.5.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md)
 
@@ -37,7 +37,37 @@ AI 首批 5 个：
 
 ### 1.3 OpenAPI 骨架
 
-- [q1-server-v1.yaml](openapi/q1-server-v1.yaml)：OpenAPI 3.1.0（`openapi: 3.1.0`），含 `GET /api/v1/health`、`GET /api/v1/capabilities`；`components.schemas` 定义 `HealthResponse`、`CapabilitiesResponse`、`ErrorResponse`（`error: {code, message, details}`），`404` 响应引用 `ErrorResponse`（经 `components.responses.NotFound`）。
+- [q1-server-v1.yaml](openapi/q1-server-v1.yaml)：OpenAPI 3.1.0（`openapi: 3.1.0`），含 `GET /api/v1/health`、`GET /api/v1/capabilities`；`components.schemas` 定义 `HealthResponse`、`CapabilitiesResponse`、`ErrorResponse`（`error: {code, message, details}`），`404` 响应引用 `ErrorResponse`（经 `components.responses.NotFound`）。当前仅 health/capabilities，其余业务路由见 FastAPI 自动 `/openapi.json`，静态 yaml 待补（计划第三周契约补齐，含统一 422 `ErrorResponse`）。
+
+### 1.4 第一周实现现状（2026-12-31）
+
+> 口径：2026-12-31 S1 第一周收口（D1～D7 全部 done，已推送 `origin main`：`0a5b030`、`dd1580e`）。本小节只追加“Schema → 表/API”的实现映射，不改第 1.2/1.3 节契约内容与第 3 节枚举登记；进度以 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md) 为准。
+
+基础 7 个 Schema（表已建；有 API 的按契约实现并通过离线测试）：
+
+| Schema | 对应表 | 第一周实现现状 |
+| --- | --- | --- |
+| `source` | `sources` | 出处簿 API `/api/v1/sources*` 6 路由（CRUD + 核验追加 + 过滤分页）；`level` CHECK `A/B/C`、`usage_scope` 许可规则（`global` 仅 `level in (A,B)` 且 `source_type` 非 `user_upload`/`web` 且已通过审核）已落地。 |
+| `knowledge_node` | `knowledge_nodes` | 知识库节点 API `/api/v1/knowledge-nodes*` 5 路由；树/环/级联、教学路径 `normal`/`skip`/`pending` 与物理样例已落地。 |
+| `knowledge_edge` | `knowledge_edges` | 知识库关系 API `/api/v1/knowledge-edges*` 5 路由；`prerequisite` 语义为 from 是 to 的前置。 |
+| `question` | `questions` | 题库 API `/api/v1/questions*` 5 路由；SHA-256 内容哈希去重、变式关系、AI 信息字段、严格子模型口径已落地。 |
+| `question_type` | `question_types` | 仅表骨架（0002）：无 CRUD/API；可作为把关台审核目标类型流转（需表中已有行）。 |
+| `rubric` | `rubrics` | 仅表骨架（0002）：无独立 CRUD/API；题目内联 `rubric` 随 `/api/v1/questions*` 存取；可作为把关台审核目标类型流转（需表中已有行）。 |
+| `audit_log` | `audit_logs` | 把关台 `/api/v1/reviews/*` 7 路由每次成功流转写一条审计记录；`GET /api/v1/reviews/audit-logs`、`GET /api/v1/reviews/audit-logs/{id}` 只读查询；无独立写接口。 |
+
+AI 5 个 Schema（只有表骨架与契约校验；**无 CRUD/API、无管理后台、无自动提取**，S1 只落契约与表骨架，S3 起实现）：
+
+| Schema | 对应表（0003：AI 8 表 + `memories_fts` 等） | 第一周实现现状 |
+| --- | --- | --- |
+| `ai_provider_config` | `ai_providers` | 表骨架；无明文 `api_key` 列。无 API。 |
+| `model_route` | `ai_model_routes` | 表骨架。无 API。 |
+| `prompt_template` | `prompt_templates`、`prompt_versions` | 表骨架；发布版本不可改的 DB 触发器/服务层保护尚未实现（S3 提示词管理前必须补）。无 API。 |
+| `memory_item` | `memories`、`memories_fts`（FTS5 trigram 外部内容表 + 3 触发器）、`memory_settings`（默认行 `id=1`） | 表骨架与 FTS 同步已校验；`seed_memories` 6 类与 `memories.type` 7 类映射待 S3 前明确。无 API。 |
+| `ai_baseline_package` | `ai_baselines` | 表骨架；`signature` 默认 `REPLACE_ME`，发布/加载流程须拒绝占位符。无 API。 |
+
+- 另有 `ai_usage_logs` 表骨架；可选表 `tool_policies`、`ai_settings` 未建（后续 AI 配置任务补）。
+- 12 个 Schema 的离线校验见 `server/tests/test_contracts.py`（60 条）；AI 8 表/FTS 校验见 `server/tests/test_db_ai.py`（33 条）；周验收 `server/tests/test_week1_acceptance.py`（10 条）含迁移全量往返 25 表、12 Schema、AI 表骨架与五组业务 API 最小闭环。
+- 未落（后续）：静态 `q1-server-v1.yaml` 的 5 组业务路由与统一 422 `ErrorResponse`（第三周契约补齐）；`question_type`/`rubric` 独立 CRUD API；AI 配置中心/提示词管理/记忆/基线加载（S3）。
 
 ## 2. 命名与 `$id` 规则
 
@@ -71,16 +101,24 @@ AI 首批 5 个：
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest server/tests/test_contracts.py -q
+.\.venv\Scripts\python.exe -m pytest server/tests -q
 python tools/check_links.py
-.\.venv\Scripts\python.exe -m ruff check server/tests/test_contracts.py
+.\.venv\Scripts\python.exe tools/check_env.py
+.\.venv\Scripts\python.exe -m ruff check --no-cache server/app server/tests
 ```
 
+- 2026-12-31 第一周收口实测（在仓库根执行）：`pytest server/tests/test_contracts.py -q` → `60 passed`；全量 `pytest server/tests -q` → `2533 passed`（约 3～8 分钟；含 1 条第三方 `StarletteDeprecationWarning`，不影响）；`python tools/check_links.py` 通过；`tools/check_env.py` → 通过 12 / 警告 1（当时工作区有未提交改动，预期）/ 失败 0；`ruff check` → `All checks passed!`，`ruff format --check` → `43 files already formatted`。
 - 契约测试（`server/tests/test_contracts.py`，离线）覆盖：12 个 Schema 的元模式校验（`Draft202012Validator.check_schema`）与 `$schema`/`$id` 命名；每个 Schema 的合法示例全部通过；缺顶层必填字段被拒；`prompt_template` 两分支各自必填字段逐项删除被拒；未知字段被拒；全部 AI Schema 各层级 `properties` 不含 `api_key` 且原始文本无明文 `api_key` 字段定义，向 `ai_provider_config` 示例塞入 `api_key` 被拒；`memory_item` 的项目级/账号级条件约束；`ai_baseline_package` 种子记忆只读；OpenAPI YAML 关键结构文本断言（不导入 PyYAML）。
+- 实现侧测试见 `server/tests/` 其余文件：表骨架 `test_db.py` 17、`test_db_business.py` 360、`test_db_ai.py` 33；五组业务 API `test_sources_api.py` 256、`test_knowledge_api.py` 485、`test_questions_api.py` 481、`test_reviews_api.py` 409、`test_jobs.py` 366；周验收 `test_week1_acceptance.py` 10；明细见 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md) 第 3.3 节。
 - 说明：`.venv` 未安装 PyYAML 与 `rfc3339-validator`，因此契约测试只使用标准库 + `pytest` + `jsonschema`；`date-time` 的 `format` 已在 Schema 中声明，但本环境未强制由可选校验器执行。
 
-## 5. 规划（后续）
+## 5. 第一周已落 / 后续待落（2026-12-31）
 
-- 打印协议（ESC/POS 位图分片）、错误码表、事件定义；S1 起按 `/api/v1` 落地。
+- **第一周已落（2026-12-25～12-31，D1～D7）**：12 个 JSON Schema（基础 7 + AI 5）与 `test_contracts.py` 60 条；`q1-server-v1.yaml` 静态骨架（仅 health/capabilities）；服务端迁移 `0001_init`～`0003_ai_skeleton`（25 表）、35 个 HTTP 操作、全量 `2533 passed`。详见 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。
+- **后续待落**：
+  - 第三周（2027-01-08～01-13）：契约测试补齐；静态 `q1-server-v1.yaml` 补全 5 组业务路由（sources/knowledge/questions/reviews/jobs）与统一 422 `ErrorResponse`；`question_type`/`rubric` 等后续实体的 Schema/OpenAPI 按任务卡再落。
+  - 第二周（2027-01-01～01-07，待开工）：服务端录入管线、手动录入与编辑、教学路径配置 API、样板数据导入模板、账户/会话骨架；本目录契约若有新增以届时任务卡为准。
+  - 打印协议（ESC/POS 位图分片）、错误码表、事件定义：S1 起按 `/api/v1` 落地，当前未排期到日。
 - 后续实体按任务卡再落 Schema/OpenAPI：`Attempt`/`GradingReport`、`ReviewItem`、`Achievement`、`SelectionList`、`PrintJob`、`LibraryManifest`/`SyncState`、`PersonalOverride`、`ExportPackage`/`ImportJob`/`BackupPackage`、`Share`/`Contribution`、`Printer`、`Agent`/`AgentTask`、`ToolPolicy`/`MemorySettings`/`AIUsageLog`/`AIEvalCase`/`AIEvalResult` 等。
 - 已有 Schema 的破坏性变更须新建版本（新 `$id`/新文件名或版本化路径），不原地改语义；契约未明确字段/枚举先在 README 第 3 节登记。
 
@@ -107,3 +145,4 @@ python tools/check_links.py
 - [V3 契约草案](contracts-v3.md) 第 0 节
 - [AI 契约草案](contracts-ai-v3.md)
 - [首日任务卡 TASK-S1-D1](../docs/plans/TASK-S1-D1.md)
+- [STATUS 进度台账](../docs/plans/STATUS.md)、[第一周周报 WEEK1-REPORT-20261231](../docs/plans/WEEK1-REPORT-20261231.md)

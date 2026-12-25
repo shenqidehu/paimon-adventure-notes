@@ -6,12 +6,14 @@
 
 1. [AGENTS.md](../../AGENTS.md)：硬规则、时间边界、发布范围。
 2. [STATUS.md](../plans/STATUS.md)：当前阶段、任务看板、环境事实、未决问题、交接日志——**唯一进度事实来源**。
-3. [START-HERE.md](../plans/START-HERE.md)：一页开工入口与首日顺序。
-4. 当前任务卡（如 [TASK-S1-D1.md](../plans/TASK-S1-D1.md)）与所属阶段计划（[PLAN-20261225-正式开工.md](../plans/PLAN-20261225-正式开工.md)）。
+3. [START-HERE.md](../plans/START-HERE.md)：一页开工入口（2026-12-31 第一周收口后当前指向第二周 2027-01-01～01-07）。
+4. 当前任务卡（如第二周任务卡 `TASK-S1-W2-01.md`，待建；第一周 [TASK-S1-D1.md](../plans/TASK-S1-D1.md)～[TASK-S1-D7.md](../plans/TASK-S1-D7.md) 已完成留档）与所属阶段计划（[PLAN-20261225-正式开工.md](../plans/PLAN-20261225-正式开工.md)）。
 5. [规范总览](README.md) 与任务相关规范（至少 03、04、05）。
 6. 任务卡“输入”列出的契约/架构章节；不需要一次读完所有产品文档。
 
 读完先做第 2 节自检，再领取任务；不要凭旧对话里的“我记得已经改过”直接开工。
+
+> 当前状态（2026-12-31）：S1 第一周（2026-12-25～12-31）D1～D7 已完成并推送 `origin main`（`0a5b030`/`dd1580e`），全量 `2533 passed`；START-HERE 当前指向第二周，第一周周报见 [WEEK1-REPORT-20261231.md](../plans/WEEK1-REPORT-20261231.md)，进度以 [STATUS.md](../plans/STATUS.md) 为准。
 
 ## 2. 开工自检
 

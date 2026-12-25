@@ -52,3 +52,14 @@
 - 公开仓库、公开网页、公开构建只保留摘要、链接与自建内容；用户素材、未授权扫描件、个人信息只在本地/个人库。
 - 项目为个人非商业开源项目，**与原神、米哈游及其关联公司无关**；不使用官方图片、Logo、角色立绘、音乐或其他官方素材；不冒充官方、不使用“正版授权”等表述。该声明必须保留在项目主页、README、规范与发布物中。
 - 项目本体 MIT；第三方依赖各自保留许可；本仓库不包含任何上游反代源码。
+
+## 7. 第一周已落地与遗留（2026-12-25～12-31，现状登记）
+
+> 以下为 S1 第一周服务端已实现的安全相关事实与已知遗留，不改变前 1～6 节的规范边界；完整清单见 [第一周周报](../plans/WEEK1-REPORT-20261231.md) 第 6 节与各任务卡第 2/3 节。
+
+- **出处许可（`usage_scope=global`）**：仅 `level in (A,B)` 且 `source_type not in (user_upload, web)` 且 `status in (approved, approved_with_changes)` 允许标为 `global`；`local_only`/`personal` 不限；违反返回 422 `USAGE_SCOPE_NOT_ALLOWED`；PATCH 在单事务内对最新现有行原子校验（`update_source_checked`），失败整体回滚。
+- **把关台轻量身份（过渡方案）**：请求头 `X-Actor-Id` 明文声明账号 ID 并查 `users` 表（缺失/空白 401 `UNAUTHENTICATED`、未知 401 `UNKNOWN_ACTOR`、member 越权 403 `FORBIDDEN`、自审 403 `SELF_REVIEW_FORBIDDEN`），授权以事务内查到的 `users.role` 为准，`actor_role` 参数不用于授权。该头任意可声明、多值取第一，**不是正式鉴权**；第二周账户/会话骨架换 Bearer 会话（本地开发用户、密码哈希），并收紧既有 `sources`/`knowledge_nodes`/`questions` PATCH 的 `status`。
+- **审计留痕**：把关台每次成功流转（submit/decide/archive/withdraw）在同一 `BEGIN IMMEDIATE` 事务内写一条 `audit_logs`（操作者、动作、结论、备注、前后状态、`target_version`、UTC 毫秒时间）；失败、越权、409 不写审计。`source` 的整数审核版本号由 `audit_logs.target_version` 链维护（`sources.version` 仍是版次字符串）。
+- **AI 表骨架与契约**：`ai_providers` 无明文 `api_key` 列，AI Schema 只允许 `api_key_ref`/只读掩码 `api_key_masked`，任何 AI Schema 的 `properties` 不含 `api_key`；S1 只落 AI 配置/提示词/记忆/项目级基线的契约与表骨架，不做完整后台、自动提取或真实 AI 调用。`prompt_versions` 发布版本不可改的 DB 触发器/服务层保护**尚未实现**（S3 提示词管理前必须补）；`ai_baselines.signature` 默认占位 `REPLACE_ME`，发布/加载流程必须拒绝占位符；可选表 `tool_policies`/`ai_settings` 未建；`seed_memories` 6 类与 `memories.type` 7 类映射待 S3 前明确。
+- **任务队列与 `jobs.error` 脱敏**：`JobWorker` 失败时记录 `error`（`类型: 消息`），经 `_sanitize_message` 基本脱敏（凭据键值、Windows 盘符路径、常见 Unix 绝对路径前缀替换 `***`）后截断 500 字符，不写堆栈。已知边界：不覆盖 UNC 路径、无盘符相对路径、带空格 Windows 路径（只替换到第一个空格前，后段可能残留）、非列表 Unix 前缀、裸 `Basic ...` 与其它格式密钥；S2 接入真实 handler 前评估增强或明确 handler 异常消息约定。S1 不接真实 AI/OCR，`jobs` 无 `available_at`/租约/心跳，不保证 exactly-once。
+- **其他已知遗留**：外部 SQL 直插坏行读回 500 `INTERNAL_ERROR`（统一格式、无泄露，API 创建不会产生）；`connect()` 首次并发 `PRAGMA journal_mode=WAL` 无重试、`deps.get_db` 懒迁移无进程锁（跨进程首次并发竞争）；环/变式链深度上限 1000 的边界；详见周报第 6 节。

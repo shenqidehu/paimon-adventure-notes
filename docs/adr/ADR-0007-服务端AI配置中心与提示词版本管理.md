@@ -2,6 +2,7 @@
 
 - 状态：accepted
 - 日期：2026-12-24
+- 实现状态（2026-12-31，S1 第一周）：仅契约与表骨架——已落 `ai_provider_config`/`model_route`/`prompt_template` 3 个 AI Schema 与 `0003_ai_skeleton` 的 8 表骨架（其中 `ai_providers`、`ai_model_routes`、`prompt_templates`、`prompt_versions` 对应本决策；`ai_providers` 无明文 `api_key` 列）；无完整后台/API，无发布/回滚/测试沙盒。遗留：`prompt_versions` 发布版本只读保护未实现（S3 前必须补）；可选表 `tool_policies`/`ai_settings` 未建。见 [STATUS](../plans/STATUS.md) 与 [第一周周报](../plans/WEEK1-REPORT-20261231.md)。
 - 决策者：用户 / Lead
 - 关联：[需求 v1.5](../product/requirements-v1.5.md) FR-30、[设计方案 v0.5](../product/design-proposal-v0.5.md) 第 13 节、[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md) 5.9、[AI 契约草案](../../shared/contracts-ai-v3.md)
 

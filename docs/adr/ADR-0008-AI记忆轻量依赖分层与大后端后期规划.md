@@ -2,6 +2,7 @@
 
 - 状态：accepted
 - 日期：2026-12-24
+- 实现状态（2026-12-31，S1 第一周）：仅契约与表骨架——已落 `memory_item` Schema 与 `memories`、`memory_settings`（默认行 `id=1`）、`memories_fts`（FTS5 外部内容表 trigram + `memories_ai`/`memories_ad`/`memories_au` 3 触发器）等 AI 8 表；未装 Mem0/LangMem，无 `MemoryStore`/`MemoryProvider` 实现、无写入确认/检索/删除接口；完整记忆功能自 S3 起。见 [STATUS](../plans/STATUS.md) 与 [第一周周报](../plans/WEEK1-REPORT-20261231.md)。
 - 决策者：用户 / Lead
 - 关联：[需求 v1.5](../product/requirements-v1.5.md) FR-31、[设计方案 v0.5](../product/design-proposal-v0.5.md) 13.4–13.5、[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md) 5.9.3–5.9.4、[AI 契约草案](../../shared/contracts-ai-v3.md)
 

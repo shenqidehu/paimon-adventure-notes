@@ -2,6 +2,7 @@
 
 - 状态：accepted
 - 日期：2026-12-24
+- 实现状态（2026-12-31，S1 第一周）：仅契约与表骨架——已落 `ai_baseline_package` Schema 与 `ai_baselines` 表骨架（`signature` 默认 `REPLACE_ME`，发布/加载流程须拒绝占位符）；基线加载、实例/用户覆盖、上线评测门禁未实现，自 S3 起。见 [STATUS](../plans/STATUS.md) 与 [第一周周报](../plans/WEEK1-REPORT-20261231.md)。
 - 决策者：用户 / Lead
 - 关联：[需求 v1.5](../product/requirements-v1.5.md) FR-32、[设计方案 v0.5](../product/design-proposal-v0.5.md) 第 14 节、[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md) 5.9.5、[AI 契约草案](../../shared/contracts-ai-v3.md)
 

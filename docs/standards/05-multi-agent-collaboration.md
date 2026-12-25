@@ -22,6 +22,12 @@
 6. **整合**：Lead 检查产出、合并、跑最终验证；Verifier 可独立复核。
 7. **收尾**：更新任务状态、`CHANGELOG.md`、必要时写 ADR。
 
+### 2.1 第一周实际流程（2026-12-25～12-31，已完成）
+
+- 每日节奏：Lead 写/更新当日任务卡（[TASK-S1-D1.md](../plans/TASK-S1-D1.md)～[TASK-S1-D7.md](../plans/TASK-S1-D7.md)）→ Implementer 在白名单路径内实现（部分日两路并行，如 D2 的 `0002_business_core`/`0003_ai_skeleton`）→ Verifier 只读独立复核（独立脚本/并发/边界/安全/文档，不改实现）→ Lead 收尾并更新任务卡状态、[STATUS.md](../plans/STATUS.md) 看板与交接日志、[CHANGELOG.md](../../CHANGELOG.md)，每日一条交接。
+- 复核发现必须修复项时，由原 Implementer 修复并补回归测试，Verifier 复测关闭：如 D2 的 7 个 TEXT 主键漏 `NOT NULL`、D3 的并发 PATCH 许可窗口（`update_source_checked` 原子化 + 6 条并发/回滚测试）、D5 的严格子模型口径、D7 的 4 项加固（tokens 上限、`jobs.error` 脱敏、同进程首次并发锁、空串幂等键）。
+- 第一周收口：D1～D7 全部 done，全量 `2533 passed`，周报 [WEEK1-REPORT-20261231.md](../plans/WEEK1-REPORT-20261231.md)；改动由 Lead 收尾后按用户明确要求推送 `origin main`（`0a5b030`、`dd1580e`）；子 Agent 不改 `STATUS.md`、不创建 commit/push。
+
 ## 3. 并行与文件所有权
 
 - 只读调研可并行；写同一文件禁止并行。
@@ -29,7 +35,7 @@
 - 子 Agent 不得改 `AGENTS.md`、`docs/standards/`、他人任务输出、原始资料；需要变更时写入“建议”。
 - 子 Agent 不得创建 git commit/push；不得安装全局依赖；需要依赖时报告 Lead。
 - 子 Agent 不得把反代模块、上游调研/适配资料、用户素材、密钥写入主仓库。
-- 当前阶段任务见 [STATUS.md](../plans/STATUS.md) 与 [开工计划 PLAN-20261225](../plans/PLAN-20261225-正式开工.md)；首日任务卡见 [TASK-S1-D1.md](../plans/TASK-S1-D1.md)。`STATUS.md` 由 Lead 维护，子 Agent 不直接改。历史反代/网关任务已随独立模块迁出，不在本仓库继续。
+- 当前阶段任务见 [STATUS.md](../plans/STATUS.md) 与 [开工计划 PLAN-20261225](../plans/PLAN-20261225-正式开工.md)；第一周任务卡 [TASK-S1-D1.md](../plans/TASK-S1-D1.md)～[TASK-S1-D7.md](../plans/TASK-S1-D7.md) 已完成并推送 `origin main`（`0a5b030`/`dd1580e`），第二周（2027-01-01～01-07）待建卡开工（见 STATUS 第 5 节与 [第一周周报](../plans/WEEK1-REPORT-20261231.md) 第 8 节）。`STATUS.md` 由 Lead 维护，子 Agent 不直接改。历史反代/网关任务已随独立模块迁出，不在本仓库继续。
 
 ## 4. 子 Agent 必读清单
 

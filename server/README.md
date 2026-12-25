@@ -12,12 +12,12 @@ server/
   app/
     __init__.py           # __version__ = "0.1.0"
     config.py             # 环境变量配置：Settings / load_settings / get_settings / ConfigError
-    errors.py             # AppError / BadRequestError / NotFoundError / ConflictError / UnprocessableError
+    errors.py             # AppError / BadRequestError / UnauthorizedError / ForbiddenError / NotFoundError / ConflictError / UnprocessableError
     deps.py               # get_db：连接 + apply_migrations 懒迁移 + 关闭（health/capabilities 不触发建库）
     main.py               # create_app() 应用工厂 + 统一错误格式（AppError/HTTP/校验/500）；模块级 app 供 uvicorn 使用
     worker.py             # asyncio JobWorker：JobContext/JobResult、run_once/run_forever、失败退避、取消协作、默认 noop handler、error 基本脱敏、_MIGRATION_LOCK
     api/
-      __init__.py         # 导出 health_router / sources_router / knowledge_router
+      __init__.py         # 导出 health_router / sources_router / knowledge_router / questions_router / reviews_router / jobs_router
       health.py           # GET /api/v1/health、GET /api/v1/capabilities
       sources.py          # 出处簿 6 路由 + validate_usage_scope（global 许可规则）
       knowledge.py        # 知识库节点 5 路由 + 关系 5 路由（父节点/环/级联规则）
@@ -122,7 +122,7 @@ server/
     - **`JobWorker`（`app/worker.py`，asyncio，无第三方依赖）**：`JobWorker(db_path, handlers=None, *, max_attempts=3, backoff_base_s=0.5, sleep=None)`；默认 handler `{"noop": _noop_handler}`（返回 `JobResult(result_ref="noop:ok", tokens=0)`）；`run_once()` 原子认领一个 queued 任务（`claim_next_job` 单 `BEGIN IMMEDIATE` 事务）→ 执行 sync/async handler（返回 `None`/`str`/`JobResult`）→ 成功 `mark_done`（仅 `status='running'` 时生效；**成功时 `error = NULL`**；已取消保持 cancelled 不写 result/tokens/error）→ 失败（`Exception`）记录 `error`（`类型: 消息`，经 `_sanitize_message` 基本脱敏后截断 500，不写堆栈）→ `attempts < max_attempts` 回 queued 并 `await sleep(backoff_base_s * 2**(attempt-1))`，否则 failed（`finished_at=now`，不再认领）；未知 type 按失败处理；`CancelledError`/`BaseException` 原样传播（任务保持 running，S1 无回收机制）；`run_forever(stop_event, poll_interval_s)` 循环直到 stop_event；`JobResult.tokens` 须为 `0..2**63-1` 的 int（bool/负/超限按非法返回值走失败尝试）；`connect` + `apply_migrations` 在 `_MIGRATION_LOCK` 内（同进程首次并发不 `database is locked`；锁在 handler 执行前释放；跨进程首次 WAL/迁移竞争属 D3 登记基础层缺陷）。
     - 口径：`jobs` 表沿用 0002 的 15 列（无 `available_at`），退避在 worker 内 sleep；S1 不保证 exactly-once（失败重试可能重复执行）；不接真实 AI/OCR（`noop` 为示例 handler）；`handlers` 映射完全替换默认（不自动合并 `noop`）；`JobContext.is_cancelled()`/`ctx.conn` 仅 handler 执行期间可用；`create_job` 的 `idempotency_key is not None` 即查重（空串直调也幂等；API 层 `min_length=1` 拒绝空串 422）；UNIQUE 异常且无法重查时兜底 409 `JOB_DUPLICATE`。
     - 错误码：`JOB_NOT_FOUND`(404)、`JOB_NOT_CANCELLABLE`(409)、`JOB_NOT_RETRYABLE`(409)、`JOB_DUPLICATE`(409 兜底)、`VALIDATION_ERROR`(422)、`INTERNAL_ERROR`(500)。
-- 数据库迁移约定：迁移文件放在 `app/db/migrations/`，成对命名 `<版本号>_<小写标识符>.up.sql` / `.down.sql`，版本号递增；脚本每条语句以分号结束、不在同一行写多条、不写 `BEGIN`/`COMMIT` 等事务控制语句（工具自行管理事务）。**不要**在 `migrations/` 目录里放 `__init__.py`（否则会遮蔽同名的 `migrations.py` 模块）。当前迁移：`0001_init`（`app_meta`）→ `0002_business_core`（业务 10 表）→ `0003_ai_skeleton`（AI 8 表 + FTS5）；表结构只建表/约束/索引/触发器，CRUD/API 按日任务卡实现（12-27 出处簿已落地；12-28 起知识库等）。
+- 数据库迁移约定：迁移文件放在 `app/db/migrations/`，成对命名 `<版本号>_<小写标识符>.up.sql` / `.down.sql`，版本号递增；脚本每条语句以分号结束、不在同一行写多条、不写 `BEGIN`/`COMMIT` 等事务控制语句（工具自行管理事务）。**不要**在 `migrations/` 目录里放 `__init__.py`（否则会遮蔽同名的 `migrations.py` 模块）。当前迁移：`0001_init`（`app_meta`）→ `0002_business_core`（业务 10 表）→ `0003_ai_skeleton`（AI 8 表 + FTS5）；表结构只建表/约束/索引/触发器。截至 2026-12-31 第一周收口：出处簿、知识库、题库、把关台、任务队列五组 API 已落地（D3～D7，共 35 个 HTTP 操作）；AI 8 表仅表骨架（S1 只落契约与表骨架，不做完整后台/自动提取，S3 起实现）。
 - 常用命令（在仓库根执行，解释器统一用 `.venv`）：
 
 ```powershell
@@ -136,7 +136,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/capabilities
 ```
 
-- 契约：`shared/schemas/*.schema.json`（12 个：source、knowledge_node、knowledge_edge、question、question_type、rubric、audit_log、ai_provider_config、model_route、prompt_template、memory_item、ai_baseline_package）与 `shared/openapi/q1-server-v1.yaml`；枚举/字段补充说明见 [shared/README.md](../shared/README.md)。实现与测试以契约为准。
+- 契约：`shared/schemas/*.schema.json`（12 个：source、knowledge_node、knowledge_edge、question、question_type、rubric、audit_log、ai_provider_config、model_route、prompt_template、memory_item、ai_baseline_package）与 `shared/openapi/q1-server-v1.yaml`；枚举/字段补充说明见 [shared/README.md](../shared/README.md)。实现与测试以契约为准。静态 `q1-server-v1.yaml` 目前仅含 `health`/`capabilities`，其余业务路由见 FastAPI 自动 `/openapi.json`（静态 yaml 待第三周契约补齐，含统一 422 `ErrorResponse`）。
 - 依赖说明：运行时 `fastapi`、`uvicorn`（版本约束不高于 `.venv` 已装版本）；开发依赖 `pytest`、`httpx`、`jsonschema`、`ruff` 仅放 `[project.optional-dependencies] dev`。不装全局包、不引入重依赖。当前 `.venv` 未装 PyYAML / rfc3339-validator，契约测试只用标准库 + jsonschema。
 - 边界：本模块不包含任何反代/上游适配代码；通过抽象的 OpenAI 兼容接口（`baseUrl + token`）调用独立仓库的 AI 网关，网关可整体移除（AI 功能降级）。核心安装不包含 Mem0/LangMem；密钥不入库、不进日志。
 - 必读：[AGENTS.md](../AGENTS.md)、[规范总览](../docs/standards/README.md)、[规范 03 工程规范](../docs/standards/03-engineering-standards.md)、[规范 04 安全与隐私](../docs/standards/04-security-and-privacy.md)、[需求 v1.5](../docs/product/requirements-v1.5.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](../shared/contracts-v3.md)、[AI 契约草案](../shared/contracts-ai-v3.md)、[开工计划](../docs/plans/PLAN-20261225-正式开工.md)、[首日任务卡](../docs/plans/TASK-S1-D1.md)、[第二天任务卡](../docs/plans/TASK-S1-D2.md)、[第三天任务卡](../docs/plans/TASK-S1-D3.md)、[第四天任务卡](../docs/plans/TASK-S1-D4.md)、[第五天任务卡](../docs/plans/TASK-S1-D5.md)、[第六天任务卡](../docs/plans/TASK-S1-D6.md)、[第七天任务卡](../docs/plans/TASK-S1-D7.md)、[第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。

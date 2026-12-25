@@ -1,6 +1,6 @@
 # 架构总览 v0.6（公开版）
 
-- 状态：accepted（2026-12-24 第二轮补充：服务端 AI 配置、记忆、项目级 AI 基线）
+- 状态：accepted（2026-12-24 第二轮补充：服务端 AI 配置、记忆、项目级 AI 基线；2026-12-31 S1 第一周实现进度见第 5.1 节）
 - 日期：2026-12-24
 - 负责人：Lead
 - 关联：[需求规格 v1.5](../product/requirements-v1.5.md)、[本体设计方案 v0.5](../product/design-proposal-v0.5.md)、[路线图 v1.4](../product/roadmap-v1.4.md)、[技术路线图 v1.2](tech-roadmap-v1.2.md)、[V3 契约草案](../../shared/contracts-v3.md)、[AI 契约草案](../../shared/contracts-ai-v3.md)、[ADR-0001～0009](../adr/)
@@ -118,9 +118,51 @@ V3 新增数据流：官方服务端审核 → 生成主库数据包（官方签
 - 项目主页、README、规范、发布物保留“与原神、米哈游及其关联公司无关”的声明；不使用官方素材。
 - 默认只在 GitHub 发布完整源码与构建，不上应用商城；网页通过 GitHub Pages 发布；发布前做隐私/敏感信息扫描。
 
-## 5. 当前阶段（2026-12-24）
+## 5. 当前阶段（2026-12-24 基线 → 2026-12-31 第一周收口）
 
 - **V3 规划定稿 + AI 配置/记忆补充（2026-12-24）**：需求 v1.5、设计方案 v0.5、路线图 v1.4、架构总览 v0.6、技术路线图 v1.2、V3/AI 契约草案、ADR-0001～0009、规范、README/AGENTS/CHANGELOG 已同步；介绍网页保持 v0.3（本轮不改网页）。
 - **2026-12-25 正式开工**：S1 内容底座启动，首日/首周任务见 [开工计划](../plans/PLAN-20261225-正式开工.md)；S1 只落 AI 配置/提示词/记忆/项目级基线表骨架与契约；本体代码（`server/`、`android/`、`desktop/`、`firmware/`）截至 2026-12-24 仍为占位 README。
 - 一阶段样板：数学人教 A 版必修二平面向量；物理人教版选必一全册（学校跳过必修三，教学路径可配置）。
 - 反代模块独立私有仓库，不随本体发布；打印机硬件 2027-01-25 后开工。
+
+### 5.1 第一周收口（2026-12-31）
+
+S1 第一周（2026-12-25～2026-12-31）D1～D7 全部 done，已推送 `origin main`：`0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`），最新提交 `dd1580e`（`docs: 记录 S1 第一周推送结果`）。全量 `pytest server/tests -q` → **2533 passed**；`ruff check`、`ruff format --check`（43 files）、`tools/check_env.py`（通过 12 / 警告 1 / 失败 0）与文档检查通过。进度以 [STATUS](../plans/STATUS.md) 与 [第一周周报](../plans/WEEK1-REPORT-20261231.md) 为准。
+
+**第一周完成内容（D1～D7）**
+
+| 日期 | 任务卡 | 完成内容 |
+| --- | --- | --- |
+| 12-25 D1 | [TASK-S1-D1](../plans/TASK-S1-D1.md) | 服务端包骨架（`paimon-notes-server 0.1.0`，源码包 `app`，editable 安装进 `.venv`）；FastAPI 应用工厂 `create_app()`、`GET /api/v1/health`、`GET /api/v1/capabilities`（默认 `self_hosted`/`upstream_publish=false`/`features=[]`）、统一错误格式 `{"error":{"code","message","details"}}`；SQLite WAL 连接与迁移工具（`connect`/`apply_migrations`/`rollback_last`，`0001_init`）；12 个 JSON Schema + OpenAPI 3.1 骨架；冒烟测试 |
+| 12-26 D2 | [TASK-S1-D2](../plans/TASK-S1-D2.md) | 迁移 `0002_business_core`（业务 10 表 + 22 索引）与 `0003_ai_skeleton`（AI 8 表 + `memories_fts` FTS5 trigram + 3 触发器 + `memory_settings` 默认行 + 6 索引）；共 25 张表（含影子表） |
+| 12-27 D3 | [TASK-S1-D3](../plans/TASK-S1-D3.md) | 出处簿 `/sources*` 6 个 HTTP 操作；`usage_scope=global` 仅 `level in (A,B)` 且 `source_type not in (user_upload, web)` 且 `status in (approved, approved_with_changes)`；PATCH 许可校验在 `update_source_checked` 单 `BEGIN IMMEDIATE` 事务内重读最新行、合并、校验、更新 |
+| 12-28 D4 | [TASK-S1-D4](../plans/TASK-S1-D4.md) | 知识库 `/knowledge-nodes*` 5 + `/knowledge-edges*` 5 个 HTTP 操作；父子层级、环检测、删除保护、级联删边；`prerequisite` 语义 from 是 to 的前置；教学路径 `normal`/`skip`/`pending` 标记与物理样例 |
+| 12-29 D5 | [TASK-S1-D5](../plans/TASK-S1-D5.md) | 题库 `/questions*` 5 个 HTTP 操作；SHA-256 内容哈希去重（重复 409 `QUESTION_DUPLICATE`，details `existing_id`）；变式父题/自引用/多级环/删除保护；AI 信息字段；严格子模型口径（显式提供子对象时 required 子字段齐全，缺一 422） |
+| 12-30 D6 | [TASK-S1-D6](../plans/TASK-S1-D6.md) | 把关台 `/reviews/*` 7 个 HTTP 操作：`draft`/`rejected`/`archived` → `pending_review`（submit），`pending_review` → `approved`/`approved_with_changes`/`rejected`（decide，仅 admin、自审 403），`approved`/`approved_with_changes` → `archived`（archive），`pending_review` → `draft`（withdraw）；每次成功流转写 `audit_logs`；轻量身份 `X-Actor-Id` 查 `users` 表（第二周换 Bearer 会话）；`source` 的整数审核版本号由 `audit_logs.target_version` 链维护（`sources.version` 是 TEXT 版次字符串） |
+| 12-31 D7 | [TASK-S1-D7](../plans/TASK-S1-D7.md) | 任务队列 `/jobs*` 5 个 HTTP 操作 + `app/worker.py`（asyncio `JobWorker`：原子认领、成功 done 清 `error`、失败指数退避、`max_attempts` → failed、未知 type 失败、running 中取消保持 cancelled、并发认领恰一、`run_forever`、默认 `noop` handler）；周验收测试 10 条与周报 |
+
+合计 **35 个 HTTP 操作**（health/capabilities 2、sources 6、knowledge 10、questions 5、reviews 7、jobs 5）；`jobs` 表 15 列无 `available_at`，退避在 worker 内 `await sleep(backoff_base_s * 2**(attempt-1))`，S1 不保证 exactly-once、不接真实 AI/OCR。
+
+**组件实现状态（2026-12-31）**
+
+| 组件 | 状态 | 说明 |
+| --- | --- | --- |
+| 服务端骨架与能力协商 | 已实现 | `server/` 可安装、可启动、可测试；`create_app()`、health、capabilities、统一错误格式 |
+| SQLite WAL 与迁移 | 已实现 | `0001_init`、`0002_business_core`、`0003_ai_skeleton`，25 张表（含影子表），迁移可回滚 |
+| 契约（`shared/`） | 骨架 | 12 个 JSON Schema（基础 7 + AI 5）已落 `shared/schemas/`；静态 `shared/openapi/q1-server-v1.yaml` 仅 health/capabilities，业务路由未补静态 yaml（FastAPI 自动 `/openapi.json` 已含 35 个 HTTP 操作） |
+| 出处簿、知识库、题库、把关台、任务队列 API | 已实现（S1 范围） | 五组业务 API 与 `JobWorker` 已落地；身份为 `X-Actor-Id` 轻量头，第二周换 Bearer 会话；任务队列默认 `noop` handler，无真实 AI/OCR |
+| 账户/会话骨架 | 未实现 | `users`/`sessions` 表已建；本地开发用户、密码哈希、Bearer 会话与收紧各实体 PATCH `status` 待第二周 |
+| 录入管线、手动录入与编辑接口、教学路径配置 API、样板数据导入模板 | 未实现 | 第二周（2027-01-01～01-07）；教学路径目前只有节点标记字段与筛选 |
+| 备份/恢复演练、P1 评测脚本/黄金样例、契约测试补齐（静态 OpenAPI 补全 5 组业务路由与统一 422 `ErrorResponse`） | 未实现 | 第三周（2027-01-08～01-13） |
+| AI 配置/提示词/记忆/项目级基线 | 仅契约与表骨架 | 5 个 AI Schema（`ai_provider_config`、`model_route`、`prompt_template`、`memory_item`、`ai_baseline_package`）+ 8 表（`ai_providers`、`ai_model_routes`、`prompt_templates`、`prompt_versions`、`memories`、`memory_settings`、`ai_baselines`、`ai_usage_logs`）+ `memories_fts` FTS5 trigram；无完整后台/API/自动提取，未装 Mem0/LangMem；S3 起实现基础能力 |
+| Android `android/`、Windows 控制中心 `desktop/`、固件 `firmware/` | 未实现 | 仍为占位 README；UI 须先过效果图审批 |
+| 介绍网页（`website/`、`index.html`） | 网页未改 | 保持 v0.3 文案（星空 UI 沿用 v0.1）；S1 第一周未改网页 |
+| 主库数据包、自建服务端导出导入、共享、问派蒙、客户端 Agent、打印机控制 | 未实现 | V3 各阶段（V3.1～V3.4）；打印机硬件 2027-01-25 后 |
+
+**遗留问题（S1 第一周登记，不阻塞收口；详见周报第 6 节与各任务卡第 2/3 节）**
+
+- `prompt_versions` 发布版本只读保护未实现（S3 前必须补）；可选表 `tool_policies`/`ai_settings` 未建；`seed_memories` 6 类与 `memories.type` 7 类映射待 S3 前明确；`ai_baselines.signature` 默认 `REPLACE_ME`，发布/加载流程须拒绝占位符。
+- 基础层：懒迁移/首次并发 WAL 竞争（`deps.get_db` 懒迁移无进程锁、`connect()` WAL PRAGMA 无重试）；外部 SQL 直插坏行经 API 读回 500（统一格式、无泄露，API 创建不会产生）；环/变式链深度上限 1000 的边界；测试中 `sleep(0.02)` 后严格 `updated_at >` 断言潜在 flaky。
+- 身份与状态：既有 `sources`/`knowledge_nodes`/`questions` PATCH 仍可直改 `status` 且不写审计，第二周账户/会话骨架落地时收紧；`X-Actor-Id` 为轻量明文头；`jobs.error` 脱敏有已知边界；`jobs` 无 `available_at`/租约/心跳，不保证 exactly-once。
+
+**下一步**：第二周（2027-01-01～2027-01-07）：录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）、手动录入与编辑接口、教学路径配置 API 与样板（数学平面向量、物理选必一；物理必修三跳过）、样板数据导入模板、账户/会话骨架（本地开发用户、密码哈希、Bearer 会话；收紧各实体 PATCH `status`、替换 `X-Actor-Id`）、周末全链路验收。第三周（2027-01-08～01-13）：备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐、S1 验收演练与验收报告、S2 准备清单。

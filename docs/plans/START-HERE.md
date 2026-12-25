@@ -5,10 +5,10 @@
 ## 现在是什么状态
 
 - **2026-12-31：S1 第一周收口，D1～D7 全部 done**。`server/` 可安装、可启动、可测试：SQLite WAL + 迁移 0001～0003（25 表含 18 业务/AI 表 + `memories_fts` + 影子表）；12 个 JSON Schema + OpenAPI 3.1 骨架；**35 个 HTTP 操作**——`/api/v1/health`、`/api/v1/capabilities`、出处簿 `/sources*`（6）、知识库 `/knowledge-nodes*`（5）+ `/knowledge-edges*`（5）、题库 `/questions*`（5）、把关台 `/reviews/*`（7）、任务队列 `/jobs*`（5）+ `app/worker.py`（`JobWorker`）。
-- 全量测试 `pytest server/tests -q` → **2533 passed**（`test_jobs.py` 366、`test_week1_acceptance.py` 10，其余见周报统计）；`ruff check` / `ruff format --check`、`tools/check_env.py`（12 通过 / 1 警告 / 0 失败）、`python tools/check_links.py`、`.cache/md_check.py` 全部通过；未创建 commit/push。
+- 全量测试 `pytest server/tests -q` → **2533 passed**（`test_jobs.py` 366、`test_week1_acceptance.py` 10，其余见周报统计）；`ruff check` / `ruff format --check`、`tools/check_env.py`（12 通过 / 1 警告 / 0 失败）、`python tools/check_links.py`、`.cache/md_check.py` 全部通过；2026-12-31 已按用户要求提交并推送 `origin main`（`0a5b030` 功能提交、`dd1580e` 推送记录提交），工作区干净。
 - 设计基线：需求 v1.5、设计方案 v0.5、路线图 v1.4、架构总览 v0.6、技术路线图 v1.2、V3 契约草案 + AI 契约草案、ADR-0001～0009。
 - 第一周周报：[WEEK1-REPORT-20261231.md](WEEK1-REPORT-20261231.md)（完成项、测试统计、S1 验收标准 10 项对照、遗留问题清单、S2 准备清单、风险与建议）。详细进度见 [STATUS.md](STATUS.md) 交接日志。
-- 最新提交见 `git log --oneline -1`（`2e02f7f`）；D1～D7 开工改动在工作区未提交（硬规则：不自动 commit/push）。`git status --short` 应显示 `server/`、`shared/`、`docs/plans/`、`CHANGELOG.md` 等改动；另有并行会话的 `docs/architecture/data-preprocessing-v0.1.md`、`corpus/`、`tools/data_prep/` 等，不属本轮、不要读 `corpus/` 内容、不要覆盖或回滚（`corpus/` 可能来自用户资料，不得提交进公开仓库）。
+- 最新提交 `dd1580e`（`docs: 记录 S1 第一周推送结果`），其上为 `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`）；已推送 `origin main`（`2e02f7f..dd1580e`），`git status --short` 应为干净（硬规则：不自动 commit/push，后续改动需用户明确要求再推送）。仅本地、不入库：`corpus/`、`tools/data_prep/`（V4 数据处理试点产物，含用户资料派生内容/本机路径，已加入 `.gitignore`；不要读 `corpus/` 内容、不要提交进公开仓库）；`docs/architecture/data-preprocessing-v0.1.md` 已脱敏入库（草案）。
 
 ## 5 分钟必读
 

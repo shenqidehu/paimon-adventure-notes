@@ -2,6 +2,7 @@
 
 - 状态：accepted
 - 日期：2026-12-24
+- 实现状态（2026-12-31，S1 第一周）：未实现（设备代理自 S3 起；S1 只有 `jobs` 任务队列骨架与 asyncio `JobWorker`（默认 `noop` handler），非设备 Agent；`agents` 表未建，无配对/心跳/回执/管理接口）。见 [STATUS](../plans/STATUS.md) 与 [第一周周报](../plans/WEEK1-REPORT-20261231.md)。
 - 决策者：用户 / Lead
 - 关联：[需求 v1.4](../product/requirements-v1.4.md) FR-27、FR-28、[设计方案 v0.4](../product/design-proposal-v0.4.md) 12.8、12.9；现行基线：[需求 v1.5](../product/requirements-v1.5.md)、[设计方案 v0.5](../product/design-proposal-v0.5.md)
 

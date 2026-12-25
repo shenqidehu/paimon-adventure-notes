@@ -1,6 +1,7 @@
 # A 级权威来源核对锚点候选清单 v0.1（2026-12-23 更新定位）
 
 - 状态：reference（2026-12-22 初步搜集；2026-12-23 按用户反馈调整定位：来源不再限于权威网站，本清单作为 A 级权威核对锚点保留）
+- 进度注记（2026-12-31）：2026-12-25～12-31 S1 第一周未变更本清单（来源清单与分级规则正文保持原样）；第一周实现进度见 [STATUS](../plans/STATUS.md) 与 [第一周周报](../plans/WEEK1-REPORT-20261231.md)。来源分级 A/B/C 已在 `sources` 表与出处簿 API 落地：`level` CHECK A/B/C、`usage_scope` 许可规则（API 层 `validate_usage_scope`：`global` 仅 `level in (A,B)` 且 `source_type` 非 `user_upload`/`web` 且已通过审核）。
 - 负责人：Lead
 - 用途：为知识库、题库、评分细则、强基难度参考提供 A 级权威核对锚点
 - 关联：[本体设计方案 v0.3](../product/design-proposal-v0.3.md)

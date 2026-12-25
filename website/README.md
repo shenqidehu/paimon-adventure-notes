@@ -5,14 +5,14 @@
 - 发布者：提瓦特闪光
 - 许可：MIT（见根目录 [LICENSE](../LICENSE)）
 - 关联：[品牌与发布规范](../docs/standards/07-brand-and-release.md)、[需求 v1.5](../docs/product/requirements-v1.5.md)、[本体设计方案 v0.5](../docs/product/design-proposal-v0.5.md)、[路线图 v1.4](../docs/product/roadmap-v1.4.md)
-- 说明：网页文案为 v0.3 审核版（2026-12-24 审核时对应需求 v1.4 / 设计方案 v0.4 / 路线图 v1.3）；现行产品基线见上列文档。2026-12-24 开工准备与文档修订两轮均未改网页。
+- 说明：网页文案为 v0.3 审核版（2026-12-24 审核时对应需求 v1.4 / 设计方案 v0.4 / 路线图 v1.3）；现行产品基线见上列文档。2026-12-24 开工准备与文档修订两轮均未改网页。**2026-12-25～12-31 S1 第一周（D1～D7）未改 `website/` 与根目录 `index.html`；v0.3 文案与星空 UI 沿用；线上文案仍是开工前的计划口径，不反映第一周开发进度（进度以 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md) 为准）；后续网页/UI 改动仍须先出效果图交用户审批。**
 
 ## 发布地址
 
 - GitHub Pages：https://shenqidehu.github.io/paimon-adventure-notes/
 - 仓库：https://github.com/shenqidehu/paimon-adventure-notes
 - Pages 入口：仓库根目录 `index.html`（与 `website/index.html` 保持同步）
-- 当前线上版本：v0.3（2026-12-24 审核通过并推送；文案同步，星空 UI/布局沿用 v0.1）
+- 当前线上版本：v0.3（2026-12-24 审核通过并推送；文案同步，星空 UI/布局沿用 v0.1）；2026-12-25～12-31 第一周未改网页，线上仍为 v0.3
 
 ## 声明
 
@@ -56,3 +56,4 @@
 1. v0.1：2026-12-21 审批通过并发布 GitHub / Pages。
 2. v0.2：2026-12-23 审核通过（“推送”），commit `8d35976`。
 3. v0.3：2026-12-24 用户回复“没问题，顺便更新总体计划表和网页内容（不改风格），直接推送”；文案同步 V3 规划与 2026-12-25 开工，星空 UI/布局沿用 v0.1；随 V3 文档同步提交推送（commit `e34befd`）。GitHub Pages 构建完成后线上验证通过：HTTP 200、长度 28441，命中“2026-12-25 正式开工”“v0.3 文案同步”“单服务端与问派蒙 AI Agent”“可插拔 AI 与本地 API”。
+4. 2026-12-25～12-31（S1 第一周，D1～D7）：未改 `website/` 与根目录 `index.html`，线上仍为 v0.3；第一周进度见 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。

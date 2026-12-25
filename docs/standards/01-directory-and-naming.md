@@ -5,11 +5,11 @@
 | 目录/文件 | 职责 | 当前状态 |
 | --- | --- | --- |
 | `docs/` | 所有公开文档：规范、产品、架构、计划、公开调研 | 已有 |
-| `server/` | Windows 服务端（FastAPI + SQLite） | 占位；2026-12-25 开工（S1） |
+| `server/` | Windows 服务端（FastAPI + SQLite） | 已实现（S1 第一周 D1～D7；第二周待开工） |
 | `desktop/` | Windows 桌面壳/控制中心（Tauri 2 + Vue 3，后续） | 占位；S3 起 |
 | `android/` | Android App（Kotlin + Compose，后续） | 占位；S3 起 |
 | `firmware/` | 打印机固件与协议（2027-01-25 后才动手） | 占位 |
-| `shared/` | 本体跨模块契约：V3 与 AI 契约草案；S1 起落 JSON Schema/OpenAPI、错误码表、事件定义 | 草案已先行 |
+| `shared/` | 本体跨模块契约：V3 与 AI 契约草案；S1 起落 JSON Schema/OpenAPI、错误码表、事件定义 | 草案已先行；S1 第一周已落 12 个 JSON Schema 与 OpenAPI 骨架 |
 | `website/` | 项目介绍网页正式版、说明与效果图 | 已有 |
 | `index.html` | GitHub Pages 入口（与 `website/index.html` 同步） | 已有 |
 | `tools/` | 可复用开发/研究脚本：`check_links.py`、`check_env.py`、`research/kebiao/` 课标处理脚本 | 已有 |
@@ -21,6 +21,7 @@
 - 反代模块、其契约、上游适配代码、上游调研/验证资料：独立仓库/独立目录，不随本体发布。
 - 用户资料（本机 `D:\归档\资料`，仓库外）：用户搜集与以后初步的新资料默认存放处；仅本地、只读、不入库，不随仓库发布。
 - 旧用户素材（`docs/research/intake/`）与课标原始文件（`docs/research/sources/`）：仅本地保留，整体被 `.gitignore` 忽略。
+- V4 数据处理试点的本地产物 `corpus/`、`tools/data_prep/`：已加入 `.gitignore`，仅本地、不入库（可能含用户资料派生内容，不读、不改、不提交）。
 - 任何密钥、账号数据、未授权素材、教辅电子版下载链接。
 
 新增顶层目录必须先写 ADR 或在计划中说明理由，由 Lead 批准。
@@ -33,8 +34,20 @@ docs/
 ├── product/            # 公开版产品文档：需求、路线图、课标研究摘要
 ├── architecture/       # 本体架构总览
 ├── adr/                # 架构决策记录（ADR-0001～0009）
-├── plans/              # 阶段计划、任务卡（PLAN-YYYYMMDD-*.md、TASK-*.md）、STATUS.md、START-HERE.md
+├── plans/              # 阶段计划、任务卡（PLAN-YYYYMMDD-*.md、TASK-*.md）、周报（WEEK1-REPORT-*.md）、STATUS.md、START-HERE.md
 └── research/           # 公开调研；intake/ 与 sources/ 仅本地且被 gitignore
+```
+
+`server/` 子目录（S1 第一周 D1～D7 已实现，详见 [server/README.md](../../server/README.md)）：
+
+```text
+server/
+├── pyproject.toml        # 包定义与依赖（paimon-notes-server 0.1.0，源码包 app）
+├── .env.example          # 环境变量占位符
+├── README.md
+├── app/                  # 源码：main.py（create_app）、config/errors/deps/worker、api/、schemas/、repositories/、db/（connection/transaction/migrations/）
+├── tests/                # pytest 离线测试（12 个测试文件，2533 passed）
+└── data/                 # 运行期 SQLite 主库（gitignore，不入库）
 ```
 
 ## 3. 文件分类规则（新文件放哪里）
@@ -44,8 +57,8 @@ docs/
 | 需求、路线图、研究摘要、产品设计 | `docs/product/` | `requirements-v1.5.md`、`roadmap-v1.4.md`、`design-proposal-v0.5.md` |
 | 规范 | `docs/standards/` | `07-brand-and-release.md` |
 | 架构设计、技术路线图 | `docs/architecture/` | `overview.md`、`tech-roadmap-v1.2.md` |
-| 阶段计划/任务卡 | `docs/plans/` | `PLAN-20261225-正式开工.md`、`TASK-S1-D1.md` |
-| 进度台账/开工入口 | `docs/plans/` | `STATUS.md`、`START-HERE.md` |
+| 阶段计划/任务卡 | `docs/plans/` | `PLAN-20261225-正式开工.md`、`TASK-S1-D1.md`、`TASK-S1-D7.md` |
+| 进度台账/开工入口/周报 | `docs/plans/` | `STATUS.md`、`START-HERE.md`、`WEEK1-REPORT-20261231.md` |
 | 公开调研 | `docs/research/` | 脱敏后的调研报告 |
 | 用户素材/原始资料（新） | 本机 `D:\归档\资料`（仓库外，仅本地，不入库） | 2026 版 5·3 物理选必一 PDF、数学知识清单 PDF、后续新资料 |
 | 用户素材/原始资料（旧） | `docs/research/intake/`、`docs/research/sources/`（本地，被 gitignore） | 历史试卷照片、课标原始 PDF/zip |

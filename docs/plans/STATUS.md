@@ -12,7 +12,7 @@
 | 日期 | 2026-12-31（D7 已完成，**第一周收口**）；下一阶段 2027-01-01～01-07 第二周 |
 | 阶段 | S1 内容底座（2026-12-25 ~ 2027-01-13，约 3 周） |
 | 阶段状态 | **第一周完成（D1～D7 全部 done）**：`server/` 可安装、可启动、可测试，SQLite 迁移 0001～0003（25 表含 18 业务/AI 表 + `memories_fts` + 影子表）；已实现 35 个 HTTP 操作：`/api/v1/health`、`/api/v1/capabilities`、出处簿 `/sources*`（6）、知识库 `/knowledge-nodes*`（5）+ `/knowledge-edges*`（5）、题库 `/questions*`（5）、把关台 `/reviews/*`（7）、任务队列 `/jobs*`（5）；全量 `2533 passed`；第一周周报 `WEEK1-REPORT-20261231.md` 已出；下一步第二周（2027-01-01～01-07）：录入管线、手动录入与编辑、教学路径配置 API、样板数据导入模板、账户/会话骨架、周末全链路验收；`android/`、`desktop/`、`firmware/` 仍为占位 README |
-| 最新提交 | `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`）；已推送 `origin main`（`2e02f7f..0a5b030`），`git ls-remote origin refs/heads/main` 返回 `0a5b030c63c5085acce74a6bfb94eb2b42c24e6e`；D1～D7 改动已入库；V4 试点本地产物 `corpus/`、`tools/data_prep/` 已加入 `.gitignore` 未入库 |
+| 最新提交 | `dd1580e`（`docs: 记录 S1 第一周推送结果`），其上 `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`）；已推送 `origin main`（`2e02f7f..dd1580e`），`git ls-remote origin refs/heads/main` 返回 `dd1580efe2d079dfca45bb9b7a60fd8aead0878f`；D1～D7 已入库；V4 试点本地产物 `corpus/`、`tools/data_prep/` 已加入 `.gitignore` 未入库；另有 2026-12-31 文档全量更新改动在工作区未提交（见交接日志，待用户决定是否推送） |
 | 设计基线 | 需求 v1.5 / 设计方案 v0.5 / 路线图 v1.4 / 架构总览 v0.6 / 技术路线图 v1.2 / V3 契约草案 + AI 契约草案 / ADR-0001～0009 |
 | 下一个任务 | 第二周（2027-01-01～01-07）：建卡后先做录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）与手动录入/编辑接口；详见第 5 节与 [第一周周报](WEEK1-REPORT-20261231.md) 第 8 节 |
 | 阻塞 | 无 |
@@ -106,6 +106,15 @@ S2 样板内容与全链路、S3 基础 AI 配置/记忆/基线加载、V3.1–V
 3. 建议第二周优先加固项（见周报第 6 节与各任务卡遗留）：懒迁移并发（`BEGIN IMMEDIATE` 后重读/deps 加锁/`connect()` WAL 重试）；各实体 PATCH 收紧 `status` 并评估 `source` 版次字段与审核版本号显式拆分；外部坏行默认值兜底；静态 OpenAPI 补全 5 组路由与统一 422 `ErrorResponse`；包级导出补齐；把 Verifier 独立脚本中的并发/500/坏行场景补进正式测试。每张卡完成后改任务卡状态、更新本页任务看板与“交接日志”、更新 CHANGELOG。
 
 ## 6. 交接日志（最新在上）
+
+### 2026-12-31 文档全量更新（三路 Agent 并行，Lead 整合）
+
+- **完成摘要**：第一周收口后，按用户“开agent全量更新文档”派 3 个文档更新 Agent 并行更新 32 个现行文档——`doc-updater-entry` 9 个（`AGENTS.md`、`README.md`、`docs/standards/README.md` 与 01/03/04/05/06/07）、`doc-updater-arch` 14 个（`docs/architecture/overview.md`、`tech-roadmap-v1.2.md`、`docs/product/requirements-v1.5.md`、`design-proposal-v0.5.md`、`roadmap-v1.4.md`、9 个 ADR）、`doc-updater-modules` 7 个（`shared/README.md`、`android/`/`desktop/`/`firmware/`/`website/` README、`docs/research/authoritative-sources-v0.1.md`、`server/README.md` 小修）；Lead 修正 `START-HERE.md` 与周报中残留的“未提交/未推送”旧状态并更新本台账与 CHANGELOG。统一口径：2026-12-31 S1 第一周收口（D1～D7 done、全量 2533 passed、已推送 `0a5b030`/`dd1580e`、第二周待开工）；只更新状态/进度/实现现状/目录说明/命令/索引与进度注记，不改需求、设计、ADR 决策语义与硬规则；历史版本文档未动；未读/未改 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`；无代码/测试/schema 改动。
+- **产出文件**：修改 `AGENTS.md`、`README.md`、`docs/standards/README.md`、`docs/standards/01-directory-and-naming.md`、`03-engineering-standards.md`、`04-security-and-privacy.md`、`05-multi-agent-collaboration.md`、`06-session-startup-and-handoff.md`、`07-brand-and-release.md`、`docs/architecture/overview.md`、`docs/architecture/tech-roadmap-v1.2.md`、`docs/product/requirements-v1.5.md`、`docs/product/design-proposal-v0.5.md`、`docs/product/roadmap-v1.4.md`、`docs/adr/ADR-0001～0009`（9 个）、`shared/README.md`、`android/README.md`、`desktop/README.md`、`firmware/README.md`、`website/README.md`、`docs/research/authoritative-sources-v0.1.md`、`server/README.md`、`docs/plans/START-HERE.md`、`docs/plans/WEEK1-REPORT-20261231.md`、`docs/plans/STATUS.md`、`CHANGELOG.md`。要点：`AGENTS.md`/`README.md` 更新当前状态、目录速查、常用命令、文档索引；规范 01/03/04/05/06/07 补第一周实现现状/已落地安全边界/多 Agent 实际流程/品牌记录；`overview.md` 新增 5.1 第一周收口与组件实现状态表；`tech-roadmap-v1.2.md` 选型表/第 4/6/10 节加实现现状注记；`requirements-v1.5.md`/`design-proposal-v0.5.md`/`roadmap-v1.4.md` 加进度注记（不改正文）；9 个 ADR 各加“实现状态（2026-12-31）”一行；`shared/README.md` 新增 1.4 第一周实现现状（Schema→表/API 映射，AI 5 个仅表骨架）；各占位模块 README 补“截至 2026-12-31 未开工”，`website/README.md` 补第一周未改网页，来源清单加进度注记，`server/README.md` 修正 4 处过时注释/说明。
+- **验证**：`python tools/check_links.py` → `checked 916 relative links in 72 markdown files`；`.\.venv\Scripts\python.exe .cache/md_check.py` → `markdown files: 76 / issues: 0`；`tools/check_env.py` → 通过 12 / 警告 1（工作区有 32 项未提交改动，预期）/ 失败 0；`ruff check --no-cache server/app server/tests` → `All checks passed!`；`ruff format --check` → `43 files already formatted`；`git status --short` 32 个修改全部为 `.md`（无代码/测试/schema 改动）；`git diff --check` 无空白错误。全量 pytest 未重跑（本轮只改文档；`doc-updater-modules` 实测 `pytest server/tests -q` → `2533 passed in 242.46s`、`test_contracts.py` 60 passed）。
+- **未决问题与风险**：本轮文档全量更新改动在工作区未提交、未推送（硬规则：不自动 commit/push；用户如要求推送再执行）；`corpus/`、`tools/data_prep/` 仍仅本地且已 gitignore；各文档为 2026-12-31 快照，后续进度以本台账为准；`docs/standards/02-documentation-and-versioning.md` 无需修改（未动）。
+- **下一步**：第二周（2027-01-01～01-07）待建卡开工：录入管线、手动录入与编辑、教学路径配置 API 与样板、样板数据导入模板、账户/会话骨架（Bearer 会话、收紧 PATCH `status`）、周末全链路验收；优先加固项见周报第 6 节。
+- **环境变化**：无（未安装/升级任何包，`.venv` 未改）。
 
 ### 2026-12-31 S1 第七天：D7 完成 + 第一周收口（任务队列骨架、AI 契约/表骨架校验、周验收）
 

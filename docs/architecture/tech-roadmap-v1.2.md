@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 — 技术路线图 v1.2（含 V3 技术设计与 AI 配置/记忆）
 
-- 状态：accepted（2026-12-24 第二轮补充：服务端 AI 配置、记忆、项目级 AI 基线；2026-12-25 正式开工）
+- 状态：accepted（2026-12-24 第二轮补充：服务端 AI 配置、记忆、项目级 AI 基线；2026-12-25 正式开工；2026-12-31 S1 第一周收口，实现现状见 3.1、第 4 节、第 6 节 S1 行与第 10 节）
 - 日期：2026-12-24
 - 负责人：Lead
 - 前版：[tech-roadmap-v1.1.md](tech-roadmap-v1.1.md)（已被本版取代，保留历史）
@@ -66,21 +66,25 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 | --- | --- | --- |
 | 语言 | Python 3.12 | 现有课标脚本、AI/PDF 生态好；团队熟悉 |
 | Web 框架 | FastAPI + Uvicorn | 异步、Pydantic 契约、自动 OpenAPI；便于局域网服务与测试 |
-| 数据校验 | Pydantic v2 | 请求/响应与 AI 结构化输出共用模型 |
+| 数据校验 | Pydantic v2 | 请求/响应与 AI 结构化输出共用模型；实现现状（2026-12-31）：请求/响应严格模型已落地，AI 结构化输出未接 |
 | 数据库 | SQLite 3（WAL 模式） | 单机 ≤10 人足够、单文件备份、零运维；预留仓储层可迁 PostgreSQL |
-| ORM/迁移 | SQLAlchemy 2.x + Alembic（或轻量 SQL 迁移脚本） | 版本化 schema；迁移可回滚 |
-| 任务队列 | SQLite `jobs` 表 + asyncio worker（APScheduler 可选） | 不引入 Redis/RQ 等重依赖；支持重试、退避、幂等键、超时、取消 |
-| 检索 | SQLite FTS5（trigram）+ 标签过滤 | 中文子串检索够用；向量检索后期评估 `sqlite-vec` |
+| ORM/迁移 | SQLAlchemy 2.x + Alembic（或轻量 SQL 迁移脚本） | 版本化 schema；迁移可回滚。实现现状（2026-12-31，S1 第一周）：采用标准库 `sqlite3` + 轻量 SQL 迁移工具 `app/db/migrations.py`（`connect`/`apply_migrations`/`rollback_last`，迁移 `0001`～`0003`），未引入 SQLAlchemy/Alembic；属实现现状注记，不改选型语义 |
+| 任务队列 | SQLite `jobs` 表 + asyncio worker（APScheduler 可选） | 不引入 Redis/RQ 等重依赖；支持重试、退避、幂等键、超时、取消。实现现状（2026-12-31）：骨架已落地——`jobs` 表（15 列，无 `available_at`）+ `app/worker.py` 的 asyncio `JobWorker`，重试、指数退避、幂等键、取消已实现，未实现超时控制；默认 `noop` handler，不接真实 AI/OCR，S1 不保证 exactly-once |
+| 检索 | SQLite FTS5（trigram）+ 标签过滤 | 中文子串检索够用；向量检索后期评估 `sqlite-vec`。实现现状（2026-12-31）：仅 AI 表骨架的 `memories_fts`（FTS5 外部内容表 trigram + 3 触发器）落地；业务检索与向量检索未实现 |
 | 文件存储 | 本地目录 + SHA-256 内容寻址 | 原图、切图、导出 PDF、音频；去重；备份随库 |
 | 图片处理 | Pillow | 缩略图、二值化、位图条带 |
 | PDF | HTML 模板 + KaTeX/MathJax → Chromium headless（Playwright） | 公式排版质量高、字体可嵌入；WeasyPrint 作备选 |
-| 测试 | pytest + httpx/TestClient | 离线单测、契约测试、黄金样例回归 |
+| 测试 | pytest + httpx/TestClient | 离线单测、契约测试、黄金样例回归；实现现状（2026-12-31）：pytest + httpx/TestClient 离线测试已落地，`server/tests` 全量 2533 passed；黄金样例回归未开始 |
 | 打包 | PyInstaller/Nuitka 或嵌入式 Python + venv | Windows 10/11 x64；随控制中心安装；托盘/服务自启 |
-| 服务端形态（V3） | 电脑服务端（官方实例/自建实例共用代码，`instance_role` 区分） | 只有一种服务端形态；自建实例功能完整但不能推送主库；官方实例额外持有主库数据包签名密钥 |
+| 服务端形态（V3） | 电脑服务端（官方实例/自建实例共用代码，`instance_role` 区分） | 只有一种服务端形态；自建实例功能完整但不能推送主库；官方实例额外持有主库数据包签名密钥。实现现状（2026-12-31）：仅 `instance_role` 配置（默认 `self_hosted`，仅显式 `official`）与 `GET /api/v1/capabilities` 中自建实例 `upstream_publish` 恒 `false` 已落地；推送接口未实现（S1 不实现），官方推送权仅在配置/能力协商层预留 |
 | 数据包（V3） | GitHub Release 数据包 + `manifest.json` + SHA-256 + 官方签名 | 主库数据包随版本分发；电脑服务端定时检查更新、事务应用、失败回滚；内容分享包/完整备份包导出导入 |
-| V3 后台能力 | 账号/共享、打印机档案与任务队列、客户端 Agent 管理、导出导入、审计 | 均属电脑服务端完整功能；Agent 管理仅管设备代理，不管问派蒙 |
+| V3 后台能力 | 账号/共享、打印机档案与任务队列、客户端 Agent 管理、导出导入、审计 | 均属电脑服务端完整功能；Agent 管理仅管设备代理，不管问派蒙；实现现状（2026-12-31）：未实现（V3） |
+
+> 实现现状注记（2026-12-31，S1 第一周收口）：上表已落地 FastAPI + Uvicorn、Pydantic v2、SQLite WAL、标准库 `sqlite3` + 轻量 SQL 迁移、pytest + httpx/TestClient、`instance_role` 配置与 `capabilities`；`server/` 包 `paimon-notes-server 0.1.0`（源码包 `app`）已 editable 安装进 `.venv`。文件存储（内容寻址）、图片处理、PDF 渲染、打包、数据包（V3）截至 2026-12-31 均未实现（文件存储与录入管线第二周起；其余按 V3 排期）。
 
 ### 3.2 Android（`android/`）
+
+> 实现现状（2026-12-31）：`android/` 仍为占位 README，未开工（客户端自 S3 起；UI 须先过效果图审批）。
 
 | 项 | 选型 | 理由 / 备注 |
 | --- | --- | --- |
@@ -97,6 +101,8 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 | V3 AI | 客户端本地 AI 运行时（问派蒙） | 未连接/无账号也可用本地 API 配置；已连接可选本地或服务端 AI 配置；流式输出、工具调用白名单、草稿确认 |
 
 ### 3.3 Windows 控制中心（`desktop/`）
+
+> 实现现状（2026-12-31）：`desktop/` 仍为占位 README，未开工（S3 起；UI 须先过效果图审批）。
 
 | 项 | 选型 | 理由 / 备注 |
 | --- | --- | --- |
@@ -180,6 +186,8 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 ## 4. 数据与契约（`shared/` 先行）
 
 S1 首先落地的 JSON Schema / OpenAPI 实体（与设计方案 2.5 对应）：
+
+> 实现现状（2026-12-31，S1 第一周收口）：**12 个 JSON Schema 已落 `shared/schemas/`**——基础 7 个（`source`、`knowledge_node`、`knowledge_edge`、`question`、`question_type`、`rubric`、`audit_log`）+ AI 5 个（`ai_provider_config`、`model_route`、`prompt_template`、`memory_item`、`ai_baseline_package`）；均为 JSON Schema 2020-12、`$id = urn:q1:schema:<name>:v1`，AI Schema 无明文 `api_key` 属性。**静态 `shared/openapi/q1-server-v1.yaml` 仅含 `/api/v1/health`、`/api/v1/capabilities`**（OpenAPI 3.1.0 骨架）；5 组业务路由（sources/knowledge/questions/reviews/jobs）未补入静态 yaml，FastAPI 自动 `/openapi.json` 已含 35 个 HTTP 操作，422 仍引用默认 `HTTPValidationError`（第三周契约补齐，含统一 422 `ErrorResponse`）。下方列出的其余实体（`Attempt`/`GradingReport`、`ReviewItem`、`Achievement`、`SelectionList`、`PrintJob` 等）与 V3 增补契约（`LibraryManifest`/`PersonalOverride`/`ExportPackage`/`Agent` 等）截至 2026-12-31 仍为草案，未落 Schema；AI 增补中上述 5 个 Schema 已落，`ToolPolicy`/`MemorySettings`/`AIUsageLog` 等未落 Schema（可选表 `tool_policies`/`ai_settings` 未建，`memory_settings` 已建表并有默认行）。
 
 - `Source`（出处簿）：等级 A/B/C、类型、名称、版本、定位、URL、获取日期、录入人、审核人、状态、核验记录、许可备注。
 - `KnowledgeNode` / `KnowledgeEdge`：节点类型、册次、课标依据、教材/教辅映射、教学路径标记（正常/跳过/待补）、关系类型。
@@ -438,7 +446,7 @@ memory-langmem = ["langmem"]  # 仅 functional primitives：离线评估/提示�
 | 阶段 | 建议时间（估算） | 目标 | 主要任务 | 交付 / 验收 |
 | --- | --- | --- | --- | --- |
 | S0 设计定稿 + V3 规划 + AI 配置/记忆补充 | 2026-12-24（已完成） | 文档基线 | 需求 v1.5、设计方案 v0.5、路线图 v1.4、架构 v0.6、技术路线图 v1.2、V3/AI 契约草案、ADR-0001～0009、规范/README/AGENTS/CHANGELOG、开工计划；网页保持 v0.3 | 链接检查通过；已推送 |
-| S1 内容底座 | **2026-12-25 开工** ~ 2027-01-13（约 3 周） | 双库可入库、可审核、可追溯 | `shared/` 契约（V3/AI 草案先行）；FastAPI 骨架；SQLite schema/迁移；出处簿；把关台；录入管线；教学路径配置；备份；任务队列骨架；账户/会话骨架；AI 配置/提示词/记忆/项目级基线表骨架预留（不实现完整功能） | 契约测试 + API 测试；示例数据可入库审核；备份恢复通过 |
+| S1 内容底座 | **2026-12-25 开工** ~ 2027-01-13（约 3 周） | 双库可入库、可审核、可追溯 | `shared/` 契约（V3/AI 草案先行）；FastAPI 骨架；SQLite schema/迁移；出处簿；把关台；录入管线；教学路径配置；备份；任务队列骨架；账户/会话骨架；AI 配置/提示词/记忆/项目级基线表骨架预留（不实现完整功能） | 契约测试 + API 测试；示例数据可入库审核；备份恢复通过。**第一周收口（2026-12-31）**：第一周（12-25～12-31）已完成 D1～D7（服务端骨架、迁移 `0001`～`0003`、12 个 JSON Schema、出处簿/知识库/题库/把关台/任务队列五组业务 API 与 `JobWorker` 骨架、周验收，全量 2533 passed，已推送 `origin main` `0a5b030`，推送记录 `dd1580e`）；第二周（2027-01-01～01-07）录入管线、手动录入与编辑、账户/会话骨架、教学路径配置 API、样板数据导入模板待开工；第三周（2027-01-08～01-13）备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐、S1 验收演练与验收报告待开工。S1 验收标准 10 项对照：7 项 done 或 done（首批/S1 范围），5/9 doing，6 todo（见 [第一周周报](../plans/WEEK1-REPORT-20261231.md) 第 5 节） |
 | S2a 样板第一批 | 2027-01-14 ~ 2027-01-27（约 2 周） | 数学平面向量 + 物理动量样板 | 星图节点、题型卡、审核题、评分细则、新题型、启程手册模板 | 用户审核样板包 |
 | S2b 样板第二批 | 2027-01-28 ~ 2027-02-17（约 3 周） | 物理选必一其余三章 | 机械振动、机械波、光的内容与评分细则 | 物理选必一全册样板包 |
 | S3 三大板块闭环 | 2027-02-18 ~ 2027-03-17（约 4 周） | 全链路可跑 | Android Compose 客户端；Windows 控制中心；知识星图；万卷库；卷轴工坊（选题单 + 分类成套、回响四阶、新题型、打印）；批阅台；问派蒙（按核心 AI Agent 设计，含本地 API 配置与划词解释）；服务端 AI 配置基础（provider/路由/提示词版本/测试/回滚）；记忆基础（手动记忆/会话摘要/FTS5/注入/编辑/删除）；项目级基线加载；热身小练、星卡、冒险沙漏 | 样板全链路演示；打印模板与批阅回写通过；AI 配置/记忆基础测试通过 |
@@ -519,10 +527,14 @@ memory-langmem = ["langmem"]  # 仅 functional primitives：离线评估/提示�
 
 ## 10. 下一步（S1 启动顺序）
 
-1. **2026-12-25 正式开工**：按 [开工计划](../plans/PLAN-20261225-正式开工.md) 执行；首日完成仓库骨架、开发环境自检、`shared/` 契约（V3 草案转 JSON Schema/OpenAPI 起点）与第一个 pytest 冒烟。
-2. 服务端骨架：配置、数据库迁移、账户/会话、知识库/题库/出处簿/把关台 CRUD。
-3. 录入管线（上传/拍照 → 识别任务 → 校对 → 审核）与任务队列。
-4. 教学路径配置（物理跳过必修三）与样板数据导入模板。
-5. P1 评测脚本与黄金样例；备份/恢复脚本。
-6. UI 效果图另行审批后再开始界面实现；问派蒙本地 API 配置/划词解释随 S3 按 V3 设计实现。
-7. AI 配置/记忆/项目级基线：S1 只落契约与表骨架（`ai_providers`、`ai_model_routes`、`prompt_templates/versions`、`memories/memory_settings`、`ai_baselines`、`ai_usage_logs`）；S3 实现基础配置/记忆/基线加载；V3.3 完整实例级配置与上线门禁；V3.4 评估轻量 extras；V4 远期评估大后端。
+> 实现现状（2026-12-31，S1 第一周收口）：第 1 条已完成（D1～D7 全部 done，已推送 `origin main` `0a5b030`，推送记录 `dd1580e`）；第 2 条服务端骨架已落地，账户/会话仅建表与 `X-Actor-Id` 轻量头；第 3 条任务队列骨架已落地，录入管线待第二周；第 4 条仅完成教学路径标记与物理样例，配置 API 与样板数据导入模板待第二周；第 5 条待第三周；第 6 条 UI 未开始；第 7 条 S1 契约与表骨架已落，完整功能按 S3/V3.3/V3.4/V4 分期。进度以 [STATUS](../plans/STATUS.md)、[第一周周报](../plans/WEEK1-REPORT-20261231.md) 与 [TASK-S1-D7](../plans/TASK-S1-D7.md) 为准。
+
+1. **2026-12-25 正式开工**：按 [开工计划](../plans/PLAN-20261225-正式开工.md) 执行；首日完成仓库骨架、开发环境自检、`shared/` 契约（V3 草案转 JSON Schema/OpenAPI 起点）与第一个 pytest 冒烟。→ 现状（2026-12-31）：已完成，D1～D7 全部 done，全量 `2533 passed`；每日记录见 [TASK-S1-D1](../plans/TASK-S1-D1.md)～[TASK-S1-D7](../plans/TASK-S1-D7.md)。
+2. 服务端骨架：配置、数据库迁移、账户/会话、知识库/题库/出处簿/把关台 CRUD。→ 现状：配置（`instance_role` 默认 `self_hosted`、仅显式 `official`）、SQLite WAL 与迁移 `0001`～`0003`、出处簿/知识库/题库/把关台/任务队列 35 个 HTTP 操作已实现；账户/会话骨架（本地开发用户、密码哈希、Bearer 会话）待第二周，当前把关台用 `X-Actor-Id` 轻量身份查 `users` 表，`users`/`sessions` 表已建。
+3. 录入管线（上传/拍照 → 识别任务 → 校对 → 审核）与任务队列。→ 现状：任务队列骨架已完成（`/jobs*` 5 个 HTTP 操作 + `app/worker.py` 的 asyncio `JobWorker`，默认 `noop` handler，不接真实 AI/OCR，不保证 exactly-once）；录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）与手动录入/编辑接口待第二周（2027-01-01～01-07）。
+4. 教学路径配置（物理跳过必修三）与样板数据导入模板。→ 现状：教学路径标记 `normal`/`skip`/`pending` 与物理样例已在 D4 完成（仅节点字段与筛选）；教学路径配置 API 与样板数据导入模板待第二周（2027-01-01～01-07）。
+5. P1 评测脚本与黄金样例；备份/恢复脚本。→ 现状：未开始，计划第三周（2027-01-08～01-13）；P1 真实 OCR/多模态评测、切题与黄金样例尚未做。
+6. UI 效果图另行审批后再开始界面实现；问派蒙本地 API 配置/划词解释随 S3 按 V3 设计实现。→ 现状：`android/`、`desktop/`、`firmware/` 仍为占位 README；介绍网页未改（`website/`、`index.html` 保持 v0.3 文案，星空 UI 沿用 v0.1）；问派蒙未实现（S3 起）。
+7. AI 配置/记忆/项目级基线：S1 只落契约与表骨架（`ai_providers`、`ai_model_routes`、`prompt_templates/versions`、`memories/memory_settings`、`ai_baselines`、`ai_usage_logs`）；S3 实现基础配置/记忆/基线加载；V3.3 完整实例级配置与上线门禁；V3.4 评估轻量 extras；V4 远期评估大后端。→ 现状（2026-12-31）：S1 范围已落——5 个 AI Schema（`ai_provider_config`、`model_route`、`prompt_template`、`memory_item`、`ai_baseline_package`）+ `0003_ai_skeleton` 8 表（`ai_providers`、`ai_model_routes`、`prompt_templates`、`prompt_versions`、`memories`、`memory_settings`、`ai_baselines`、`ai_usage_logs`）+ `memories_fts`（FTS5 trigram + 3 触发器）+ `memory_settings` 默认行 + 6 索引；未装 Mem0/LangMem；无完整后台/API/自动提取/基线加载。遗留：`prompt_versions` 发布版本只读保护未实现（S3 前必须补）、可选表 `tool_policies`/`ai_settings` 未建、`seed_memories` 6 类与 `memories.type` 7 类映射待 S3 前明确、`ai_baselines.signature` 默认 `REPLACE_ME` 发布/加载须拒绝。
+
+**下一步（2026-12-31 起）**：第二周（2027-01-01～2027-01-07）建卡后开工：录入管线、手动录入与编辑接口、教学路径配置 API 与样板（数学平面向量、物理选必一；物理必修三跳过）、样板数据导入模板、账户/会话骨架（本地开发用户、密码哈希、Bearer 会话；收紧各实体 PATCH `status`、替换 `X-Actor-Id`）、周末全链路验收；第三周（2027-01-08～01-13）：备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐（静态 OpenAPI 补全 5 组业务路由与统一 422 `ErrorResponse`）、S1 验收演练与验收报告、S2 准备清单。建议优先加固项（懒迁移并发、外部坏行兜底、环/变式链深度上限、脱敏边界等）见周报第 6 节与各任务卡第 2/3 节。
