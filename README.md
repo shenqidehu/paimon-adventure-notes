@@ -86,6 +86,7 @@ Q1/
 | [docs/product/research-kebiao-53-v1.1.md](docs/product/research-kebiao-53-v1.1.md) | 数学/物理课标要点与知识树映射；一阶段样板与教学路径 |
 | [docs/architecture/overview.md](docs/architecture/overview.md) | 本体架构总览 v0.6 |
 | [docs/architecture/tech-roadmap-v1.2.md](docs/architecture/tech-roadmap-v1.2.md) | 技术路线图 v1.2：技术栈、数据契约、V3 技术设计、5.9 服务端 AI 配置/记忆/项目级基线、实施路线、评测与风险 |
+| [docs/architecture/data-preprocessing-v0.1.md](docs/architecture/data-preprocessing-v0.1.md) | V4 数据处理方案 v0.1（草案，待审）：教辅 PDF → 分层纯文本数据、保留目录框架、按文档要求总结 profile、多 agent 分块读原文件、质量门槛与试点排期 |
 | [shared/contracts-v3.md](shared/contracts-v3.md) | V3 契约草案：数据包、无账号、AI Agent、客户端 Agent、打印 |
 | [shared/contracts-ai-v3.md](shared/contracts-ai-v3.md) | AI 契约草案：服务端 AI 配置、提示词、记忆、项目级 AI 基线、评测门禁 |
 | [docs/adr/](docs/adr/) | ADR-0001～0009：V3 架构、AI 配置/记忆、项目级基线决策 |

@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:question:v1",
+  "title": "Question（题库题目）",
+  "description": "总题库/个人题库中的一道题，带出处签引用、知识点/题型/思考方式/素养标签、评分细则采分点、变式关系、AI 信息、审核状态、归属与内容哈希。AI 生成题须显著标注“AI 生成”，自动校验后仍需人工审核。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "subject",
+    "question_form",
+    "stem",
+    "options",
+    "answer",
+    "analysis",
+    "rubric",
+    "knowledge_points",
+    "question_types",
+    "thinking_methods",
+    "literacies",
+    "difficulty",
+    "sources",
+    "variation",
+    "ai_info",
+    "status",
+    "ownership",
+    "owner_account_id",
+    "content_hash",
+    "original_image_refs",
+    "version",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "题目 ID（不可猜测字符串）。"},
+    "subject": {
+      "type": "string",
+      "enum": ["chinese", "math", "english", "physics", "chemistry", "biology", "politics", "history", "geography", "other"],
+      "description": "学科（枚举按需求 v1.5 后期适配范围补充）。"
+    },
+    "question_form": {
+      "type": "string",
+      "enum": ["choice", "fill_blank", "solution", "experiment"],
+      "description": "作答形式：选择/填空/解答/实验（需求 FR-10“题型”枚举）。"
+    },
+    "stem": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "题干：文本 + LaTeX 片段 + 图形引用。",
+      "required": ["text", "latex", "figure_refs"],
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "latex": {"type": "array", "items": {"type": "string"}},
+        "figure_refs": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "options": {
+      "type": "array",
+      "description": "选项列表（选择题）；非选择题为空数组。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "content"],
+        "properties": {
+          "key": {"type": "string", "minLength": 1, "description": "选项标号，如 A/B/C/D。"},
+          "content": {"type": "string", "minLength": 1, "description": "选项内容（可含 LaTeX）。"}
+        }
+      }
+    },
+    "answer": {"type": "string", "minLength": 1, "description": "答案（可含 LaTeX）。"},
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "分步解析。",
+      "required": ["steps", "note"],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "content", "basis"],
+            "properties": {
+              "index": {"type": "integer", "minimum": 1},
+              "content": {"type": "string", "minLength": 1},
+              "basis": {"type": ["string", "null"], "description": "该步依据（定理/公式/条件）；无则为 null。"}
+            }
+          }
+        },
+        "note": {"type": ["string", "null"], "description": "解析补充说明（如多解提示）；无则为 null。"}
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "评分细则与采分点（详细独立评分细则见 rubric.schema.json，可通过 rubric_id 关联）。",
+      "required": ["rubric_id", "total_points", "scoring_points"],
+      "properties": {
+        "rubric_id": {"type": ["string", "null"], "description": "关联的 rubric.id；内联未独立成档时为 null。"},
+        "total_points": {"type": ["number", "null"], "minimum": 0, "description": "满分分值；未定分值时为 null。"},
+        "scoring_points": {
+          "type": "array",
+          "description": "采分点列表；非主观题可为空数组。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "points", "award_conditions", "deduction_conditions", "norm_requirements"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "description": {"type": "string", "minLength": 1},
+              "points": {"type": "number", "minimum": 0},
+              "award_conditions": {"type": "string", "minLength": 1},
+              "deduction_conditions": {"type": ["string", "null"]},
+              "norm_requirements": {"type": ["string", "null"]}
+            }
+          }
+        }
+      }
+    },
+    "knowledge_points": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "知识点 ID 列表（knowledge_node.id）。"
+    },
+    "question_types": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "题型卡 ID 列表（question_type.id）。"
+    },
+    "thinking_methods": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "思考方式 ID/名称列表（多对多）。"
+    },
+    "literacies": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "学科素养标签列表。"
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["basic", "medium", "gaokao_final", "qiangji_reference", "extension"],
+      "description": "难度标签：basic=基础；medium=中档；gaokao_final=高考压轴；qiangji_reference=强基·清北参考；extension=拓展（按技术路线图 v1.2 第 5.3 节补充）。"
+    },
+    "sources": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "出处签引用：source 条目 ID 列表；AI 生成/自建题也必须记录来源。"
+    },
+    "variation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "变式关系：父题、变式类型、改动说明；非变式/无关系题为 null。",
+      "required": ["parent_id", "variation_type", "change_note"],
+      "properties": {
+        "parent_id": {"type": ["string", "null"], "description": "父题 ID；原题或无父题时为 null。"},
+        "variation_type": {
+          "type": "string",
+          "enum": ["original", "variant_a", "variant_b", "variant_c", "same_type", "same_method_hard"],
+          "description": "变式类型：original=原题；variant_a=换数据；variant_b=换条件；variant_c=换情境/结构；same_type=同类型题；same_method_hard=同方法难题（按 5.3 节补充）。"
+        },
+        "change_note": {"type": "string", "minLength": 1}
+      }
+    },
+    "ai_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI 信息：是否 AI 生成、模型、提示词版本、生成时间、自动校验标记与备注。",
+      "required": ["generated", "model", "prompt_version", "generated_at", "validated", "notes"],
+      "properties": {
+        "generated": {"type": "boolean", "description": "是否由 AI 生成（为 true 时界面须标注“AI 生成”）。"},
+        "model": {"type": ["string", "null"]},
+        "prompt_version": {"type": ["string", "null"]},
+        "generated_at": {"type": ["string", "null"], "format": "date-time"},
+        "validated": {"type": ["boolean", "null"], "description": "是否通过自动校验（独立求解/验算、选项唯一性、LaTeX 编译、去重、难度与知识点检查）；非 AI 题为 null。"},
+        "notes": {"type": ["string", "null"]}
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "pending_review", "approved", "approved_with_changes", "rejected", "archived"],
+      "description": "审核状态：草稿/待审/通过/修改后通过/驳回/下架（枚举说明见 shared/README.md）。"
+    },
+    "ownership": {
+      "type": "string",
+      "enum": ["local", "personal", "global"],
+      "description": "归属：local=仅本地（无账号档案）；personal=个人库；global=总库。"
+    },
+    "owner_account_id": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "归属账号 ID；local/global 时为 null。"
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "内容哈希：SHA-256 小写十六进制（64 位），用于去重与内容寻址（补充字段）。"
+    },
+    "original_image_refs": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "原图引用（内容寻址引用/占位；不存个人信息原图到公开仓库）；无则为空数组（补充字段）。"
+    },
+    "version": {"type": "integer", "minimum": 1, "description": "题目内容版本号（从 1 递增）。"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:model_route:v1",
+  "title": "ModelRoute（任务模型路由）",
+  "description": "AI 契约 1.2：任务 → provider + model + 参数。解析顺序为实例覆盖（/api/v1/admin/ai/routes）→ 项目级默认路由（AIBaselinePackage.routes）→ 报错/降级提示；provider 未配置/停用/不可达时降级，不静默切换供应商（除非实例显式配置 fallback 且审计）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task", "provider_id", "model", "params", "enabled"],
+  "properties": {
+    "task": {
+      "type": "string",
+      "enum": [
+        "assistant_chat",
+        "explain_text",
+        "add_knowledge",
+        "ocr",
+        "grading",
+        "question_type_summary",
+        "review_generate",
+        "embedding",
+        "tts"
+      ],
+      "description": "任务类型：问派蒙对话/解释文本/增补知识/OCR 与切题/批改/题型卡与知识总结归纳/回响改题/embedding/TTS。"
+    },
+    "provider_id": {"type": "string", "minLength": 1, "description": "provider 配置 ID（ai_provider_config.id）。"},
+    "model": {"type": "string", "minLength": 1, "description": "模型名（须在所选 provider 的 models 中）。"},
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "模型参数。",
+      "required": ["temperature", "top_p", "max_tokens"],
+      "properties": {
+        "temperature": {"type": "number", "minimum": 0, "maximum": 2},
+        "top_p": {"type": "number", "minimum": 0, "maximum": 1},
+        "max_tokens": {"type": "integer", "minimum": 1},
+        "context_budget": {"type": "integer", "minimum": 1, "description": "上下文/注入预算（token 估算）。"},
+        "timeout_s": {"type": "integer", "minimum": 1, "maximum": 600, "description": "该任务超时覆盖（秒）；未设则用 provider 配置。"}
+      }
+    },
+    "enabled": {"type": "boolean", "description": "该路由是否启用。"}
+  }
+}

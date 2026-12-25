@@ -1,0 +1,116 @@
+openapi: 3.1.0
+info:
+  title: 派蒙的冒险笔记 — 服务端 API（S1 骨架）
+  version: 0.1.0
+  description: |
+    S1 服务端最小 API 骨架（2026-12-25 开工），接口前缀 /api/v1。
+    统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", "details": {}}}。
+    自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）可在显式配置后允许推送主库。
+    本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关。
+servers:
+  - url: http://127.0.0.1:8000
+    description: 本机默认开发地址
+tags:
+  - name: system
+    description: 实例状态与能力协商
+paths:
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: 健康检查
+      responses:
+        '200':
+          description: 服务运行正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/capabilities:
+    get:
+      tags: [system]
+      operationId: getCapabilities
+      summary: 实例能力协商
+      description: 返回实例角色、是否允许推送主库及已实现能力列表；自建实例恒返回 instance_role=self_hosted、upstream_publish=false。
+      responses:
+        '200':
+          description: 实例能力
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilitiesResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - version
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        version:
+          type: string
+          minLength: 1
+          examples:
+            - 0.1.0
+    CapabilitiesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - instance_role
+        - upstream_publish
+        - features
+      properties:
+        instance_role:
+          type: string
+          enum:
+            - official
+            - self_hosted
+        upstream_publish:
+          type: boolean
+          description: 仅官方实例可为 true；自建实例恒为 false，自建实例的推送请求返回 403 UPSTREAM_PUBLISH_FORBIDDEN。
+        features:
+          type: array
+          items:
+            type: string
+          description: 只列真实已实现的能力；S1 默认空数组。
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+            - code
+            - message
+            - details
+          properties:
+            code:
+              type: string
+              minLength: 1
+              description: 稳定错误码，如 NOT_FOUND、UPSTREAM_PUBLISH_FORBIDDEN。
+            message:
+              type: string
+              minLength: 1
+              description: 人类可读错误说明；不得含密钥、堆栈或内部路径。
+            details:
+              type: object
+              description: 附加细节，默认空对象。
+  responses:
+    NotFound:
+      description: 未匹配路径或资源不存在（统一错误格式）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

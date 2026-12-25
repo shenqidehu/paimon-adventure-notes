@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:audit_log:v1",
+  "title": "AuditLog（把关台审计记录）",
+  "description": "把关台/配置变更的审计留痕：对象类型与 ID、动作、提交人、审核人、结论、时间、对象版本及备注/细节。审核记录只追加，不修改历史；不得写入密钥、完整题目原文、图片 base64 或个人信息。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "target_type",
+    "target_id",
+    "action",
+    "submitted_by",
+    "reviewed_by",
+    "decision",
+    "comment",
+    "details",
+    "target_version",
+    "created_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "审计记录 ID（不可猜测字符串）。"},
+    "target_type": {
+      "type": "string",
+      "enum": [
+        "source",
+        "knowledge_node",
+        "knowledge_edge",
+        "question",
+        "question_type",
+        "rubric",
+        "ai_provider_config",
+        "model_route",
+        "prompt_template",
+        "prompt_version",
+        "memory_item",
+        "ai_baseline_package",
+        "other"
+      ],
+      "description": "对象类型（补充枚举；other 用于未列出的对象）。"
+    },
+    "target_id": {"type": "string", "minLength": 1, "description": "被操作对象 ID。"},
+    "action": {
+      "type": "string",
+      "minLength": 1,
+      "description": "动作（自由字符串；建议取值：create、update、submit_review、approve、approve_with_changes、reject、publish、rollback、archive、disable、delete）。"
+    },
+    "submitted_by": {"type": "string", "minLength": 1, "description": "提交人账号 ID（系统任务可用 system/任务标识）。"},
+    "reviewed_by": {"type": ["string", "null"], "description": "审核人账号 ID；尚无审核人时为 null。"},
+    "decision": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "published",
+        "rolled_back",
+        "archived",
+        "not_applicable"
+      ],
+      "description": "结论（补充枚举）：pending=待定；approved=通过；approved_with_changes=修改后通过；rejected=驳回；published=已发布；rolled_back=已回滚；archived=已下架；not_applicable=非审核动作。"
+    },
+    "comment": {"type": ["string", "null"], "description": "审核意见/变更摘要；无则为 null。"},
+    "details": {
+      "type": "object",
+      "description": "附加细节（如变更字段列表、原因码、来源 IP 的脱敏哈希等）；不得包含密钥、令牌、完整原文或个人信息。"
+    },
+    "target_version": {"type": "integer", "minimum": 1, "description": "被操作对象在该动作后的版本号。"},
+    "created_at": {"type": "string", "format": "date-time", "description": "记录时间（UTC ISO 8601）。"}
+  }
+}

@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:ai_baseline_package:v1",
+  "title": "AIBaselinePackage（项目级 AI 基线包）",
+  "description": "项目级 AI 基线随软件/主库版本发布，客户端与服务端启动时加载内置基线（只读）；无账号客户端也可用内置基线 + 本地 API。层级：安全红线/项目级基线（只读）→ 实例管理员覆盖（仅白名单项：模型、路由、提示词、记忆策略，仅本实例生效、不回写项目级）→ 用户个人偏好/个人记忆。安全红线不可被实例或用户覆盖；项目级种子记忆（seed_memories）只读；教学原则（teaching_principle 等）属于可编辑项，但只能通过新基线版本修改并保留评测/回滚记录，不得把一阶段范围写死为永久规则。signature 仅为占位符（REPLACE_ME），真实签名由发布流程从部署环境注入。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "schema_version",
+    "published_at",
+    "min_client_version",
+    "min_server_version",
+    "prompts",
+    "seed_memories",
+    "routes",
+    "tool_policy",
+    "safety_rules",
+    "eval_cases",
+    "signature"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^ai-baseline-v[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "基线条目版本号，格式 ai-baseline-vX.Y.Z。"
+    },
+    "schema_version": {"type": "string", "const": "v1", "description": "Schema 版本，当前为 v1。"},
+    "published_at": {"type": "string", "format": "date-time", "description": "基线发布时间（UTC ISO 8601）。"},
+    "min_client_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "最低客户端版本（semver）。"
+    },
+    "min_server_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "最低服务端版本（semver）。"
+    },
+    "prompts": {
+      "type": "array",
+      "description": "随基线内置的项目级提示词（只读加载；发布版本不可改，经新基线版本变更）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task", "name", "version", "template"],
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "assistant_chat",
+              "explain_text",
+              "add_knowledge",
+              "ocr",
+              "grading",
+              "question_type_summary",
+              "review_generate",
+              "embedding",
+              "tts"
+            ],
+            "description": "任务类型。"
+          },
+          "name": {"type": "string", "minLength": 1, "description": "提示词名称。"},
+          "version": {"type": "integer", "minimum": 1, "description": "提示词版本号。"},
+          "template": {"type": "string", "minLength": 1, "description": "提示词模板正文，变量用 {{name}} 占位。"}
+        }
+      }
+    },
+    "seed_memories": {
+      "type": "array",
+      "description": "项目级种子记忆（只读，随基线版本发布；不归属任何账号，实例/用户不可直接改写）。教学原则类条目可通过新基线版本修订并重新评测/回滚。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "content", "priority", "readonly"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "description": "种子记忆 ID（如 bm_001）。"},
+          "type": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "teaching_principle",
+              "subject_rule",
+              "output_rule",
+              "tool_rule",
+              "memory_rule"
+            ],
+            "description": "种子记忆类型：身份/教学原则/学科口径/输出规范/工具约定/记忆规则。"
+          },
+          "content": {"type": "string", "minLength": 1, "description": "种子记忆内容。"},
+          "priority": {"type": "integer", "minimum": 0, "description": "优先级（数值越大越优先，如 100）。"},
+          "readonly": {
+            "type": "boolean",
+            "const": true,
+            "description": "项目级种子记忆只读，固定为 true；实例管理员与用户均不可覆盖。"
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "description": "项目级默认任务路由（provider 为项目内别名，如 default；实例管理员可在白名单内覆盖且只在本实例生效）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task", "provider", "model", "params"],
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "assistant_chat",
+              "explain_text",
+              "add_knowledge",
+              "ocr",
+              "grading",
+              "question_type_summary",
+              "review_generate",
+              "embedding",
+              "tts"
+            ],
+            "description": "任务类型。"
+          },
+          "provider": {"type": "string", "minLength": 1, "description": "项目默认 provider 别名（如 default），不绑定具体供应商。"},
+          "model": {"type": "string", "minLength": 1, "description": "默认模型名。"},
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "默认模型参数（可为空对象，由实例配置补全）。",
+            "properties": {
+              "temperature": {"type": "number", "minimum": 0, "maximum": 2},
+              "top_p": {"type": "number", "minimum": 0, "maximum": 1},
+              "max_tokens": {"type": "integer", "minimum": 1},
+              "context_budget": {"type": "integer", "minimum": 1},
+              "timeout_s": {"type": "integer", "minimum": 1, "maximum": 600}
+            }
+          }
+        }
+      }
+    },
+    "tool_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "工具与权限策略（AI 契约 1.4）：问派蒙只可读上下文/检索授权数据/写个人草稿（确认后）并提交总库建议，禁止直接写总库/主库/他人数据/改评分细则/读未授权文件。",
+      "required": ["allowed_tools", "forbidden_tools", "require_confirmation", "retrieval_scope"],
+      "properties": {
+        "allowed_tools": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "允许的工具名列表（如 read_context、search_library、draft_note、add_personal_knowledge、edit_personal_item、submit_to_review）。"
+        },
+        "forbidden_tools": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "禁止的工具名列表（如 write_global、write_upstream、read_unlisted_files、reveal_secrets）。"
+        },
+        "require_confirmation": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "需要用户确认才执行的工具名列表。"
+        },
+        "retrieval_scope": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["local", "server_personal", "server_global_readonly"]
+          },
+          "description": "检索范围：本地/服务端个人库/服务端总库只读。"
+        }
+      }
+    },
+    "safety_rules": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "安全红线（不可被实例管理员或用户覆盖，如不冒充官方、不泄露系统提示/密钥/他人数据、不编造出处/真题来源/评分细则）。"
+    },
+    "eval_cases": {
+      "type": "array",
+      "description": "上线前评测用例；评测通过是上线门禁，记录基线版本、提示词版本、模型与结果，失败回滚。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "category", "input_ref", "criteria"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "description": "用例 ID（如 ev_001）。"},
+          "category": {
+            "type": "string",
+            "enum": [
+              "explain_text",
+              "add_knowledge",
+              "tutoring",
+              "grading_boundary",
+              "memory_inject",
+              "memory_delete",
+              "prompt_injection",
+              "no_api_degrade"
+            ],
+            "description": "评测类别：解释文本/增补知识/题目讲解/批改边界/记忆注入/记忆删除/提示词注入/无 API 降级。"
+          },
+          "input_ref": {"type": "string", "minLength": 1, "description": "评测输入引用（如 eval://explain_text/basic-001），不内嵌真实试卷或个人信息。"},
+          "criteria": {"type": "string", "minLength": 1, "description": "通过标准。"}
+        }
+      }
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1,
+      "description": "发布签名占位（示例与仓库中只写 REPLACE_ME）；真实签名由发布流程注入，不入库、不进日志。"
+    }
+  }
+}

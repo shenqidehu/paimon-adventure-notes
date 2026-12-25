@@ -1,0 +1,17 @@
+"""HTTP API 包：路由按领域拆分，统一由 :func:`app.main.create_app` 挂载到 ``/api/v1``。"""
+
+from app.api.health import router as health_router
+from app.api.jobs import router as jobs_router
+from app.api.knowledge import router as knowledge_router
+from app.api.questions import router as questions_router
+from app.api.reviews import router as reviews_router
+from app.api.sources import router as sources_router
+
+__all__ = [
+    "health_router",
+    "jobs_router",
+    "knowledge_router",
+    "questions_router",
+    "reviews_router",
+    "sources_router",
+]

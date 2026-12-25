@@ -1,11 +1,109 @@
 # shared/ — 跨模块契约与共享定义
 
-- 状态：V3 与 AI 契约草案已先行（2026-12-24 两轮补充）；S1 首日按 [TASK-S1-D1-04](../docs/plans/TASK-S1-D1.md) 落首批 JSON Schema / OpenAPI（2026-12-25 起）。
-- 当前文件：
-  - [contracts-v3.md](contracts-v3.md)：V3 契约草案——主库数据包/内容分享包/完整备份包、无账号本地档案与合并、个性化覆盖与 AI 修改手动批量上传、分享与主库贡献、问派蒙 AI Agent 与本地 API 配置、客户端 Agent（设备代理）、打印机/打印任务、接口清单。
-  - [contracts-ai-v3.md](contracts-ai-v3.md)：AI 契约草案——服务端 AI 配置中心（provider/任务路由/提示词版本/工具策略/用量）、AI 记忆（设置/条目/Provider/接口）、项目级 AI 基线（AIBaselinePackage/种子记忆/评测门禁）、依赖 extras 与安全约定。
-- S1 首批（TASK-S1-D1-04）：`schemas/<name>.schema.json`（JSON Schema 2020-12，`$id` 用 `urn:q1:schema:<name>:v1`，不写真实域名）——基础 `source`、`knowledge_node`、`knowledge_edge`、`question`、`question_type`、`rubric`、`audit_log`；AI `ai_provider_config`、`model_route`、`prompt_template`（含 prompt_version）、`memory_item`、`ai_baseline_package`；`openapi/q1-server-v1.yaml` 至少含 `/api/v1/health`、`/api/v1/capabilities`。
-- 规划：打印协议（ESC/POS 位图分片）、错误码表、事件定义；S1 起按 `/api/v1` 落地；契约未明确的枚举/新增字段在 `shared/README.md` 说明，不擅自改语义。
-- 规则：契约先行；破坏性变更新建版本；实现与测试以契约为准；本目录不放密钥与实现代码（只放 `REPLACE_ME` 占位符）。
-- 边界：本目录不包含任何反代模块契约；本体只通过抽象的 OpenAI 兼容接口调用用户配置的 AI 服务；主库推送仅官方服务端；记忆大后端（Mem0 server/Graphiti/Letta/Memobase 等）列入 V4 远期规划，不默认引入。
-- 必读：[规范 03 工程规范](../docs/standards/03-engineering-standards.md)、[规范 04 安全与隐私](../docs/standards/04-security-and-privacy.md)、[设计方案 v0.5](../docs/product/design-proposal-v0.5.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md) 第 4 节。
+- 状态：V3 与 AI 契约草案已先行（2026-12-24 两轮补充）；**首批 12 个 JSON Schema 与 OpenAPI 骨架已于 2026-12-25 落地（TASK-S1-D1-04）**，并通过离线契约测试。
+- 负责人：契约任务负责人（Lead 审阅、冻结）
+- 关联：[TASK-S1-D1.md](../docs/plans/TASK-S1-D1.md)、[需求 v1.5](../docs/product/requirements-v1.5.md)、[设计方案 v0.5](../docs/product/design-proposal-v0.5.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md)
+
+## 1. 当前文件清单
+
+### 1.1 契约草案（2026-12-24）
+
+- [contracts-v3.md](contracts-v3.md)：V3 契约草案——主库数据包/内容分享包/完整备份包、无账号本地档案与合并、个性化覆盖与 AI 修改手动批量上传、分享与主库贡献、问派蒙 AI Agent 与本地 API 配置、客户端 Agent（设备代理）、打印机/打印任务、接口清单。
+- [contracts-ai-v3.md](contracts-ai-v3.md)：AI 契约草案——服务端 AI 配置中心（provider/任务路由/提示词版本/工具策略/用量）、AI 记忆（设置/条目/Provider/接口）、项目级 AI 基线（AIBaselinePackage/种子记忆/评测门禁）、依赖 extras 与安全约定。
+
+### 1.2 首批 JSON Schema（12 个，2026-12-25，TASK-S1-D1-04）
+
+基础 7 个：
+
+| 名称 | 文件 | 说明 |
+| --- | --- | --- |
+| `source` | [source.schema.json](schemas/source.schema.json) | 出处簿条目：A/B/C 来源等级、来源类型、名称与版本、定位、URL、获取日期、录入人/审核人、审核状态、正确性核验记录、许可备注、使用范围、AI 信息。 |
+| `knowledge_node` | [knowledge_node.schema.json](schemas/knowledge_node.schema.json) | 知识节点：节点类型、学科/学段/册次、课标依据、教材/教辅映射、重难点、素养、考频、难度、描述、教学路径标记（正常/跳过/待补）、审核状态、版本、来源引用。 |
+| `knowledge_edge` | [knowledge_edge.schema.json](schemas/knowledge_edge.schema.json) | 知识节点关系：包含/前置/后继/易混/跨章同源/方法关联，起点/终点节点 ID、版本、来源引用。 |
+| `question` | [question.schema.json](schemas/question.schema.json) | 题库题目：学科、作答形式、题干（文本/LaTeX/图形引用）、选项、答案、分步解析、评分细则采分点、知识点[]、题型[]、思考方式[]、素养[]、难度、来源[]、变式关系、AI 信息、审核状态、归属、内容哈希、版本与时间。 |
+| `question_type` | [question_type.schema.json](schemas/question_type.schema.json) | 题型卡：知识点[]、思考方式[]、题眼信号、相似点、做题流程（步骤 JSON）、易错与规范、难度区间、考频、典型题引用、版本、来源[]、审核状态、AI 信息。 |
+| `rubric` | [rubric.schema.json](schemas/rubric.schema.json) | 评分细则：绑定题目、采分点（id/描述/分值/给分条件/扣分条件/规范要求）、总分、依据来源、版本、审核状态、AI 信息。 |
+| `audit_log` | [audit_log.schema.json](schemas/audit_log.schema.json) | 把关台/配置变更审计记录：对象类型与 ID、动作、提交人、审核人、结论、备注、细节、对象版本、时间。 |
+
+AI 首批 5 个：
+
+| 名称 | 文件 | 说明 |
+| --- | --- | --- |
+| `ai_provider_config` | [ai_provider_config.schema.json](schemas/ai_provider_config.schema.json) | 服务端 AI provider 配置：仅允许 `api_key_ref` 引用与可选 `api_key_masked` 只读掩码，含 `models[]`、超时、重试、并发、流式、代理、出网白名单、启用状态与时间；`additionalProperties: false`。 |
+| `model_route` | [model_route.schema.json](schemas/model_route.schema.json) | 任务模型路由：9 类任务枚举、`provider_id`、`model`、`params`（temperature/top_p/max_tokens/context_budget/timeout_s）、`enabled`。 |
+| `prompt_template` | [prompt_template.schema.json](schemas/prompt_template.schema.json) | 单文件两定义：`$defs.PromptTemplate`（id/task/name/variables/active_version）与 `$defs.PromptVersion`（id/template_id/version/template/status/changelog/created_by/published_at）；发布版本不可改。 |
+| `memory_item` | [memory_item.schema.json](schemas/memory_item.schema.json) | 记忆条目：作用域（project/account/session）、类型、内容、来源、置信度、状态、时间、过期时间、可选向量；含 `scope=project` 只读种子语义的条件约束。 |
+| `ai_baseline_package` | [ai_baseline_package.schema.json](schemas/ai_baseline_package.schema.json) | 项目级 AI 基线包：版本/schema/发布时间/最低版本、提示词[]、只读种子记忆[]、默认路由[]、工具权限策略、安全红线[]、评测用例[]、签名占位（`REPLACE_ME`）。 |
+
+### 1.3 OpenAPI 骨架
+
+- [q1-server-v1.yaml](openapi/q1-server-v1.yaml)：OpenAPI 3.1.0（`openapi: 3.1.0`），含 `GET /api/v1/health`、`GET /api/v1/capabilities`；`components.schemas` 定义 `HealthResponse`、`CapabilitiesResponse`、`ErrorResponse`（`error: {code, message, details}`），`404` 响应引用 `ErrorResponse`（经 `components.responses.NotFound`）。
+
+## 2. 命名与 `$id` 规则
+
+- JSON Schema 2020-12：`$schema` 固定 `https://json-schema.org/draft/2020-12/schema`；文件名 `<name>.schema.json`；`$id` 固定 `urn:q1:schema:<name>:v1`（`<name>` 与文件名前缀一致），**不写真实域名**。
+- 每个文件顶层含 `title`/`description`/`type: "object"`/`properties`/`required`，并默认 `additionalProperties: false`（严格校验，未知字段被拒）。
+- `prompt_template.schema.json` 为单文件两定义：顶层 `properties` 为两分支并集、`required` 为公共字段 `["id"]`、`additionalProperties: false`，`oneOf` 二选一引用 `$defs.PromptTemplate` 与 `$defs.PromptVersion`；两分支各自 `additionalProperties: false`。两种示例均可通过校验，任一分支缺必填字段均被拒。
+- ID 统一 `string` + `minLength: 1`；时间统一 `string` + `format: date-time`（UTC ISO 8601）；可空时间用 `["string", "null"]` + `format: date-time`；可空引用/枚举用 `["string", "null"]`（或对应类型）并在 description 说明 null 语义。
+- 密钥：AI Schema 只允许 `api_key_ref`（服务端加密凭据/环境变量引用）与可选 `api_key_masked`（只读掩码），**任何 AI Schema 的 `properties` 都不得出现名为 `api_key` 的明文字段**；`ai_provider_config.schema.json` 由 `additionalProperties: false` 拒绝未知字段（含往示例中塞入 `api_key`）。契约与示例中的密钥、模型、签名一律 `REPLACE_ME` 类占位符。
+- 引用约定：`sources`/`basis_sources` 存 `source` 条目 ID；`knowledge_points` 存 `knowledge_node` ID；`question_types` 存 `question_type` ID；`thinking_methods` 存思考方式 ID/名称；`literacies` 存素养标签文本；`typical_question_ids` 存 `question` ID；`provider_id` 存 `ai_provider_config` ID；`owner_account_id`/`submitted_by`/`reviewed_by`/`created_by` 存账号 ID。不重复嵌套完整实体，完整出处签见 `source`。
+- OpenAPI：前缀 `/api/v1`；错误统一 `{"error": {"code": "STRING_CODE", "message": "...", "details": {}}}`；时间 UTC；分页后续 `cursor/limit`；自建实例 `instance_role=self_hosted`、`upstream_publish=false`。
+
+## 3. 枚举与字段补充说明（契约未明确、依需求/设计补充）
+
+> 以下枚举/字段在 `contracts-v3.md` / `contracts-ai-v3.md` 未逐字定义，依需求 v1.5（FR-10/11/12/30～32）、设计方案 v0.5（2.1/2.4/2.5/5.x/13/14）与技术路线图 v1.2（第 4 节/5.3）把草案中的中文表述与示例落为机器可校验枚举/结构；不改变既有契约语义。若与契约草案冲突，以契约草案及 Lead 裁决为准。
+
+1. **审核状态 `status`**（`source`、`knowledge_node`、`question`、`question_type`、`rubric`）：`draft`（草稿）、`pending_review`（待审）、`approved`（通过）、`approved_with_changes`（修改后通过）、`rejected`（驳回）、`archived`（下架）。提示词版本另有契约明确枚举 `draft|published|archived`，记忆条目另有 `active|disabled|expired`，均按契约原文，不复用审核枚举。
+2. **出处簿 `source`**：`level` 为契约/FR-11 明确的 `A|B|C`；`source_type` 为补充枚举 `curriculum_standard|textbook|study_guide|gaokao_real|user_upload|web|self_authored|ai_generated`（课标/教材/教辅/高考真题/用户上传/网络/自建/AI 生成）；`usage_scope` 为补充枚举 `local_only|personal|global`（仅本地/个人库/总库，依 FR-11/FR-12 未授权素材边界）；`verification_records[].method` 为补充枚举 `independent_recalculation|cross_source_agreement|textbook_cross_check|manual_review|other`；`locator` 子字段、`ai_info`、`version`、`created_at`/`updated_at` 为补充字段；`version`/`url`/`retrieved_at`/`reviewed_by`/`license_note` 等可为 `null`。
+3. **知识节点 `knowledge_node`**：`subject` 为补充枚举（chinese/math/english/physics/chemistry/biology/politics/history/geography/other）；`stage` 为 junior/senior/other；`node_type` 为`theme|chapter|knowledge_point|method|experiment|question_type_anchor`（主题/章节/知识点/方法/实验/题型挂载点）；`exam_frequency` 为 high/medium/low/unknown；`difficulty` 为补充整数 1–5（与题目难度标签体系独立）；`teaching_path` 按任务卡/设计 2.1 为 `normal`（正常）/`skip`（跳过）/`pending`（待补）；`description`、`textbook_mapping`、`supplementary_mapping`、`teaching_path_note`、`key_point`/`difficult_point`、`literacy_tags`、`version`、`sources` 为按设计 2.1/2.5 补充的结构化字段；`parent_id`/`module`/`volume` 可为 `null`。
+4. **知识关系 `knowledge_edge`**：`relation_type` 按设计 2.1/2.5 为 `contains|prerequisite|successor|easily_confused|cross_chapter_same_origin|method_related`（包含/前置/后继/易混/跨章同源/方法关联）；未增加 `extends` 等契约外关系，确需新增走契约变更。`description`（可空）、`version`、`sources`、`created_at`/`updated_at` 为补充字段。
+5. **题目 `question`**：`question_form` 为 `choice|fill_blank|solution|experiment`（FR-10 选择/填空/解答/实验）；`difficulty` 为 `basic|medium|gaokao_final|qiangji_reference|extension`（基础/中档/高考压轴/强基·清北参考/拓展，按技术路线图 5.3 难度标签）；`ownership` 为 `local|personal|global`（FR-12）；`variation.variation_type` 为 `original|variant_a|variant_b|variant_c|same_type|same_method_hard`（原题/A 换数据/B 换条件/C 换情境或结构/同类型题/同方法难题，按 5.3 补充）；`content_hash` 为 SHA-256 小写十六进制 64 位（补充）；`stem`/`options`/`analysis`/`rubric`/`ai_info`/`original_image_refs`/`owner_account_id`/`version`/`created_at`/`updated_at` 为补充字段；内联 `rubric.scoring_points[]` 与 `rubric` 实体采分点字段一致。
+6. **题型卡 `question_type`**：`applicable_forms`、`question_signals`、`similarity_points`、`solution_flow`、`pitfalls_and_norms`、`difficulty_range`、`typical_question_ids`、`exam_frequency`、`ai_info` 为按 FR-10/设计 2.5、5.2 与题眼信号/易错与规范/难度区间/考频/来源[]/审核状态/版本口径补充的结构化字段；`status`/`version`/`sources`/`created_at`/`updated_at` 按任务卡与 FR-11。
+7. **评分细则 `rubric`**：`question_id`（可空，通用评分细则为 null，补充）、`scoring_points[]`（`id`/`description`/`points`/`award_conditions`/`deduction_conditions`/`norm_requirements`，按 FR-10 与追加口径补充的结构化字段名）、`total_points`、`basis_sources`、`ai_info` 为补充字段；`status`/`version`/`created_at`/`updated_at` 按任务卡与 FR-11。`scoring_points` 至少 1 项。
+8. **审计记录 `audit_log`**：`target_type` 为当前 12 类实体 + `other` 的补充枚举；`action` 为自由字符串（description 给出建议值：create/update/submit_review/approve/approve_with_changes/reject/publish/rollback/archive/disable/delete）；`decision` 为补充枚举 `pending|approved|approved_with_changes|rejected|published|rolled_back|archived|not_applicable`；`comment`/`details`/`target_version` 按任务卡“可加 comment/details”与设计 2.5 补充。
+9. **AI provider `ai_provider_config`**：`scope` 固定 `server`（服务端实例级；客户端本地配置不在本 Schema）；`kind` 固定 `openai_compatible`；`api_key_masked` 为可选只读掩码（如 `sk-****`）；`timeout_s`/`max_retries`/`concurrency`/`stream`/`proxy`/`egress_allowlist` 按 AI 契约 1.1；`proxy` 可空字符串。明文 `api_key` 字段在任何层级均不允许。
+10. **任务路由 `model_route`**：按 AI 契约 1.2 原文不设 `id`；`task` 9 项枚举按 1.2；`params.temperature`/`top_p`/`max_tokens` 必填，`context_budget`/`timeout_s` 可选（依 1.2 示例与 FR-30 模型参数补充）。
+11. **提示词 `prompt_template`**：`PromptTemplate.active_version` 可空整数（尚未发布为 null）；`PromptVersion.published_at` 可空时间（草稿为 null）；`variables` 为变量名数组；发布版本不可改（published 只读、修改须新建草稿版本、回滚保留历史并审计）的语义写在 description 中，不在 Schema 层保存历史。
+12. **记忆条目 `memory_item`**：`scope`/`type`/`source`/`status`/`embedding` 按 AI 契约 2.2；补充条件约束：`scope=project` 时 `source` 必须为 `baseline` 且 `owner_account_id` 必须为 `null`（项目级种子记忆只读、不归属账号）；`scope=account|session` 时 `owner_account_id` 必须为非空字符串；`expires_at`/`embedding` 可空。
+13. **项目级基线 `ai_baseline_package`**：`version` 格式 `ai-baseline-vX.Y.Z`、`schema_version` 当前固定 `v1`、`min_client_version`/`min_server_version` 为 semver；`seed_memories[].type` 为 `identity|teaching_principle|subject_rule|output_rule|tool_rule|memory_rule`，`readonly` 固定 `true`（项目级种子记忆只读）；`routes` 按 AI 契约 3.1 用 `provider` 字段（与 `model_route.provider_id` 区分）；`tool_policy` 按 1.4；`eval_cases[].category` 8 项按 3.1；`signature` 仅占位（示例为 `REPLACE_ME`，真实签名由发布流程注入，不入库）。安全红线不可被实例/用户覆盖、教学原则只能经新基线版本修改并保留评测/回滚的语义写在 description 中。
+
+## 4. 测试命令与校验范围
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest server/tests/test_contracts.py -q
+python tools/check_links.py
+.\.venv\Scripts\python.exe -m ruff check server/tests/test_contracts.py
+```
+
+- 契约测试（`server/tests/test_contracts.py`，离线）覆盖：12 个 Schema 的元模式校验（`Draft202012Validator.check_schema`）与 `$schema`/`$id` 命名；每个 Schema 的合法示例全部通过；缺顶层必填字段被拒；`prompt_template` 两分支各自必填字段逐项删除被拒；未知字段被拒；全部 AI Schema 各层级 `properties` 不含 `api_key` 且原始文本无明文 `api_key` 字段定义，向 `ai_provider_config` 示例塞入 `api_key` 被拒；`memory_item` 的项目级/账号级条件约束；`ai_baseline_package` 种子记忆只读；OpenAPI YAML 关键结构文本断言（不导入 PyYAML）。
+- 说明：`.venv` 未安装 PyYAML 与 `rfc3339-validator`，因此契约测试只使用标准库 + `pytest` + `jsonschema`；`date-time` 的 `format` 已在 Schema 中声明，但本环境未强制由可选校验器执行。
+
+## 5. 规划（后续）
+
+- 打印协议（ESC/POS 位图分片）、错误码表、事件定义；S1 起按 `/api/v1` 落地。
+- 后续实体按任务卡再落 Schema/OpenAPI：`Attempt`/`GradingReport`、`ReviewItem`、`Achievement`、`SelectionList`、`PrintJob`、`LibraryManifest`/`SyncState`、`PersonalOverride`、`ExportPackage`/`ImportJob`/`BackupPackage`、`Share`/`Contribution`、`Printer`、`Agent`/`AgentTask`、`ToolPolicy`/`MemorySettings`/`AIUsageLog`/`AIEvalCase`/`AIEvalResult` 等。
+- 已有 Schema 的破坏性变更须新建版本（新 `$id`/新文件名或版本化路径），不原地改语义；契约未明确字段/枚举先在 README 第 3 节登记。
+
+## 6. 规则
+
+- 契约先行；破坏性变更新建版本；实现与测试以契约为准；本目录不放密钥与实现代码（只放 `REPLACE_ME` 占位符）。
+- 新增枚举/字段须在本 README 第 3 节登记；不擅自改既有语义；与契约草案冲突时停止写入冲突文件并由 Lead 裁决。
+- 子 Agent 只在任务卡白名单内写文件；契约冻结后由 Lead 统一更新 `STATUS.md`/`CHANGELOG.md`。
+
+## 7. 边界
+
+- 本目录不包含任何反代模块契约；本体只通过抽象的 OpenAI 兼容接口调用用户配置的 AI 服务；主库推送仅官方服务端；记忆大后端（Mem0 server/Graphiti/Letta/Memobase 等）列入 V4 远期规划，不默认引入。
+- 不写真实域名、密钥、个人信息或用户素材；用户资料与未授权扫描件只留本地/个人库，不进公开仓库与公开构建。
+
+## 8. 必读
+
+- [规范 03 工程规范](../docs/standards/03-engineering-standards.md)
+- [规范 04 安全与隐私](../docs/standards/04-security-and-privacy.md)
+- [规范 05 多 Agent 协作](../docs/standards/05-multi-agent-collaboration.md)
+- [规范 06 新会话开工与交接](../docs/standards/06-session-startup-and-handoff.md)
+- [需求 v1.5](../docs/product/requirements-v1.5.md)（FR-11、FR-30～FR-32）
+- [设计方案 v0.5](../docs/product/design-proposal-v0.5.md)
+- [技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md) 第 4 节
+- [V3 契约草案](contracts-v3.md) 第 0 节
+- [AI 契约草案](contracts-ai-v3.md)
+- [首日任务卡 TASK-S1-D1](../docs/plans/TASK-S1-D1.md)

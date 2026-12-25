@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:source:v1",
+  "title": "Source（出处簿条目）",
+  "description": "出处簿条目：记录题目、题型卡、知识总结、评分细则与网络来源的出处签。来源等级按需求 FR-11 分为 A/B/C；未授权扫描件仅限本地/个人库使用，不得进入公开仓库、公开网页与公开构建。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "level",
+    "source_type",
+    "name",
+    "version",
+    "locator",
+    "url",
+    "retrieved_at",
+    "entered_by",
+    "reviewed_by",
+    "status",
+    "verification_records",
+    "license_note",
+    "usage_scope",
+    "ai_info",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "出处条目 ID（不可猜测字符串，如 UUID/ULID）。"
+    },
+    "level": {
+      "type": "string",
+      "enum": ["A", "B", "C"],
+      "description": "来源等级：A=权威来源（审核更严，逐条验算）；B=正规教育机构/出版资源；C=一般网络内容（只作线索，须交叉验证或独立验算）。"
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "curriculum_standard",
+        "textbook",
+        "study_guide",
+        "gaokao_real",
+        "user_upload",
+        "web",
+        "self_authored",
+        "ai_generated"
+      ],
+      "description": "来源类型：课标/教材/教辅/高考真题/用户上传/网络/自建/AI 生成（按设计方案 v0.5 第 2.4 节补充的枚举）。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "来源名称，如“普通高中数学课程标准（2017年版2020年修订）”“人教版 2019 选择性必修第一册”。"
+    },
+    "version": {
+      "type": ["string", "null"],
+      "description": "来源版本/年份/版次；未知时为 null。"
+    },
+    "locator": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "精确定位（页码/题号/章节/条款等），未知子项为 null。",
+      "required": ["page", "question_no", "chapter", "section", "clause", "note"],
+      "properties": {
+        "page": {"type": ["string", "null"]},
+        "question_no": {"type": ["string", "null"]},
+        "chapter": {"type": ["string", "null"]},
+        "section": {"type": ["string", "null"]},
+        "clause": {"type": ["string", "null"]},
+        "note": {"type": ["string", "null"]}
+      }
+    },
+    "url": {
+      "type": ["string", "null"],
+      "format": "uri",
+      "description": "原始 URL；本地/纸质来源为 null。"
+    },
+    "retrieved_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "获取日期时间（UTC ISO 8601）；无网络获取时为 null。"
+    },
+    "entered_by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "录入人账号 ID 或标识。"
+    },
+    "reviewed_by": {
+      "type": ["string", "null"],
+      "description": "审核人账号 ID；未审核时为 null。"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "pending_review",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "archived"
+      ],
+      "description": "审核状态：草稿/待审/通过/修改后通过/驳回/下架（枚举说明见 shared/README.md）。"
+    },
+    "verification_records": {
+      "type": "array",
+      "description": "正确性核验记录（独立验算/多来源一致/教材对照/人工审核等）；草稿可为空数组。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["method", "verified_at", "verified_by", "result", "note"],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "independent_recalculation",
+              "cross_source_agreement",
+              "textbook_cross_check",
+              "manual_review",
+              "other"
+            ],
+            "description": "核验方式：独立验算/多来源一致/教材对照/人工审核/其他。"
+          },
+          "verified_at": {"type": "string", "format": "date-time"},
+          "verified_by": {"type": "string", "minLength": 1},
+          "result": {"type": "string", "minLength": 1},
+          "note": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "license_note": {
+      "type": ["string", "null"],
+      "description": "许可与使用范围备注，如“用户上传/未授权扫描（个人使用）”“教材公开目录信息”。"
+    },
+    "usage_scope": {
+      "type": "string",
+      "enum": ["local_only", "personal", "global"],
+      "description": "使用范围（按需求 FR-11/FR-12 补充）：local_only=仅本地；personal=个人库；global=总库/可公开。"
+    },
+    "ai_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI 信息（是否由 AI 生成/起草、模型、提示词版本、时间与校验标记）。",
+      "required": ["generated", "model", "prompt_version", "generated_at", "validated", "notes"],
+      "properties": {
+        "generated": {"type": "boolean"},
+        "model": {"type": ["string", "null"]},
+        "prompt_version": {"type": ["string", "null"]},
+        "generated_at": {"type": ["string", "null"], "format": "date-time"},
+        "validated": {"type": ["boolean", "null"]},
+        "notes": {"type": ["string", "null"]}
+      }
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

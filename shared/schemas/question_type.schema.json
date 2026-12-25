@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:question_type:v1",
+  "title": "QuestionType（题型卡）",
+  "description": "万卷库题型卡：题型名、知识点、思考方式、题眼信号、相似点、做题流程（步骤 JSON）、易错与规范、难度区间、考频、来源与审核状态。题型卡由审核题集归纳后人工审核发布并版本化。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "subject",
+    "applicable_forms",
+    "knowledge_points",
+    "thinking_methods",
+    "question_signals",
+    "similarity_points",
+    "solution_flow",
+    "pitfalls_and_norms",
+    "difficulty_range",
+    "exam_frequency",
+    "typical_question_ids",
+    "status",
+    "version",
+    "sources",
+    "ai_info",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "题型卡 ID（不可猜测字符串）。"},
+    "name": {"type": "string", "minLength": 1, "description": "题型名称。"},
+    "subject": {
+      "type": "string",
+      "enum": ["chinese", "math", "english", "physics", "chemistry", "biology", "politics", "history", "geography", "other"],
+      "description": "学科。"
+    },
+    "applicable_forms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["choice", "fill_blank", "solution", "experiment"]
+      },
+      "description": "适用题型（选择/填空/解答/实验）；可为空数组。"
+    },
+    "knowledge_points": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "知识点 ID 列表（knowledge_node.id）。"
+    },
+    "thinking_methods": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "思考方式 ID/名称列表。"
+    },
+    "question_signals": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "题眼信号/识别信号：题干中提示该题型的关键词、条件或设问方式。"
+    },
+    "similarity_points": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "相似点：题干结构、已知所求、关键条件、设问方式、常见陷阱。",
+      "required": ["stem_structure", "known_asked", "key_conditions", "asking_style", "common_traps"],
+      "properties": {
+        "stem_structure": {"type": "string"},
+        "known_asked": {"type": "string"},
+        "key_conditions": {"type": "string"},
+        "asking_style": {"type": "string"},
+        "common_traps": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "solution_flow": {
+      "type": "array",
+      "description": "做题流程步骤 JSON：每步做什么（action）、依据（basis）与易错提醒（pitfall）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step", "action", "basis", "pitfall"],
+        "properties": {
+          "step": {"type": "integer", "minimum": 1},
+          "action": {"type": "string", "minLength": 1},
+          "basis": {"type": "string", "minLength": 1},
+          "pitfall": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "pitfalls_and_norms": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "易错与规范：常见错误与答题规范要求。",
+      "required": ["common_mistakes", "normative_requirements"],
+      "properties": {
+        "common_mistakes": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "normative_requirements": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "difficulty_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "难度区间（min 不高于 max；枚举同 question.difficulty）。",
+      "required": ["min", "max"],
+      "properties": {
+        "min": {
+          "type": "string",
+          "enum": ["basic", "medium", "gaokao_final", "qiangji_reference", "extension"]
+        },
+        "max": {
+          "type": "string",
+          "enum": ["basic", "medium", "gaokao_final", "qiangji_reference", "extension"]
+        }
+      }
+    },
+    "exam_frequency": {
+      "type": "string",
+      "enum": ["high", "medium", "low", "unknown"],
+      "description": "考频：高/中/低/未知（补充枚举）。"
+    },
+    "typical_question_ids": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "典型例题/变式题 ID 列表（question.id）；可为空数组。"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "pending_review", "approved", "approved_with_changes", "rejected", "archived"],
+      "description": "审核状态：草稿/待审/通过/修改后通过/驳回/下架（枚举说明见 shared/README.md）。"
+    },
+    "version": {"type": "integer", "minimum": 1, "description": "题型卡版本号（从 1 递增；重建保留历史版本）。"},
+    "sources": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "出处签引用：source 条目 ID 列表；无则为空数组。"
+    },
+    "ai_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI 信息：是否由 AI 归纳/生成、模型、提示词版本、生成时间、校验标记与备注。",
+      "required": ["generated", "model", "prompt_version", "generated_at", "validated", "notes"],
+      "properties": {
+        "generated": {"type": "boolean"},
+        "model": {"type": ["string", "null"]},
+        "prompt_version": {"type": ["string", "null"]},
+        "generated_at": {"type": ["string", "null"], "format": "date-time"},
+        "validated": {"type": ["boolean", "null"]},
+        "notes": {"type": ["string", "null"]}
+      }
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

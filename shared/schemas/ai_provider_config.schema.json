@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:ai_provider_config:v1",
+  "title": "AIProviderConfig（服务端 AI 接口配置）",
+  "description": "服务端实例级 AI provider 配置（仅管理员可改）。API Key 只允许以引用（api_key_ref，指向服务端加密凭据/环境变量）或只读掩码（api_key_masked）形式出现：不存明文、不回显、不下发客户端、不写日志；本 Schema 明确禁止任何明文 api_key 字段或未知字段。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "scope",
+    "name",
+    "kind",
+    "base_url",
+    "api_key_ref",
+    "default_model",
+    "models",
+    "timeout_s",
+    "max_retries",
+    "concurrency",
+    "stream",
+    "proxy",
+    "egress_allowlist",
+    "enabled",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "provider 配置 ID（不可猜测字符串，如 aip_xxx）。"},
+    "scope": {
+      "type": "string",
+      "enum": ["server"],
+      "description": "作用域：本 Schema 固定为 server（服务端实例级配置；客户端本地配置另行定义，不在本 Schema 内）。"
+    },
+    "name": {"type": "string", "minLength": 1, "description": "显示名称（如 my-openai-compatible）。"},
+    "kind": {
+      "type": "string",
+      "enum": ["openai_compatible"],
+      "description": "接口类型：OpenAI 兼容接口。"
+    },
+    "base_url": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uri",
+      "description": "接口基础地址（OpenAI 兼容 /v1 等）；不预置任何云端默认地址。"
+    },
+    "api_key_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "API Key 引用：指向服务端加密凭据或环境变量（如 server_credential:aip_xxx / env:Q1_AI_KEY）；不是密钥明文。"
+    },
+    "api_key_masked": {
+      "type": ["string", "null"],
+      "description": "可选只读掩码（如 sk-****），仅用于界面展示；永不返回明文。"
+    },
+    "default_model": {"type": "string", "minLength": 1, "description": "默认模型名。"},
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1},
+      "description": "可用模型列表（至少 1 项）。"
+    },
+    "timeout_s": {"type": "integer", "minimum": 1, "maximum": 600, "description": "单次请求超时（秒）。"},
+    "max_retries": {"type": "integer", "minimum": 0, "maximum": 10, "description": "最大重试次数（非幂等请求不自动重试）。"},
+    "concurrency": {"type": "integer", "minimum": 1, "maximum": 64, "description": "并发上限。"},
+    "stream": {"type": "boolean", "description": "是否启用流式响应。"},
+    "proxy": {
+      "type": ["string", "null"],
+      "description": "可选代理地址；不配置时为 null，不预置代理。"
+    },
+    "egress_allowlist": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1},
+      "description": "出网域名白名单（如 example.invalid）；空数组表示尚未显式放行任何域名。"
+    },
+    "enabled": {"type": "boolean", "description": "是否启用。"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

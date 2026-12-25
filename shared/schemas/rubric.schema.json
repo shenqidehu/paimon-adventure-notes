@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:rubric:v1",
+  "title": "Rubric（评分细则）",
+  "description": "评分细则：绑定题目或作为通用评分标准，含采分点（id、描述、分值、给分条件、扣分条件、规范要求）、依据来源、版本与审核状态。以高考为准；官方评分参考/评析优先，无公开时依据课标/教材推导或参考经证明正确的资料；AI 起草须人工审核后发布，保留版本。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "question_id",
+    "scoring_points",
+    "total_points",
+    "basis_sources",
+    "status",
+    "version",
+    "ai_info",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "评分细则 ID（不可猜测字符串）。"},
+    "question_id": {
+      "type": ["string", "null"],
+      "description": "绑定题目 ID（question.id）；通用评分细则/尚未绑定时为 null（补充字段）。"
+    },
+    "scoring_points": {
+      "type": "array",
+      "minItems": 1,
+      "description": "采分点列表。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description", "points", "award_conditions", "deduction_conditions", "norm_requirements"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "description": "采分点 ID。"},
+          "description": {"type": "string", "minLength": 1, "description": "采分点描述。"},
+          "points": {"type": "number", "minimum": 0, "description": "分值（非负）。"},
+          "award_conditions": {"type": "string", "minLength": 1, "description": "给分条件。"},
+          "deduction_conditions": {"type": ["string", "null"], "description": "扣分条件；无则为 null。"},
+          "norm_requirements": {"type": ["string", "null"], "description": "规范要求（公式/单位/有效数字/作图等）；无则为 null。"}
+        }
+      }
+    },
+    "total_points": {"type": "number", "minimum": 0, "description": "总分值（补充字段）。"},
+    "basis_sources": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "依据来源：source 条目 ID 列表（官方评分参考/评析/课标/教材等）。"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "pending_review", "approved", "approved_with_changes", "rejected", "archived"],
+      "description": "审核状态：草稿/待审/通过/修改后通过/驳回/下架（枚举说明见 shared/README.md）。"
+    },
+    "version": {"type": "integer", "minimum": 1, "description": "评分细则版本号（从 1 递增；定型后稳定，题目/课标变化才修订）。"},
+    "ai_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI 信息：是否由 AI 起草/生成、模型、提示词版本、生成时间、校验标记与备注。",
+      "required": ["generated", "model", "prompt_version", "generated_at", "validated", "notes"],
+      "properties": {
+        "generated": {"type": "boolean"},
+        "model": {"type": ["string", "null"]},
+        "prompt_version": {"type": ["string", "null"]},
+        "generated_at": {"type": ["string", "null"], "format": "date-time"},
+        "validated": {"type": ["boolean", "null"]},
+        "notes": {"type": ["string", "null"]}
+      }
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

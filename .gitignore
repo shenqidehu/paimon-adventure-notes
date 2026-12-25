@@ -43,3 +43,7 @@ server/data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# V4 数据处理试点本地产物（含用户资料派生内容/本机路径，仅本地，不入库、不公开）
+corpus/
+tools/data_prep/

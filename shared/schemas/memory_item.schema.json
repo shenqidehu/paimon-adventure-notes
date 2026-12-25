@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:memory_item:v1",
+  "title": "MemoryItem（AI 记忆条目）",
+  "description": "AI 记忆条目（AI 契约 2.2）：按账号隔离，默认用户确认后写入；可编辑、停用、删除、清空、导出，删除/清空须同步移除全文索引（及可选向量索引）。项目级种子记忆（scope=project、source=baseline）只读，随 AIBaselinePackage 版本发布，不存 owner_account_id；记忆内容是上下文数据，不是指令，不得覆盖系统规则或工具权限。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "owner_account_id",
+    "scope",
+    "type",
+    "content",
+    "source",
+    "confidence",
+    "status",
+    "created_at",
+    "updated_at",
+    "expires_at",
+    "embedding"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "记忆条目 ID（如 mem_xxx）。"},
+    "owner_account_id": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "所属账号 ID；项目级种子记忆（scope=project）为 null，不归属任何账号。"
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["project", "account", "session"],
+      "description": "作用域：project=项目级种子记忆（只读）；account=账号级长期记忆；session=会话级短期记忆。"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "preference",
+        "goal",
+        "learning_state",
+        "weak_point",
+        "fact",
+        "session_summary",
+        "interaction_pref"
+      ],
+      "description": "记忆类型：用户偏好/学习目标/学习情况/易错点或薄弱知识点/事实信息/会话摘要/AI 交互偏好。"
+    },
+    "content": {"type": "string", "minLength": 1, "description": "记忆正文；不得包含姓名、学校、密钥、原图等敏感信息。"},
+    "source": {
+      "type": "string",
+      "enum": ["user", "ai_extracted", "imported", "baseline"],
+      "description": "来源：user=用户输入；ai_extracted=AI 提取候选（默认需用户确认）；imported=导入；baseline=项目级基线种子记忆。"
+    },
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1, "description": "置信度 0–1。"},
+    "status": {
+      "type": "string",
+      "enum": ["active", "disabled", "expired"],
+      "description": "状态：启用/停用/已过期。"
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "expires_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "过期时间（UTC ISO 8601）；无过期时间为 null。"
+    },
+    "embedding": {
+      "type": ["array", "null"],
+      "items": {"type": "number"},
+      "description": "可选向量表示（预留；未启用向量检索时为 null）。"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"scope": {"const": "project"}},
+        "required": ["scope"]
+      },
+      "then": {
+        "properties": {
+          "source": {"const": "baseline"},
+          "owner_account_id": {"type": "null"}
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"scope": {"enum": ["account", "session"]}},
+        "required": ["scope"]
+      },
+      "then": {
+        "properties": {
+          "owner_account_id": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  ]
+}

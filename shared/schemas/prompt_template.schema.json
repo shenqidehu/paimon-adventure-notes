@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:prompt_template:v1",
+  "title": "PromptTemplate / PromptVersion（提示词模板与版本）",
+  "description": "单文件定义两种形态：$defs.PromptTemplate（按任务/场景的模板与当前启用版本）与 $defs.PromptVersion（具体版本内容，status 为 draft|published|archived）。发布版本不可改：status=published 的版本内容只读，修改须新建草稿版本再发布；回滚=把历史版本设为当前启用版本并留审计。用户输入、检索内容、记忆内容一律作为数据分区，不拼进系统指令。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "PromptTemplate 或 PromptVersion 的 ID。"},
+    "task": {
+      "type": "string",
+      "enum": [
+        "assistant_chat",
+        "explain_text",
+        "add_knowledge",
+        "ocr",
+        "grading",
+        "question_type_summary",
+        "review_generate",
+        "embedding",
+        "tts"
+      ],
+      "description": "PromptTemplate：适用任务/场景。"
+    },
+    "name": {"type": "string", "minLength": 1, "description": "PromptTemplate：模板名称。"},
+    "variables": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1},
+      "description": "PromptTemplate：模板变量名列表（如 context、memory、sources、output_schema）；保存前须与模板中的变量一致。"
+    },
+    "active_version": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "PromptTemplate：当前启用（已发布）的版本号；尚未发布时为 null。"
+    },
+    "template_id": {"type": "string", "minLength": 1, "description": "PromptVersion：所属模板 ID（PromptTemplate.id）。"},
+    "version": {"type": "integer", "minimum": 1, "description": "PromptVersion：版本号（从 1 递增）。"},
+    "template": {"type": "string", "minLength": 1, "description": "PromptVersion：模板正文，变量用 {{name}} 明确占位。"},
+    "status": {
+      "type": "string",
+      "enum": ["draft", "published", "archived"],
+      "description": "PromptVersion：状态。draft=草稿可编辑；published=已发布只读不可改；archived=已归档留档只读。"
+    },
+    "changelog": {"type": "string", "description": "PromptVersion：变更摘要/说明。"},
+    "created_by": {"type": "string", "minLength": 1, "description": "PromptVersion：创建人账号 ID。"},
+    "published_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "PromptVersion：发布时间（UTC ISO 8601）；草稿/未发布为 null。"
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/PromptTemplate"},
+    {"$ref": "#/$defs/PromptVersion"}
+  ],
+  "$defs": {
+    "PromptTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "提示词模板（按任务/场景）；active_version 指向当前启用的已发布版本。",
+      "required": ["id", "task", "name", "variables", "active_version"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "description": "模板 ID（如 pt_xxx）。"},
+        "task": {
+          "type": "string",
+          "enum": [
+            "assistant_chat",
+            "explain_text",
+            "add_knowledge",
+            "ocr",
+            "grading",
+            "question_type_summary",
+            "review_generate",
+            "embedding",
+            "tts"
+          ],
+          "description": "适用任务/场景。"
+        },
+        "name": {"type": "string", "minLength": 1, "description": "模板名称（如“问派蒙系统提示”）。"},
+        "variables": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1},
+          "description": "模板变量名列表（如 context、memory、sources、output_schema）。"
+        },
+        "active_version": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "当前启用（已发布）的版本号；尚未发布时为 null。"
+        }
+      }
+    },
+    "PromptVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "提示词版本。发布版本不可改：status=published 的版本内容只读，修改须新建草稿版本再发布；回滚保留历史版本并留审计。",
+      "required": ["id", "template_id", "version", "template", "status", "changelog", "created_by", "published_at"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "description": "版本 ID（如 pv_xxx）。"},
+        "template_id": {"type": "string", "minLength": 1, "description": "所属模板 ID（PromptTemplate.id）。"},
+        "version": {"type": "integer", "minimum": 1, "description": "版本号（从 1 递增）。"},
+        "template": {"type": "string", "minLength": 1, "description": "模板正文，变量用 {{name}} 明确占位。"},
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"],
+          "description": "draft=草稿可编辑；published=已发布只读不可改；archived=已归档留档只读。"
+        },
+        "changelog": {"type": "string", "description": "变更摘要/说明。"},
+        "created_by": {"type": "string", "minLength": 1, "description": "创建人账号 ID（如 acc_xxx）。"},
+        "published_at": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "发布时间（UTC ISO 8601）；草稿/未发布为 null。"
+        }
+      }
+    }
+  }
+}

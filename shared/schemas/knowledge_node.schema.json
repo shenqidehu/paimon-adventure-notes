@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:knowledge_node:v1",
+  "title": "KnowledgeNode（知识节点）",
+  "description": "知识星图/知识库节点。教学路径独立于教材册次顺序，teaching_path 标记正常/跳过/待补（如学校教学跳过物理必修三时标 skip，需要先补修的节点标 pending）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "aliases",
+    "subject",
+    "stage",
+    "module",
+    "volume",
+    "node_type",
+    "parent_id",
+    "curriculum_basis",
+    "textbook_mapping",
+    "supplementary_mapping",
+    "key_point",
+    "difficult_point",
+    "literacy_tags",
+    "exam_frequency",
+    "difficulty",
+    "description",
+    "teaching_path",
+    "teaching_path_note",
+    "status",
+    "version",
+    "sources",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "节点 ID（不可猜测字符串）。"},
+    "name": {"type": "string", "minLength": 1, "description": "节点名称。"},
+    "aliases": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "别名/同义名称；无则为空数组。"
+    },
+    "subject": {
+      "type": "string",
+      "enum": ["chinese", "math", "english", "physics", "chemistry", "biology", "politics", "history", "geography", "other"],
+      "description": "学科（枚举按需求 v1.5 后期适配范围补充）。"
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["junior", "senior", "other"],
+      "description": "学段：junior=初中；senior=高中；other=其他。"
+    },
+    "module": {
+      "type": ["string", "null"],
+      "description": "课程模块（如“选择性必修”“必修”）；不限定时为 null。"
+    },
+    "volume": {
+      "type": ["string", "null"],
+      "description": "册次（如“人教A版必修第二册”“人教版选择性必修第一册”）；跨册/不限定时为 null。"
+    },
+    "node_type": {
+      "type": "string",
+      "enum": ["theme", "chapter", "knowledge_point", "method", "experiment", "question_type_anchor"],
+      "description": "节点类型：主题/章节/知识点/方法/实验/题型挂载点（按设计方案 v0.5 第 2.1 节补充）。"
+    },
+    "parent_id": {
+      "type": ["string", "null"],
+      "description": "父节点 ID；根节点为 null。"
+    },
+    "curriculum_basis": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "课标依据（课标条款/条目摘要或来源 ID），可多条目。"
+    },
+    "textbook_mapping": {
+      "type": "array",
+      "description": "教材映射（教材版本、册次、章节、页码提示）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["textbook", "volume", "chapter", "section", "page_hint"],
+        "properties": {
+          "textbook": {"type": "string", "minLength": 1},
+          "volume": {"type": ["string", "null"]},
+          "chapter": {"type": "string", "minLength": 1},
+          "section": {"type": ["string", "null"]},
+          "page_hint": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "supplementary_mapping": {
+      "type": "array",
+      "description": "教辅映射（教辅名称、册次、章节、页码提示）；只记定位，不整本复制教辅内容。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["guide", "volume", "chapter", "page_hint"],
+        "properties": {
+          "guide": {"type": "string", "minLength": 1},
+          "volume": {"type": ["string", "null"]},
+          "chapter": {"type": ["string", "null"]},
+          "page_hint": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "key_point": {"type": "boolean", "description": "是否重点。"},
+    "difficult_point": {"type": "boolean", "description": "是否难点。"},
+    "literacy_tags": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "素养标签（如“数学抽象”“科学思维”）；无则为空数组。"
+    },
+    "exam_frequency": {
+      "type": "string",
+      "enum": ["high", "medium", "low", "unknown"],
+      "description": "考频：高/中/低/未知（补充枚举）。"
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "节点难度 1–5（补充字段；与题目难度标签体系独立）。"
+    },
+    "description": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "节点描述：概念、公式定理、适用条件、常见误区与备注。",
+      "required": ["concept", "formula", "applicable_conditions", "common_mistakes", "note"],
+      "properties": {
+        "concept": {"type": "string"},
+        "formula": {"type": ["string", "null"]},
+        "applicable_conditions": {"type": ["string", "null"]},
+        "common_mistakes": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "note": {"type": ["string", "null"]}
+      }
+    },
+    "teaching_path": {
+      "type": "string",
+      "enum": ["normal", "skip", "pending"],
+      "description": "教学路径标记：normal=正常；skip=跳过（学校教学）；pending=待补（需先补修）。"
+    },
+    "teaching_path_note": {
+      "type": ["string", "null"],
+      "description": "教学路径说明，如“学校教学跳过必修第三册”“需先补修必修三”。"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "pending_review",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "archived"
+      ],
+      "description": "审核状态：草稿/待审/通过/修改后通过/驳回/下架（枚举说明见 shared/README.md）。"
+    },
+    "version": {"type": "integer", "minimum": 1, "description": "节点内容版本号（从 1 递增）。"},
+    "sources": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "出处签引用：source 条目 ID 列表；无则为空数组。"
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

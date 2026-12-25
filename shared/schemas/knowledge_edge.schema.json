@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:schema:knowledge_edge:v1",
+  "title": "KnowledgeEdge（知识节点关系）",
+  "description": "知识星图/知识树中两个知识节点的有向关系。关系类型按设计方案 v0.5 第 2.1/2.5 节：包含、前置、后继、易混、跨章同源、方法关联；前置与后继为反向语义，由录入方按方向明确记录。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "from_node_id",
+    "to_node_id",
+    "relation_type",
+    "description",
+    "version",
+    "sources",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "description": "关系 ID（不可猜测字符串）。"},
+    "from_node_id": {"type": "string", "minLength": 1, "description": "起点节点 ID（knowledge_node.id）。"},
+    "to_node_id": {"type": "string", "minLength": 1, "description": "终点节点 ID（knowledge_node.id）。"},
+    "relation_type": {
+      "type": "string",
+      "enum": [
+        "contains",
+        "prerequisite",
+        "successor",
+        "easily_confused",
+        "cross_chapter_same_origin",
+        "method_related"
+      ],
+      "description": "关系类型：contains=包含（from 包含 to）；prerequisite=前置（from 是 to 的前置）；successor=后继（from 是 to 的后继）；easily_confused=易混；cross_chapter_same_origin=跨章同源；method_related=方法关联。"
+    },
+    "description": {
+      "type": ["string", "null"],
+      "description": "关系说明/依据备注；无则为 null。"
+    },
+    "version": {"type": "integer", "minimum": 1, "description": "关系记录版本号（从 1 递增）。"},
+    "sources": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "出处签引用：source 条目 ID 列表；无则为空数组。"
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  }
+}

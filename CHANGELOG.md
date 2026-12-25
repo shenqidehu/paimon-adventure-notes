@@ -4,6 +4,122 @@
 
 ## [Unreleased]
 
+### Added（2026-12-31，S1 第七天：任务队列骨架、AI 契约/表骨架校验、周验收 D7）
+
+- 任务队列骨架：`app/schemas/jobs.py`（`JobStatus`、`JobCreate`、`JobOut` 15 字段、`JobListOut`）、`app/repositories/jobs.py`（`JOB_COLUMNS`、`job_`+uuid4、`create_job` 幂等键单事务查重、`claim_next_job` 原子认领、`mark_done`（成功时 `error = NULL`）、`mark_failed_attempt`（仅 running 时更新，按 `max_attempts` 回 queued 或 failed）、`cancel_job`/`retry_job`/`is_cancelled`、`MAX_SQLITE_INTEGER = 2**63 - 1`）、`app/worker.py`（`JobContext`/`JobResult`/`JobWorker`：`run_once`、`run_forever`、默认 `noop` handler；失败重试指数退避 `backoff_base_s * 2**(attempt-1)`（`sleep` 可注入）、达 `max_attempts` → failed、未知 type 失败、running 中取消保持 cancelled 不写 result/tokens/error、并发认领恰一；`connect` + `apply_migrations` 纳入 `_MIGRATION_LOCK`；`_format_exception` 经 `_sanitize_message` 基本脱敏后截断 500；`_coerce_job_result` 拒绝非法/超限 tokens）、`app/api/jobs.py`（5 路由）。
+- 任务队列 API（前缀 `/api/v1`）：`POST /jobs`（201 新建；同 `idempotency_key` 第二次 200 返回已有 `JobOut`）、`GET /jobs`（过滤 `status`/`type` + `limit` 1..200 + `cursor`）、`GET /jobs/{id}`（200/404 `JOB_NOT_FOUND`）、`POST /jobs/{id}/cancel`（queued/running → cancelled；终态 409 `JOB_NOT_CANCELLABLE`）、`POST /jobs/{id}/retry`（仅 failed → queued，重置 attempts/error/started_at/finished_at；其他 409 `JOB_NOT_RETRYABLE`）。
+- 周验收测试 `server/tests/test_week1_acceptance.py` 10 条：health/capabilities（`features=[]`、`upstream_publish=false`）、默认注册表迁移全量往返 25 表（`apply → [1,2,3]`、`rollback_last → 3,2,1,None`、再 apply、`PRAGMA foreign_key_check []`）、12 个契约 schema 合法、AI 5 schema 无明文 `api_key`、AI 表骨架（`ai_providers` 无 `api_key` 列、`memories` 条件约束、`memories_fts` 中文子串命中与删除后不命中、`memory_settings` 默认行、`ai_baselines.signature` 非空）、sources/knowledge/questions/reviews/jobs 各一条最小闭环 smoke。
+- 周报 `docs/plans/WEEK1-REPORT-20261231.md`（`final`）：第一周概览、每日完成项、交付物清单、测试统计 2533、S1 验收标准 10 项对照（done/doing/todo）、遗留问题清单（汇总 D2～D7）、D7-03 独立复核结论、S2 准备清单、风险与建议。
+- 测试：`server/tests/test_jobs.py` 366 条（模型/仓储/API/幂等键/取消/重试/worker 成功/失败退避/未知类型/取消协作/并发认领/`run_forever`/tokens 上限/脱敏/首次并发/连接关闭）；全量 `pytest server/tests -q` → `2533 passed`。
+- 文档：`docs/plans/TASK-S1-D7.md` 四卡 done + 验证/复核记录 + “D7 差异登记与遗留项”；周报 `WEEK1-REPORT-20261231.md` 完成。
+
+### Fixed（2026-12-31，D7 复核加固）
+
+- Verifier 首轮复核通过后实测到 3 个非阻塞边界，按“质量优先”加固并复测通过：① `JobResult.tokens` 上限 `2**63 - 1`（超限按非法返回值走失败尝试、不抛 `OverflowError`、不滞留 running；`mark_done` 前置校验非法 tokens → 422 不写库）；② `jobs.error` 经 `_sanitize_message` 基本脱敏（凭据键值、Windows 盘符路径、常见 Unix 绝对路径前缀 → `***`）后再截断 500，不写堆栈；③ `run_once` 把 `connect` + `apply_migrations` 纳入 `_MIGRATION_LOCK`，同进程首次并发不再 `database is locked`；④ `create_job` 的 `idempotency_key is not None` 即查重（空串直调也幂等；API 层 422）。
+- Lead 裁决 `mark_done` 成功时清空 `error`（`error = NULL`，仅 `status='running'` 时生效；非 running/已取消不命中、任何字段不改）。
+
+### Changed（2026-12-31，S1 第七天 / 第一周收口）
+
+- `server/app/main.py` 追加 `jobs_router` 挂载并更新 docstring；`server/app/api/__init__.py` 追加导出 `jobs_router`。
+- `docs/plans/STATUS.md` 任务看板 12-31 done、第一周收口状态、环境事实（2533 passed、35 个 HTTP 操作）与交接日志更新；`docs/plans/PLAN-20261225-正式开工.md` 追加 12-31 日志并更新 S1 验收标准进度；`docs/plans/START-HERE.md`、`server/README.md` 同步（jobs API/worker 说明与目录）；清理被忽略缓存。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约（D7 本轮）、`.gitignore`、`pyproject.toml`、D3～D6 文件与既有测试；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+
+### Added（2026-12-30，S1 第六天：把关台状态机/轻量身份/审计留痕 D6）
+
+- 把关台 API（前缀 `/api/v1`）：`POST /reviews/{target_type}/{target_id}/submit|decide|archive|withdraw`（200 `ReviewActionOut`）、`GET /reviews/audit-logs`（过滤 `target_type` 13 项/`target_id`/`action`/`decision` 8 项 + `limit` 1..200 + `cursor`）、`GET /reviews/audit-logs/{id}`（200/404 `AUDIT_LOG_NOT_FOUND`）、`GET /reviews/pending`（合并 5 类按 `(target_type, target_id)` 字典序或按类型、不透明游标）。
+- 状态机：`draft|rejected|archived → pending_review`（submit）；`pending_review → approved|approved_with_changes|rejected`（decide）；`approved|approved_with_changes → archived`（archive）；`pending_review → draft`（withdraw）；其余 409 `INVALID_STATUS_TRANSITION`（`details={"from","to"}`）且数据/审计不变。目标类型白名单：`source`/`knowledge_node`/`question`/`question_type`/`rubric`；其余 422 `INVALID_REVIEW_TARGET_TYPE`。
+- 轻量身份（本卡不做登录/会话）：请求头 `X-Actor-Id` 查 `users` 表；缺失/空白 401 `UNAUTHENTICATED`、未知 401 `UNKNOWN_ACTOR`；`member` 可 submit/withdraw 本人，decide/archive 403 `FORBIDDEN`；自审 403 `SELF_REVIEW_FORBIDDEN`（admin 也不能审自己提交的）；withdraw 非提交人且非 admin 403；授权以事务内查到的 `users.role` 为准（`actor_role` 参数不用于授权）。
+- 审计留痕：每次成功流转在同一 `BEGIN IMMEDIATE` 事务内写一条 `audit_logs`（`id` `al_`+uuid4、`action` submit_review/approve/approve_with_changes/reject/archive/withdraw、`decision` pending/目标状态/archived/not_applicable、`submitted_by`/`reviewed_by`、`comment`（仅 decide，≤2000）、`details={"from","to"}`、`target_version`、`created_at` UTC 毫秒），符合 `audit_log.schema.json`；失败/越权/409 不写审计、整体回滚。
+- `source` 审核版本口径（Lead 裁决）：`sources.version` 是 TEXT 版次字符串不可自增；`source` 的整数审核版本号由 `audit_logs.target_version` 链维护（无审计记录初值 1，每次流转 +1，首次 submit 后 2）；流转响应/`list_pending` 的 `version` 为该整数；`GET /sources/{id}.version` 仍返回版次字符串；其余 4 表用表内整数 `version = version + 1`。
+- 代码：`app/schemas/reviews.py`、`app/repositories/reviews.py`（`REVIEW_TARGETS` 硬编码白名单映射、`latest_submitter` rowid DESC、`apply_transition` 单事务校验+UPDATE+审计+回读、`list_audit_logs`/`list_pending`、`IntegrityError` 兜底）、`app/api/reviews.py`（7 路由）；`errors.py` 仅新增 `UnauthorizedError`/`ForbiddenError`；`api/__init__.py`/`main.py` 追加 `reviews_router`。
+- 测试：`server/tests/test_reviews_api.py` 409 条（正常全流程 5 类目标、decide 三决定与 comment、withdraw 本人/他人/admin、180 组合状态机矩阵 45 合法/135 非法、身份/越权/自审、审计查询过滤分页、pending 合并/按类型、`question_types`/`rubrics` 直接 SQL 插入后流转、并发 decide/submit/withdraw 恰一成功、事务回滚、SQL 注入、特殊/超长 id、错误格式、持久化）；全量 `pytest server/tests -q` → `2157 passed`。
+- 文档：`docs/plans/TASK-S1-D6.md` 三卡 done + 验证/复核记录 + “D6 差异登记与遗留项”；新建第七天任务卡 `docs/plans/TASK-S1-D7.md`（任务队列骨架 + AI 契约/表骨架校验 + 周验收/周报规格）。
+
+### Changed（2026-12-30，S1 第六天）
+
+- `docs/plans/TASK-S1-D6.md` 登记 `source` 审核版本口径（Lead 裁决）；`docs/plans/STATUS.md` 任务看板 12-30 done、下一步指向 `TASK-S1-D7-01`、环境事实（2157 passed、已实现 API）与交接日志更新；`docs/plans/PLAN-20261225-正式开工.md` 追加 12-30 日志；`docs/plans/START-HERE.md`、`server/README.md` 同步（把关台 API 清单、状态机/身份口径、目录）；清理被忽略的 `server/.pytest_cache`、`server/.ruff_cache`。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约、`.gitignore`、`pyproject.toml`、D3～D5 文件与既有测试；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+
+### Added（2026-12-29，S1 第五天：题库 CRUD/内容哈希去重/变式关系/AI 信息 D5）
+
+- 题库 API（前缀 `/api/v1`）：`POST /questions`（201）、`GET /questions`（过滤 `subject`/`question_form`/`difficulty`/`status`/`ownership`/`knowledge_point`/`content_hash`/`parent_id`/`variation_type` + `limit` 1..200 + `cursor`）、`GET /questions/{id}`、`PATCH /questions/{id}`（部分更新，`model_fields_set` 区分显式 null；`version` 自增、`updated_at` 刷新）、`DELETE /questions/{id}`（204）。
+- 模型与规则：`app/schemas/questions.py`（6 枚举 + `Stem`/`QuestionOption`/`AnalysisStep`/`Analysis`/`ScoringPoint`/`InlineRubric`/`Variation`/`QuestionAiInfo` 子模型 + `QuestionCreate/Update/Out/ListOut`，`extra="forbid"`；**严格子模型口径**：显式提供子对象时 Schema required 子字段必须齐全，缺一 422；只有省略整个 `analysis`/`rubric`/`ai_info` 才用默认工厂；`stem` 必填且 `text`/`latex`/`figure_refs` 齐全；`variation` 省略或 null 表示无变式关系）；`app/repositories/questions.py`（参数化 SQL、`q_`+uuid4、`compute_content_hash`、`create_question_checked`/`update_question_checked`/`delete_question_checked` 单 `BEGIN IMMEDIATE` 事务校验回调、`list_questions` 的 `json_each`/`json_extract` 过滤与 cursor 分页、`variation_parent_chain_contains` 环检测上限 1000、`_translate_integrity_error` 兜底）；`app/api/questions.py`（5 路由 + 变式校验）。
+- 内容哈希与去重：`content_hash = sha256(json.dumps({"subject","question_form","stem","options","answer"}, ensure_ascii=False, sort_keys=True, separators=(",",":")).encode("utf-8"))` 小写 hex；`stem` 含 `text`/`latex`/`figure_refs` 全量、`options` 顺序敏感，其余字段不参与；同内容 POST → 409 `QUESTION_DUPLICATE`（`details={"existing_id": id}`）；PATCH 改哈希输入字段重算、与其他题重复 → 409 整体回滚；并发相同内容创建恰 1×201 + 其余 409；`GET ?content_hash=<64hex>` 精确过滤（非法 hash 422）。
+- 变式关系：`original` 且 `parent_id` 非空 → 422 `INVALID_VARIATION`；父题不存在 → 404 `QUESTION_NOT_FOUND`；自引用 → 422 `SELF_VARIATION`；多级环 → 422 `VARIATION_CYCLE`；`variation: null` 清除；有其他题以它为父题时 DELETE → 409 `QUESTION_HAS_VARIANTS`；`GET ?parent_id=`/`?variation_type=` 过滤。
+- AI 信息字段：`ai_info{generated, model, prompt_version, generated_at, validated, notes}` 6 子字段完整保留与校验，`generated_at` 带时区统一转 UTC 毫秒；`ownership`（local/personal/global，默认 local）与 `owner_account_id`（可空、可显式 null 清空）。
+- 测试：`server/tests/test_questions_api.py` 481 条（最小/全字段创建 + jsonschema 校验、严格子模型缺子字段 422、哈希固定向量与独立重算、去重与 PATCH 冲突回滚、并发去重、变式全规则、PATCH 逐字段/显式 null/version 自增、过滤分页、与 sources/knowledge 共存、SQL 注入、特殊/超长 id、错误格式、持久化）；全量 `pytest server/tests -q` → `1748 passed`。
+- 文档：`docs/plans/TASK-S1-D5.md` 三卡 done + 验证/复核记录 + “D5 差异登记与遗留项”；新建第六天任务卡 `docs/plans/TASK-S1-D6.md`（把关台状态机、轻量 `X-Actor-Id` 身份、审计留痕、审计查询与待审列表规格）。
+
+### Changed（2026-12-29，S1 第五天）
+
+- `server/app/main.py` 追加 `questions_router` 挂载并更新 docstring；`server/app/api/__init__.py` 追加导出 `questions_router`。
+- `docs/plans/STATUS.md` 任务看板 12-29 done、下一步指向 `TASK-S1-D6-01`、环境事实（1748 passed、已实现 API）与交接日志更新；`docs/plans/PLAN-20261225-正式开工.md` 追加 12-29 日志；`docs/plans/START-HERE.md`、`server/README.md` 同步（题库 API 清单、内容哈希与严格子模型口径、目录）。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约、`.gitignore`、`pyproject.toml`、D3/D4 基础设施文件与既有测试；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+
+### Added（2026-12-28，S1 第四天：知识库节点/关系 CRUD 与教学路径 D4）
+
+- 知识库 API（前缀 `/api/v1`）：`POST /knowledge-nodes`（201）、`GET /knowledge-nodes`（过滤 `subject`/`stage`/`node_type`/`teaching_path`/`status`/`parent_id`/`root_only` + `limit` 1..200 + `cursor`）、`GET /knowledge-nodes/{id}`、`PATCH /knowledge-nodes/{id}`（部分更新，`model_fields_set` 区分显式 null；`version` 自增、`updated_at` 刷新）、`DELETE /knowledge-nodes/{id}`（204）；`POST /knowledge-edges`（201）、`GET /knowledge-edges`（过滤 `from_node_id`/`to_node_id`/`relation_type` + 分页）、`GET /knowledge-edges/{id}`、`PATCH /knowledge-edges/{id}`、`DELETE /knowledge-edges/{id}`（204）。
+- 模型与规则：`app/schemas/knowledge.py`（7 枚举 + `NodeDescription`/`TextbookMapping`/`SupplementaryMapping` 子模型 + 节点/关系 Create/Update/Out/ListOut，`extra="forbid"`）；`app/repositories/knowledge.py`（参数化 SQL、`kn_`/`ke_`+uuid4、`*_checked` 单事务校验回调、`IntegrityError` 兜底转译）；`app/api/knowledge.py`（10 路由）。父节点不存在 404；自父 422 `SELF_PARENT`；多级环 422 `PARENT_CYCLE`（深度上限 1000，混字段请求整体回滚）；`parent_id: null` 清除父节点；删除有子节点 409 `KNOWLEDGE_NODE_HAS_CHILDREN`；删除有边节点（from/to 两侧）级联删边；边自环 422 `SELF_LOOP_EDGE`、端点不存在 404 `KNOWLEDGE_NODE_NOT_FOUND`、重复 409 `KNOWLEDGE_EDGE_EXISTS`；`root_only` 与 `parent_id` 同给 422 `INVALID_FILTER`；空更新 400 `EMPTY_UPDATE`。
+- 教学路径标记 `normal`/`skip`/`pending` 与 `teaching_path_note`；物理样例（按 Schema `prerequisite`：from 是 to 的前置）：必修三 `skip`（学校教学跳过）、选必二 `pending`（需先补修必修三）、选必一 `normal` 且前置恰为必修一力学/必修二力学/初中光学、不含必修三；`GET /knowledge-edges?to_node_id=<选必一>&relation_type=prerequisite` 返回 3 条、`to_node_id=<选必二>` 返回必修三。仅标记与筛选，不硬编码教材规则。
+- 测试：`server/tests/test_knowledge_api.py` 485 条（最小/全字段创建 + jsonschema 校验、83 组非法创建、父子/重挂/清父/自父/多级环/异常环深度上限、过滤分页、PATCH 逐字段/显式 null/version 自增、DELETE 409/级联、边 CRUD 全部错误码、物理样例、SQL 注入、18 组特殊/超长 id、错误格式、持久化、`IntegrityError` 兜底）；全量 `pytest server/tests -q` → `1267 passed`。
+- 文档：`docs/plans/TASK-S1-D4.md` 三卡 done + 验证/复核记录 + “D4 差异登记与遗留项”；新建第五天任务卡 `docs/plans/TASK-S1-D5.md`（题库 CRUD、内容哈希去重、变式关系、AI 信息字段规格）。
+
+### Changed（2026-12-28，S1 第四天）
+
+- `server/app/main.py` 追加 `knowledge_router` 挂载并更新 `create_app` docstring；`server/app/api/__init__.py` 追加导出 `knowledge_router`。
+- `docs/plans/STATUS.md` 任务看板 12-28 done、下一步指向 `TASK-S1-D5-01`、环境事实（1267 passed、已实现 API）与交接日志更新；`docs/plans/PLAN-20261225-正式开工.md` 追加 12-28 日志；`docs/plans/START-HERE.md`、`server/README.md` 同步（知识库 API 清单与目录）。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约、`.gitignore`、`pyproject.toml`、D3 基础设施文件与既有测试；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+
+### Added（2026-12-27，S1 第三天：出处簿 CRUD/API D3）
+
+- 出处簿 API（前缀 `/api/v1`）：`POST /sources`（201）、`GET /sources`（`level`/`status`/`source_type`/`usage_scope` 过滤 + `limit` 1..200 + `cursor` 分页，按 `id` 升序）、`GET /sources/{id}`、`PATCH /sources/{id}`（部分更新，`model_fields_set` 区分未提供与显式 null，不可空字段显式 null 422，空 `{}` 400 `EMPTY_UPDATE`）、`DELETE /sources/{id}`（204）、`POST /sources/{id}/verifications`（201，追加核验记录，`verified_at` 省略填服务端 UTC、带偏移统一转 UTC 毫秒）。
+- 许可规则 `validate_usage_scope`：`usage_scope=global` 仅允许 `level in (A,B)` 且 `source_type not in (user_upload, web)` 且 `status in (approved, approved_with_changes)`；`local_only`/`personal` 不限；创建与 PATCH 合并后状态均校验，违反返回 422 `USAGE_SCOPE_NOT_ALLOWED`。
+- 基础设施：`app/errors.py`（`AppError`/`BadRequestError`/`NotFoundError`/`ConflictError`/`UnprocessableError` + main 统一处理器）、`app/db/transaction.py`（显式 `BEGIN IMMEDIATE`/`COMMIT`/异常与 BaseException 回滚、拒绝嵌套）、`app/deps.py`（`get_db` 连接 + 懒迁移 + 关闭，health/capabilities 不建库）、`app/schemas/sources.py`（Pydantic v2 严格模型、`DateTimeUTC`、`HttpUrlString`）、`app/repositories/sources.py`（参数化 SQL、白名单列、`src_`+uuid4 ID、UTC 毫秒时间、cursor 分页）、`app/api/sources.py`；`main.py` 追加 `AppError` 处理器与 `sources_router` 挂载。
+- 并发加固：`update_source_checked` 在单个 `BEGIN IMMEDIATE` 事务内重读最新行 → 合并 patch → `check` 回调（许可校验）→ UPDATE → 回读，回调抛 `AppError` 整体回滚；路由改用该函数，关闭并发 PATCH 下旧快照放行 `global` 的窗口。
+- 测试：`server/tests/test_sources_api.py` 256 条（最小/全字段创建、49 组非法创建、许可矩阵、过滤与分页、PATCH 显式 null/不可空 null/未知字段、核验追加与时间转换、DELETE、跨 TestClient 持久化、懒建库、SQL 注入、特殊/超长 id、`update_source_checked` 回滚、两线程并发降级 vs global 必须 422、并发 PATCH+DELETE 8 轮只出现允许结果）；全量 `pytest server/tests -q` → `782 passed`。
+- 文档：`docs/plans/TASK-S1-D3.md` 三卡 done + 验证/复核记录 + “D3 差异登记与遗留项”；新建第四天任务卡 `docs/plans/TASK-S1-D4.md`（知识库节点/关系 CRUD、教学路径标记、物理样例规格）。
+
+### Changed（2026-12-27，S1 第三天）
+
+- `docs/plans/STATUS.md` 任务看板 12-27 done、下一步指向 `TASK-S1-D4-01`、环境事实（782 passed、已实现 API）与交接日志更新；`docs/plans/PLAN-20261225-正式开工.md` 追加 12-27 日志；`docs/plans/START-HERE.md`、`server/README.md` 同步（出处簿 API 清单与目录）。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约、`.gitignore`、`pyproject.toml`；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+
+### Added（2026-12-26，S1 第二天：数据库 schema/迁移 D2）
+
+- 迁移 `0002_business_core`：业务核心 10 表——`sources`（出处簿）、`knowledge_nodes`、`knowledge_edges`、`question_types`、`questions`、`rubrics`、`audit_logs`、`jobs`、`users`、`sessions`；含枚举/JSON 类型/64 位小写 hex 内容哈希 CHECK、外键（`knowledge_edges`/`rubrics`/`sessions` 级联、`knowledge_nodes.parent_id` 自引用）、唯一约束（`users.username`、`sessions.token_hash`、`knowledge_edges(from,to,type)`、`rubrics(question_id,version)`、`jobs.idempotency_key`）与 22 条显式索引；down 按依赖逆序 DROP。
+- 迁移 `0003_ai_skeleton`：`ai_providers`、`ai_model_routes`、`prompt_templates`、`prompt_versions`、`memory_settings`（默认行 `id=1`）、`memories`、`memories_fts`（FTS5 外部内容表 + `tokenize='trigram'`，同步触发器 `memories_ai`/`memories_ad`/`memories_au`）、`ai_baselines`、`ai_usage_logs`；6 条显式索引；无跨迁移外键。安全红线：`ai_providers` 无明文 `api_key` 列（仅 `api_key_ref`/`api_key_masked`），`ai_usage_logs` 无原文/密钥列。
+- 测试：`server/tests/test_db_business.py` 360 条（表结构/约束/外键/索引/往返）；`server/tests/test_db_ai.py` 33 条（含修复后新增的 TEXT 主键非空与 NULL/重复主键拒绝 15 条、FTS5 同步中文子串/更新/删除/集成校验）；`server/tests/test_db.py` 5 处改为 `only_0001_dir` 隔离迁移目录（仍 17 条）。全量 `pytest server/tests -q` → `526 passed, 1 warning`。
+- 文档：`docs/plans/TASK-S1-D2.md` 四卡 done + 验证记录 + “D2 差异登记与遗留项”；新建第三天任务卡 `docs/plans/TASK-S1-D3.md`（出处簿 CRUD/API 规格、许可规则、错误码、测试要求）。
+
+### Fixed（2026-12-26，D2 复核修复）
+
+- Verifier 独立复核查出 `0003_ai_skeleton.up.sql` 7 张 AI 表的 `TEXT PRIMARY KEY` 漏写 `NOT NULL`（SQLite 允许 NULL 且可重复插入）→ 7 处改为 `TEXT PRIMARY KEY NOT NULL`，补 15 条回归测试；Verifier 复测通过（NULL/重复主键均被拒，默认注册表 `0001→0003` 迁移往返与回滚仍成立）。
+
+### Changed（2026-12-26，S1 第二天）
+
+- `docs/plans/STATUS.md` 任务看板 12-26 done、下一步指向 `TASK-S1-D3-01`、环境事实（迁移/测试现状）与交接日志更新；`docs/plans/PLAN-20261225-正式开工.md` 追加 12-26 日志；`docs/plans/START-HERE.md`、`server/README.md` 同步。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约、`.gitignore`；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+
+### Added（2026-12-25，S1 首日开工：D1-01～D1-05）
+
+- 服务端包骨架：`server/pyproject.toml`（`paimon-notes-server 0.1.0`，Python 3.12，运行时 fastapi/uvicorn，dev extra pytest/httpx/jsonschema/ruff）、`server/app/__init__.py`、`server/tests/__init__.py`、`server/.env.example`、`server/README.md`。
+- FastAPI 最小可运行：`create_app()` + 模块级 `app`；`GET /api/v1/health` → `{"status":"ok","version":"0.1.0"}`；`GET /api/v1/capabilities` 默认 `{"instance_role":"self_hosted","upstream_publish":false,"features":[]}`；自建实例恒不可推送，`official` 仅显式配置；404/405/422/500 统一错误格式。
+- SQLite 骨架：`connect(path)`（WAL、`foreign_keys=ON`、`busy_timeout=5000`、`sqlite3.Row`）；迁移工具 `apply_migrations`/`rollback_last`（显式事务、逐条执行、幂等、失败原子回滚）；首个迁移 `0001_init` 建 `app_meta`。
+- 契约首批：`shared/schemas/` 12 个 JSON Schema 2020-12（`source`、`knowledge_node`、`knowledge_edge`、`question`、`question_type`、`rubric`、`audit_log` + `ai_provider_config`、`model_route`、`prompt_template`、`memory_item`、`ai_baseline_package`，`$id` 用 `urn:q1:schema:<name>:v1`；AI Schema 无明文 `api_key` 字段）；`shared/openapi/q1-server-v1.yaml`（OpenAPI 3.1.0，health/capabilities/ErrorResponse）；`shared/README.md` 登记 13 条契约未明确枚举/字段补充。
+- 测试：`server/tests/test_health.py` 52、`test_db.py` 17、`test_contracts.py` 60、`test_smoke.py` 4，共 133 条离线测试；`server/tests/conftest.py` 隔离 `Q1_*` 环境变量并提供 `client` fixture。
+- 第二天任务卡 `docs/plans/TASK-S1-D2.md`（2026-12-26：`0002_business_core` 业务核心表、`0003_ai_skeleton` AI 表骨架、Verifier 复核、Lead 收尾）。
+- 开工日志写入 `docs/plans/PLAN-20261225-正式开工.md`。
+
+### Changed（2026-12-25，S1 首日开工）
+
+- `docs/plans/STATUS.md` 任务看板首日五卡 done、下一步指向 `TASK-S1-D2-01`、环境事实与交接日志更新；`docs/plans/START-HERE.md` 状态同步。
+- 未创建 commit/push；未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、契约草案与 `.gitignore`。
+
+### Added（2026-12-24，第六轮：V4 数据处理方案草案）
+
+- 新增 [docs/architecture/data-preprocessing-v0.1.md](docs/architecture/data-preprocessing-v0.1.md)：依据用户手写《V4 数据处理》需求与资料目录只读探测出的首版方案（draft，待用户确认）。要点：全部 5 个 PDF 为纯图像无文本层，物理四册 430–450 DPI 估算且书签只是逐页自动书签，数学知识清单 552 页无书签且页图尺寸不一；五层数据模型 L0–L4；保留原书目录框架；`summary_profile` 模板化“按文档要求总结”；多 agent 按目录语义分块直接读原页并独立复核；质量门槛、工具选型候选、试点排期与风险。
+- 本轮只出方案：未安装 OCR/渲染工具、未处理任何页、未改动 `D:\归档\资料`；工作区另有并行进行中的 D1 开工改动（`server/`、`shared/schemas/` 等），非本轮改动、未触碰；本轮改动在工作区未提交未推送。
+
 ### Added（2026-12-24，第五轮：用户资料目录约定）
 
 - 约定本机 `D:\归档\资料`（仓库外）为**用户资料根目录**：用户搜集的资料与以后初步的新资料默认都放这里；仅本地、只读、不入库、不对外分发。写入 [AGENTS.md](AGENTS.md) 硬规则 4/5 与目录速查、[规范 01](docs/standards/01-directory-and-naming.md) 第 1/3/6 节、[规范 03](docs/standards/03-engineering-standards.md)、[规范 04](docs/standards/04-security-and-privacy.md)、[规范 07](docs/standards/07-brand-and-release.md)、[README.md](README.md)、[STATUS.md](docs/plans/STATUS.md)。
