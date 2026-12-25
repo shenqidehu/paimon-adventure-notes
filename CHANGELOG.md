@@ -8,7 +8,7 @@
 
 - 第一周收口后按用户“开agent全量更新文档”，三路文档 Agent 并行更新 32 个现行文档（入口/规范 9 个：`AGENTS.md`、`README.md`、`docs/standards/README.md` 与 01/03/04/05/06/07；架构/产品/ADR 14 个：`docs/architecture/overview.md`、`tech-roadmap-v1.2.md`、`docs/product/requirements-v1.5.md`、`design-proposal-v0.5.md`、`roadmap-v1.4.md`、9 个 ADR；模块/契约/研究 7 个：`shared/README.md`、`android/`/`desktop/`/`firmware/`/`website/` README、`docs/research/authoritative-sources-v0.1.md`、`server/README.md` 小修）+ Lead 修正 `START-HERE.md`/`WEEK1-REPORT-20261231.md` 残留的未推送旧状态并更新台账。
 - 统一口径：2026-12-31 S1 第一周收口（D1～D7 done、全量 2533 passed、已推送 `0a5b030`/`dd1580e`、第二周待开工）；只更新状态/进度/实现现状/索引/命令/注记，不改需求、设计、ADR 决策语义与硬规则；历史版本文档未动；未读/未改 `corpus/`、`tools/data_prep/`、`data-preprocessing-v0.1.md`。
-- 本轮改动在工作区未提交（硬规则：不自动 commit/push；用户如要求再推送）；无代码/测试/schema 改动；`check_links` 916 链接/72 文件、`md_check` 76 文件 0 问题、`check_env` 12/1/0、`ruff check`/`format --check` 通过。
+- 推送：用户回复“推送”；提交 `30b265b`（`docs: 全量更新第一周收口后的现行文档（三路 Agent）`，34 files changed, 278 insertions(+), 79 deletions(-)）已推送 `origin main`（`dd1580e..30b265b`）；`git ls-remote origin refs/heads/main` 返回 `30b265b84433f94898ee7f36d9eaae931a068741`。无代码/测试/schema 改动；`check_links` 916 链接/72 文件、`md_check` 76 文件 0 问题、`check_env` 12/1/0、`ruff check`/`format --check` 通过。
 
 ### Changed（2026-12-31，第一周推送记录）
 
