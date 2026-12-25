@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Changed（2026-12-31，第一周推送记录）
+
+- 用户明确要求“全部推送”：提交 `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`，81 files changed, 36080 insertions(+), 84 deletions(-)）已推送 `origin main`（`2e02f7f..0a5b030`）；`git ls-remote origin refs/heads/main` 返回 `0a5b030c63c5085acce74a6bfb94eb2b42c24e6e`。
+- 入库范围：`server/`、`shared/`、`docs/plans/`（D1～D7 任务卡、第一周周报、STATUS、PLAN、START-HERE）、`docs/architecture/data-preprocessing-v0.1.md`（并行会话的 V4 数据处理方案草案；本机路径脱敏为 `<资料根目录>`/`<工作目录>`/`<仓库根>` 占位符后入库）、`README.md`（并行会话的索引行）、`CHANGELOG.md`、`.gitignore`。
+- **未入库（仅本地）**：`corpus/`、`tools/data_prep/`（V4 数据处理试点产物，含用户资料派生内容/本机路径，按硬规则 5 与规范 04 不进入公开仓库；已加入 `.gitignore`）。推送记录提交见 `git log --oneline -1`。
+
 ### Added（2026-12-31，S1 第七天：任务队列骨架、AI 契约/表骨架校验、周验收 D7）
 
 - 任务队列骨架：`app/schemas/jobs.py`（`JobStatus`、`JobCreate`、`JobOut` 15 字段、`JobListOut`）、`app/repositories/jobs.py`（`JOB_COLUMNS`、`job_`+uuid4、`create_job` 幂等键单事务查重、`claim_next_job` 原子认领、`mark_done`（成功时 `error = NULL`）、`mark_failed_attempt`（仅 running 时更新，按 `max_attempts` 回 queued 或 failed）、`cancel_job`/`retry_job`/`is_cancelled`、`MAX_SQLITE_INTEGER = 2**63 - 1`）、`app/worker.py`（`JobContext`/`JobResult`/`JobWorker`：`run_once`、`run_forever`、默认 `noop` handler；失败重试指数退避 `backoff_base_s * 2**(attempt-1)`（`sleep` 可注入）、达 `max_attempts` → failed、未知 type 失败、running 中取消保持 cancelled 不写 result/tokens/error、并发认领恰一；`connect` + `apply_migrations` 纳入 `_MIGRATION_LOCK`；`_format_exception` 经 `_sanitize_message` 基本脱敏后截断 500；`_coerce_job_result` 拒绝非法/超限 tokens）、`app/api/jobs.py`（5 路由）。

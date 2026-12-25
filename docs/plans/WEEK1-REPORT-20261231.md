@@ -7,7 +7,7 @@
 
 ## 1. 概览
 
-第一周（S1 内容底座第 1 周）按开工计划完成：可安装可测试的服务端骨架、SQLite WAL + 迁移工具、首批 12 个 JSON Schema 与 OpenAPI 骨架、出处簿 / 知识库 / 题库 / 把关台 / 任务队列五组 API 与离线测试。全量 `pytest server/tests -q` → **2533 passed**；`ruff check` / `ruff format --check`、`tools/check_env.py`、`python tools/check_links.py`、`.cache/md_check.py` 全部通过；未创建 commit/push；D7 本轮未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约与 `.gitignore`（`shared/schemas` 12 个与 `shared/README.md` 的改动属 D1）；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
+第一周（S1 内容底座第 1 周）按开工计划完成（已推送 `origin main`，提交 `0a5b030`，2026-12-31 用户明确要求推送）：可安装可测试的服务端骨架、SQLite WAL + 迁移工具、首批 12 个 JSON Schema 与 OpenAPI 骨架、出处簿 / 知识库 / 题库 / 把关台 / 任务队列五组 API 与离线测试。全量 `pytest server/tests -q` → **2533 passed**；`ruff check` / `ruff format --check`、`tools/check_env.py`、`python tools/check_links.py`、`.cache/md_check.py` 全部通过；未创建 commit/push；D7 本轮未改 `website/`、`index.html`、`AGENTS.md`、`docs/standards/`、`shared/` 契约与 `.gitignore`（`shared/schemas` 12 个与 `shared/README.md` 的改动属 D1）；未触碰并行会话的 `corpus/`、`tools/data_prep/`、`docs/architecture/data-preprocessing-v0.1.md`。
 
 ## 2. 每日完成项
 

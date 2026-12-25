@@ -12,7 +12,7 @@
 | 日期 | 2026-12-31（D7 已完成，**第一周收口**）；下一阶段 2027-01-01～01-07 第二周 |
 | 阶段 | S1 内容底座（2026-12-25 ~ 2027-01-13，约 3 周） |
 | 阶段状态 | **第一周完成（D1～D7 全部 done）**：`server/` 可安装、可启动、可测试，SQLite 迁移 0001～0003（25 表含 18 业务/AI 表 + `memories_fts` + 影子表）；已实现 35 个 HTTP 操作：`/api/v1/health`、`/api/v1/capabilities`、出处簿 `/sources*`（6）、知识库 `/knowledge-nodes*`（5）+ `/knowledge-edges*`（5）、题库 `/questions*`（5）、把关台 `/reviews/*`（7）、任务队列 `/jobs*`（5）；全量 `2533 passed`；第一周周报 `WEEK1-REPORT-20261231.md` 已出；下一步第二周（2027-01-01～01-07）：录入管线、手动录入与编辑、教学路径配置 API、样板数据导入模板、账户/会话骨架、周末全链路验收；`android/`、`desktop/`、`firmware/` 仍为占位 README |
-| 最新提交 | `2e02f7f`（第五轮推送记录）；D1～D7 开工改动未提交（工作区，未 commit/push） |
+| 最新提交 | `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`）；已推送 `origin main`（`2e02f7f..0a5b030`），`git ls-remote origin refs/heads/main` 返回 `0a5b030c63c5085acce74a6bfb94eb2b42c24e6e`；D1～D7 改动已入库；V4 试点本地产物 `corpus/`、`tools/data_prep/` 已加入 `.gitignore` 未入库 |
 | 设计基线 | 需求 v1.5 / 设计方案 v0.5 / 路线图 v1.4 / 架构总览 v0.6 / 技术路线图 v1.2 / V3 契约草案 + AI 契约草案 / ADR-0001～0009 |
 | 下一个任务 | 第二周（2027-01-01～01-07）：建卡后先做录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）与手动录入/编辑接口；详见第 5 节与 [第一周周报](WEEK1-REPORT-20261231.md) 第 8 节 |
 | 阻塞 | 无 |
@@ -115,6 +115,7 @@ S2 样板内容与全链路、S3 基础 AI 配置/记忆/基线加载、V3.1–V
 - **未决问题与风险**：工作区并行会话改动（`docs/architecture/data-preprocessing-v0.1.md`、`corpus/`、`tools/data_prep/` 等）不属本轮，未读 `corpus/` 内容、未触碰（`corpus/` 可能来自用户资料，不得提交进公开仓库）；`pytest` 第三方 `StarletteDeprecationWarning` 仍在（不影响）；`.venv` 无 PyYAML/rfc3339-validator；D7 登记项（脱敏边界 UNC/带空格路径/裸 Basic/非列表 Unix 前缀、跨进程首次并发 WAL/迁移竞争属 D3 基础层、无 `available_at`/租约/心跳、不保证 exactly-once、`JOB_DUPLICATE` 兜底码、`CancelledError` 传播保持 running、`handlers` 替换默认、`type=" "` 合法、无 `update_tokens`、静态 OpenAPI 未补 jobs、包级导出可补、全量耗时约 3～8 分钟）与 D2～D6 既有遗留已写入 `TASK-S1-D7.md` 第 3 节、周报第 6 节与 STATUS 第 4 节；D1～D7 改动未提交、未推送（硬规则：不自动 commit/push）。
 - **下一步**：第二周（2027-01-01～01-07）按开工计划第 5 节：建卡后先做录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）、手动录入与编辑接口、教学路径配置 API 与样板、样板数据导入模板、账户/会话骨架（收紧 PATCH `status`、换 Bearer 会话）、周末全链路验收；建议优先加固项见周报第 6 节与 STATUS 第 5 节。
 - **环境变化**：无（未安装/升级任何包，`.venv` 未改，系统 Python 未改）；清理了被忽略缓存（`.ruff_cache`、`server/.pytest_cache`、`server/.ruff_cache`、`server/app/**/__pycache__`、`server/tests/__pycache__`）。
+- **推送**：用户明确要求“全部推送”。提交 `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`，81 files changed, 36080 insertions(+), 84 deletions(-)）已推送 `origin main`（`2e02f7f..0a5b030`）；`git ls-remote origin refs/heads/main` 返回 `0a5b030c63c5085acce74a6bfb94eb2b42c24e6e`，与本地 HEAD 一致。入库范围：`server/`、`shared/`、`docs/plans/`（D1～D7 任务卡、周报、STATUS、PLAN、START-HERE）、`docs/architecture/data-preprocessing-v0.1.md`（并行会话的 V4 方案草案，本机路径已脱敏为 `<资料根目录>`/`<工作目录>`/`<仓库根>` 占位符）、`README.md`（并行会话的索引行）、`CHANGELOG.md`、`.gitignore`。**未入库（仅本地）**：`corpus/`、`tools/data_prep/`（V4 数据处理试点产物，含用户资料派生内容/本机路径，按硬规则 5 与规范 04 不进入公开仓库；已加入 `.gitignore`）。推送记录提交见 `git log --oneline -1`。
 
 ### 2026-12-30 S1 第六天：D6 完成（把关台状态机/轻量身份/审计留痕，Verifier 复核通过）
 
