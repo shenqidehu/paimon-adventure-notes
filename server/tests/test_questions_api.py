@@ -298,6 +298,21 @@ def _patch_question(client: TestClient, question_id: str, patch: dict[str, Any])
     return data
 
 
+def _set_question_status(client: TestClient, question_id: str, status: str) -> None:
+    """测试夹具：直接 SQL 把题目的审核状态置为 ``status``（仅用于准备/验证数据）。
+
+    ``status`` 已从 PATCH 请求模型移除，只能经把关台流转改变；本函数绕开 HTTP 只为在
+    实体测试里快速造出非 ``draft`` 行（如列表过滤所需的 approved/archived 行），
+    不改 ``version``/``content_hash``/``updated_at`` 等其它列。
+    """
+    conn = connect(client.app.state.settings.db_path)  # type: ignore[attr-defined]
+    try:
+        cursor = conn.execute("UPDATE questions SET status = ? WHERE id = ?", (status, question_id))
+        assert cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
 def _list_questions(client: TestClient, **params: Any) -> dict[str, Any]:
     """请求题目列表并断言 200、结构、id 升序与每个条目符合 question 契约。"""
     response = client.get("/api/v1/questions", params=params)
@@ -2388,7 +2403,6 @@ _NON_HASH_PATCHES: list[tuple[str, dict[str, Any]]] = [
             }
         },
     ),
-    ("status", {"status": "approved"}),
     ("ownership", {"ownership": "personal"}),
     ("owner_account_id", {"owner_account_id": "acc_1"}),
     ("original_image_refs", {"original_image_refs": ["img_1"]}),
@@ -3385,7 +3399,6 @@ _PATCH_FIELD_CASES: list[tuple[str, dict[str, Any]]] = [
             }
         },
     ),
-    ("status", {"status": "pending_review"}),
     ("ownership", {"ownership": "personal"}),
     ("owner_account_id", {"owner_account_id": "acc_new"}),
     ("original_image_refs", {"original_image_refs": ["img_new"]}),
@@ -3428,15 +3441,62 @@ def test_patch_single_field_updates_only_that_field(
 
 @pytest.mark.parametrize(
     "status",
+    [
+        "draft",
+        "pending_review",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "archived",
+        "published",
+        None,
+    ],
+)
+def test_patch_status_is_rejected_with_422_and_row_unchanged(
+    api_client: TestClient, status: Any
+) -> None:
+    """PATCH 不再接受 ``status``（合法枚举值/非法值/null 均 422），状态与版本不变、不落库。"""
+    question = make_question(api_client)
+    assert question["status"] == "draft"
+    assert question["version"] == 1
+    response = api_client.patch(f"/api/v1/questions/{question['id']}", json={"status": status})
+    error = _assert_error(response, 422, "VALIDATION_ERROR")
+    assert error["details"] == {}
+    assert api_client.get(f"/api/v1/questions/{question['id']}").json() == question
+
+
+def test_patch_status_mixed_with_valid_fields_is_rejected_atomically(
+    api_client: TestClient,
+) -> None:
+    """合法字段与 ``status`` 混传：整个请求 422，合法字段也不落库（状态/版本/哈希不变）。"""
+    question = make_question(api_client)
+    response = api_client.patch(
+        f"/api/v1/questions/{question['id']}",
+        json={"answer": "不应写入的答案", "difficulty": "extension", "status": "approved"},
+    )
+    error = _assert_error(response, 422, "VALIDATION_ERROR")
+    assert error["details"] == {}
+    assert api_client.get(f"/api/v1/questions/{question['id']}").json() == question
+
+
+@pytest.mark.parametrize(
+    "status",
     ["draft", "pending_review", "approved", "approved_with_changes", "rejected", "archived"],
 )
-def test_patch_accepts_each_status(api_client: TestClient, status: str) -> None:
-    """审核状态 6 项枚举均可通过 PATCH 设置（状态机收紧留给后续把关台任务）。"""
-    question = make_question(api_client)
-    updated = _patch_question(api_client, question["id"], {"status": status})
-    assert updated["status"] == status
-    assert updated["version"] == 2
-    assert updated["content_hash"] == question["content_hash"]
+def test_list_status_filter_accepts_each_review_enum_value(
+    api_client: TestClient, status: str
+) -> None:
+    """列表的 ``status`` 过滤仍接受全部 6 个审核枚举值（状态由测试夹具直接置库）。"""
+    target = make_question(api_client, index=0)
+    other = make_question(api_client, index=1)
+    _set_question_status(api_client, target["id"], status)
+    # 另一题置为不同的审核状态，确保过滤结果只命中目标题
+    _set_question_status(
+        api_client, other["id"], "archived" if status != "archived" else "rejected"
+    )
+    listed = _list_questions(api_client, status=status)
+    assert _ids(listed) == [target["id"]]
+    assert listed["items"][0]["status"] == status
 
 
 def test_patch_mixed_hash_and_non_hash_fields_in_one_request(api_client: TestClient) -> None:
@@ -3561,24 +3621,32 @@ def test_patch_null_variation_and_owner_together_allowed(api_client: TestClient)
 
 
 _NON_NULLABLE_UPDATE_FIELDS: list[str] = [
-    field for field in QUESTION_UPDATABLE_COLUMNS if field not in {"variation", "owner_account_id"}
+    field
+    for field in QUESTION_UPDATABLE_COLUMNS
+    if field not in {"variation", "owner_account_id", "status"}
 ]
 
 
-def test_non_nullable_update_field_list_is_the_expected_17() -> None:
-    """不可空 PATCH 字段共 17 个（19 个可更新字段去掉 variation 与 owner_account_id）。"""
+def test_non_nullable_update_field_list_is_the_expected_16() -> None:
+    """PATCH 模型不可空字段共 16 个。
+
+    仓储 19 个可更新列去掉可空的 ``variation``/``owner_account_id`` 与只能经把关台流转的
+    ``status``。
+    """
     assert len(QUESTION_UPDATABLE_COLUMNS) == 19
-    assert len(_NON_NULLABLE_UPDATE_FIELDS) == 17
-    assert set(_NON_NULLABLE_UPDATE_FIELDS) | {"variation", "owner_account_id"} == set(
-        QUESTION_UPDATABLE_COLUMNS
-    )
+    assert len(_NON_NULLABLE_UPDATE_FIELDS) == 16
+    assert set(_NON_NULLABLE_UPDATE_FIELDS) | {
+        "variation",
+        "owner_account_id",
+        "status",
+    } == set(QUESTION_UPDATABLE_COLUMNS)
 
 
 @pytest.mark.parametrize("field", _NON_NULLABLE_UPDATE_FIELDS)
 def test_patch_explicit_null_for_non_nullable_field_returns_422(
     api_client: TestClient, field: str
 ) -> None:
-    """17 个不可空字段显式 null → 422 VALIDATION_ERROR，题目数据不变。"""
+    """16 个不可空字段显式 null → 422 VALIDATION_ERROR，题目数据不变。"""
     question = make_question(api_client, ownership="personal", owner_account_id="acc_1")
     response = api_client.patch(f"/api/v1/questions/{question['id']}", json={field: None})
     error = _assert_error(response, 422, "VALIDATION_ERROR")
@@ -3591,17 +3659,28 @@ def test_patch_explicit_null_for_non_nullable_field_returns_422(
     [
         ("id", "q_" + "0" * 32),
         ("content_hash", "0" * 64),
+        ("status", "approved"),
+        ("status", None),
         ("version", 2),
         ("created_at", "2026-12-29T00:00:00.000+00:00"),
         ("updated_at", "2026-12-29T00:00:00.000+00:00"),
         ("bogus", "x"),
     ],
-    ids=["id", "content_hash", "version", "created_at", "updated_at", "unknown"],
+    ids=[
+        "id",
+        "content_hash",
+        "status-approved",
+        "status-null",
+        "version",
+        "created_at",
+        "updated_at",
+        "unknown",
+    ],
 )
 def test_patch_rejects_server_managed_or_unknown_fields(
     api_client: TestClient, field: str, value: Any
 ) -> None:
-    """PATCH 不允许 id/content_hash/version/created_at/updated_at 或未知字段（422），数据不变。"""
+    """PATCH 不允许服务端管理字段（含 ``status``）或未知字段 → 422，数据不变。"""
     question = make_question(api_client)
     response = api_client.patch(f"/api/v1/questions/{question['id']}", json={field: value})
     error = _assert_error(response, 422, "VALIDATION_ERROR")
@@ -3658,7 +3737,7 @@ def test_patch_rejects_server_managed_or_unknown_fields(
     ids=[
         "empty_answer",
         "invalid_difficulty",
-        "invalid_status",
+        "status_unknown_field",
         "invalid_subject",
         "invalid_question_form",
         "invalid_ownership",
@@ -3733,6 +3812,11 @@ def test_get_patch_delete_missing_question_return_404(api_client: TestClient) ->
     assert delete_error["details"] == {}
     empty_patch = api_client.patch(f"/api/v1/questions/{missing}", json={})
     _assert_error(empty_patch, 404, "QUESTION_NOT_FOUND")
+    # status 已从 PATCH 模型移除：即使目标不存在也先在模型层 422（不落库、不泄露存在性）
+    for status_patch in ({"status": "approved"}, {"status": None}):
+        rejected = api_client.patch(f"/api/v1/questions/{missing}", json=status_patch)
+        error = _assert_error(rejected, 422, "VALIDATION_ERROR")
+        assert error["details"] == {}
 
 
 def test_patch_increments_version_and_refreshes_updated_at(api_client: TestClient) -> None:
@@ -3823,16 +3907,18 @@ def test_list_filters_by_difficulty(api_client: TestClient) -> None:
     }
 
 
-def test_list_filters_by_status_and_ownership_after_patch(api_client: TestClient) -> None:
-    """status/ownership 单用与组合过滤（值经 PATCH 设置）。"""
+def test_list_filters_by_status_and_ownership(api_client: TestClient) -> None:
+    """status/ownership 单用与组合过滤（status 由测试夹具直接置库，ownership 经 PATCH 设置）。"""
     draft_q = make_question(api_client, index=0)
     approved_q = make_question(api_client, index=1)
     archived_q = make_question(api_client, index=2)
-    _patch_question(api_client, approved_q["id"], {"status": "approved", "ownership": "global"})
+    _set_question_status(api_client, approved_q["id"], "approved")
+    _set_question_status(api_client, archived_q["id"], "archived")
+    _patch_question(api_client, approved_q["id"], {"ownership": "global"})
     _patch_question(
         api_client,
         archived_q["id"],
-        {"status": "archived", "ownership": "personal", "owner_account_id": "acc_9"},
+        {"ownership": "personal", "owner_account_id": "acc_9"},
     )
     assert _ids(_list_questions(api_client, status="draft")) == [draft_q["id"]]
     assert _ids(_list_questions(api_client, status="approved")) == [approved_q["id"]]

@@ -1,8 +1,10 @@
-"""TASK-S1-D6-01：把关台状态机、轻量身份与审计留痕的离线测试。
+"""TASK-S1-D6-01 / TASK-S1-W2-01-A2：把关台状态机、Bearer 会话身份与审计留痕的离线测试。
 
 全部数据库文件都落在 pytest 的 ``tmp_path``（文件名 ``reviews-test.db`` 等）；不使用
 conftest 的默认 ``client`` 夹具写库，避免在仓库内生成 ``server/data/q1.db``。用户行由
-``seed_user`` 用直接 SQL 插入（``password_hash`` 为占位符 ``REPLACE_ME``，不含真实密钥）。
+``seed_user`` 用直接 SQL 插入（``password_hash`` 为占位符 ``REPLACE_ME``，不含真实密钥），
+同时为每个用户写入确定性测试会话（令牌 ``test-token-<user_id>``，库中只存其 SHA-256
+摘要，远期过期、未撤销）；把关台写路由以 ``Authorization: Bearer <token>`` 认证。
 
 覆盖：模型/常量契约、source/knowledge_node/question 全流程、decide 三种决定与 comment、
 withdraw、非法流转 409 矩阵（数据/审计不变）、身份/越权/自审（401/403）、审计查询过滤
@@ -40,6 +42,7 @@ from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
+from app.auth import hash_session_token
 from app.db import apply_migrations, connect
 from app.errors import (
     AppError,
@@ -92,6 +95,10 @@ _ADMIN_1 = "u_admin_1"
 _ADMIN_2 = "u_admin_2"
 _MEMBER_1 = "u_member_1"
 _MEMBER_2 = "u_member_2"
+
+#: 测试会话的确定性令牌前缀与远期过期时间（保证用例运行期间永不过期）。
+_TEST_TOKEN_PREFIX = "test-token-"
+_TEST_SESSION_EXPIRES_AT = "2099-01-01T00:00:00.000+00:00"
 
 Q1_ENV_VARS: tuple[str, ...] = ("Q1_INSTANCE_ROLE", "Q1_UPSTREAM_PUBLISH", "Q1_DB_PATH")
 
@@ -194,7 +201,11 @@ def seed_user(
     role: str = "member",
     username: str | None = None,
 ) -> None:
-    """用直接 SQL 向 ``users`` 表插入一行测试账号（幂等迁移；占位符密码哈希）。"""
+    """用直接 SQL 插入测试账号及其确定性会话（幂等迁移；占位符密码哈希）。
+
+    会话令牌为 ``test-token-<user_id>``，库中只存 ``SHA-256(token)`` 的 hex 摘要；
+    ``expires_at`` 取远期时间、``revoked_at`` 为 NULL，供 ``_headers`` 直接构造 Bearer 头。
+    """
     conn = connect(db_path)
     try:
         apply_migrations(conn)
@@ -203,6 +214,18 @@ def seed_user(
             "INSERT INTO users (id, username, password_hash, role, created_at, updated_at) "
             "VALUES (?, ?, 'REPLACE_ME', ?, ?, ?)",
             (user_id, username or user_id, role, now, now),
+        )
+        token = f"{_TEST_TOKEN_PREFIX}{user_id}"
+        conn.execute(
+            "INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, revoked_at) "
+            "VALUES (?, ?, ?, ?, ?, NULL)",
+            (
+                f"ses_{user_id}",
+                user_id,
+                hash_session_token(token),
+                _TEST_SESSION_EXPIRES_AT,
+                now,
+            ),
         )
     finally:
         conn.close()
@@ -220,8 +243,8 @@ def seeded_client(review_client: TestClient, tmp_path: Path) -> TestClient:
 
 
 def _headers(actor_id: str | None) -> dict[str, str] | None:
-    """构造 ``X-Actor-Id`` 请求头；None 表示不发送该头。"""
-    return None if actor_id is None else {"X-Actor-Id": actor_id}
+    """构造 ``Authorization: Bearer`` 请求头；None 表示不发送该头（模拟未认证请求）。"""
+    return None if actor_id is None else {"Authorization": f"Bearer {_TEST_TOKEN_PREFIX}{actor_id}"}
 
 
 def _review_path(target_type: str, target_id: str, action: str) -> str:
@@ -1200,7 +1223,8 @@ def test_decide_missing_or_malformed_json_body_rejected(seeded_client: TestClien
     source = make_source(seeded_client)
     target_id = source["id"]
     _reach_state(seeded_client, "source", target_id, "pending_review")
-    headers = {"X-Actor-Id": _ADMIN_1}
+    headers = _headers(_ADMIN_1)
+    assert headers is not None
     no_body = seeded_client.post(_review_path("source", target_id, "decide"), headers=headers)
     _assert_error(no_body, 422, "VALIDATION_ERROR")
     malformed = seeded_client.post(
@@ -1496,7 +1520,7 @@ def test_illegal_transition_returns_409_and_leaves_data_and_audit_unchanged(
 
 
 # ---------------------------------------------------------------------------
-# F. 轻量身份、角色越权与自审禁止
+# F. Bearer 会话身份、角色越权与自审禁止
 # ---------------------------------------------------------------------------
 
 _WRITE_ACTIONS: tuple[tuple[str, dict[str, Any] | None], ...] = (
@@ -1508,10 +1532,10 @@ _WRITE_ACTIONS: tuple[tuple[str, dict[str, Any] | None], ...] = (
 
 
 @pytest.mark.parametrize(("action", "body"), _WRITE_ACTIONS)
-def test_missing_actor_header_returns_401_without_side_effects(
+def test_missing_bearer_returns_401_without_side_effects(
     seeded_client: TestClient, tmp_path: Path, action: str, body: dict[str, Any] | None
 ) -> None:
-    """无 X-Actor-Id → 401 UNAUTHENTICATED（details={}）；状态/版本/审计不变。"""
+    """缺 Authorization（无 Bearer）→ 401 UNAUTHENTICATED（details={}）；状态/版本/审计不变。"""
     db_path = tmp_path / _DB_FILE
     source = make_source(seeded_client)
     target_id = source["id"]
@@ -1528,29 +1552,44 @@ def test_missing_actor_header_returns_401_without_side_effects(
     assert _audit_count(db_path) == before_count
 
 
-@pytest.mark.parametrize("raw_actor", ["", " ", "   ", "\t", " \t "])
-def test_blank_actor_header_returns_401(
-    seeded_client: TestClient, tmp_path: Path, raw_actor: str
+@pytest.mark.parametrize(
+    "raw_header",
+    [
+        "",
+        " ",
+        "   ",
+        "Bearer",
+        "Bearer ",
+        "Bearer    ",
+        "Basic test-token-u_member_1",
+        "test-token-u_member_1",
+        "Bearer test-token-u_member_1 extra",
+    ],
+)
+def test_malformed_authorization_header_returns_401(
+    seeded_client: TestClient, tmp_path: Path, raw_header: str
 ) -> None:
-    """空白 X-Actor-Id → 401 UNAUTHENTICATED；不写审计。"""
+    """坏格式 Authorization（空白/非 Bearer/缺令牌/多段）→ 401 UNAUTHENTICATED；不写审计。"""
     source = make_source(seeded_client)
     response = seeded_client.post(
         _review_path("source", source["id"], "submit"),
-        headers={"X-Actor-Id": raw_actor},
+        headers={"Authorization": raw_header},
     )
     error = _assert_error(response, 401, "UNAUTHENTICATED")
     assert error["details"] == {}
+    assert error["message"] == "Authentication required"
     assert _audit_count(tmp_path / _DB_FILE) == 0
     assert seeded_client.get(f"/api/v1/sources/{source['id']}").json()["status"] == "draft"
 
 
 @pytest.mark.parametrize(("action", "body"), _WRITE_ACTIONS)
-def test_unknown_actor_returns_401_without_echoing_actor_id(
+def test_unknown_token_returns_401_without_echoing_token(
     seeded_client: TestClient, tmp_path: Path, action: str, body: dict[str, Any] | None
 ) -> None:
-    """不存在的 actor → 401 UNKNOWN_ACTOR（details={}，不回显 actor id）。"""
+    """不存在的会话令牌 → 401 UNAUTHENTICATED（details={}，不回显令牌）。"""
     db_path = tmp_path / _DB_FILE
     ghost = "ghost_actor_does_not_exist"
+    ghost_token = f"{_TEST_TOKEN_PREFIX}{ghost}"
     source = make_source(seeded_client)
     target_id = source["id"]
     if action != "submit":
@@ -1558,16 +1597,17 @@ def test_unknown_actor_returns_401_without_echoing_actor_id(
     before = _db_target_row(db_path, "sources", target_id)
     before_count = _audit_count(db_path)
     response = _transition(seeded_client, "source", target_id, action, ghost, body)
-    error = _assert_error(response, 401, "UNKNOWN_ACTOR")
+    error = _assert_error(response, 401, "UNAUTHENTICATED")
     assert error["details"] == {}
-    assert error["message"] == "Unknown actor"
+    assert error["message"] == "Authentication required"
     assert ghost not in response.text
+    assert ghost_token not in response.text
     assert _db_target_row(db_path, "sources", target_id) == before
     assert _audit_count(db_path) == before_count
 
 
 @pytest.mark.parametrize(
-    "raw_actor",
+    "raw_token",
     [
         "' OR '1'='1",
         "u_member_1' --",
@@ -1576,15 +1616,19 @@ def test_unknown_actor_returns_401_without_echoing_actor_id(
         "u_admin_1\x00",
     ],
 )
-def test_actor_lookup_is_parameterized_and_rejects_injection(
-    seeded_client: TestClient, tmp_path: Path, raw_actor: str
+def test_forged_token_is_rejected_and_session_lookup_is_parameterized(
+    seeded_client: TestClient, tmp_path: Path, raw_token: str
 ) -> None:
-    """SQL 注入风格 actor id 不会绕过身份查询（401 UNKNOWN_ACTOR），users 表保持完好。"""
+    """SQL 注入风格/伪造 Bearer 令牌不会绕过会话校验（401 UNAUTHENTICATED），users 表完好。"""
     source = make_source(seeded_client)
-    response = _transition(seeded_client, "source", source["id"], "submit", raw_actor)
-    error = _assert_error(response, 401, "UNKNOWN_ACTOR")
+    response = seeded_client.post(
+        _review_path("source", source["id"], "submit"),
+        headers={"Authorization": f"Bearer {raw_token}"},
+    )
+    error = _assert_error(response, 401, "UNAUTHENTICATED")
     assert error["details"] == {}
-    assert raw_actor not in response.text
+    assert error["message"] == "Authentication required"
+    assert raw_token not in response.text
     assert _audit_count(tmp_path / _DB_FILE) == 0
     # 表未被破坏：正常 member 仍能提交
     ok = _transition(seeded_client, "source", source["id"], "submit", _MEMBER_1)
@@ -1838,37 +1882,43 @@ def test_member_submission_cannot_be_withdrawn_by_other_member_but_admin_can(
     assert ok.json()["status"] == "draft"
 
 
-@pytest.mark.parametrize("header_name", ["X-Actor-Id", "x-actor-id", "X-ACTOR-ID", "x-AcToR-iD"])
-def test_actor_header_name_is_case_insensitive(seeded_client: TestClient, header_name: str) -> None:
-    """HTTP 头名大小写不敏感：X-Actor-Id 的各种大小写写法均能识别。"""
+@pytest.mark.parametrize(
+    "header_name", ["Authorization", "authorization", "AUTHORIZATION", "aUtHoRiZaTiOn"]
+)
+def test_authorization_header_name_is_case_insensitive(
+    seeded_client: TestClient, header_name: str
+) -> None:
+    """HTTP 头名大小写不敏感：Authorization 的各种大小写写法均能识别。"""
     source = make_source(seeded_client)
     response = seeded_client.post(
         _review_path("source", source["id"], "submit"),
-        headers={header_name: _MEMBER_1},
+        headers={header_name: f"Bearer {_TEST_TOKEN_PREFIX}{_MEMBER_1}"},
     )
     assert response.status_code == 200, response.text
     assert response.json()["audit_log"]["submitted_by"] == _MEMBER_1
 
 
 def test_authorization_order_is_fixed(seeded_client: TestClient) -> None:
-    """固定校验顺序：422 类型 → 401 身份 → 403 角色 → 404 目标 → 403 动作级 → 409 状态机。"""
+    """固定校验顺序：先认证；通过后依次 422 类型 → 403 角色 → 404 目标 → 403 动作级 → 409。"""
     missing = "target_that_does_not_exist"
-    # 1) 未知类型先于身份（无头仍 422 INVALID_REVIEW_TARGET_TYPE）
+    # 1) HTTP 层认证依赖先于一切：未知类型 + 缺 Bearer → 401 UNAUTHENTICATED
     r = _transition(seeded_client, "foo", missing, "submit", None)
+    _assert_error(r, 401, "UNAUTHENTICATED")
+    # 2) 认证通过后，未知类型先于角色（member submit/decide 仍 422）
+    r = _transition(seeded_client, "foo", missing, "submit", _MEMBER_1)
     assert _assert_error(r, 422, "INVALID_REVIEW_TARGET_TYPE")["details"] == {
         "field": "target_type"
     }
-    # 2) 未知类型先于角色（member decide 仍 422）
     r = _transition(seeded_client, "foo", missing, "decide", _MEMBER_1, {"decision": "approved"})
     assert _assert_error(r, 422, "INVALID_REVIEW_TARGET_TYPE")["details"] == {
         "field": "target_type"
     }
-    # 3) 身份先于目标存在性：合法类型 + 不存在目标 + 无头 → 401 UNAUTHENTICATED
+    # 3) 认证先于目标存在性：合法类型 + 不存在目标 + 缺 Bearer → 401 UNAUTHENTICATED
     r = _transition(seeded_client, "source", missing, "submit", None)
     _assert_error(r, 401, "UNAUTHENTICATED")
-    # 4) 未知 actor 先于目标存在性 → 401 UNKNOWN_ACTOR
+    # 4) 未知令牌先于目标存在性 → 401 UNAUTHENTICATED
     r = _transition(seeded_client, "source", missing, "submit", "ghost")
-    _assert_error(r, 401, "UNKNOWN_ACTOR")
+    _assert_error(r, 401, "UNAUTHENTICATED")
     # 5) 角色先于目标存在性：member decide/archive 不存在目标 → 403 FORBIDDEN
     r = _transition(seeded_client, "source", missing, "decide", _MEMBER_1, {"decision": "approved"})
     assert _assert_error(r, 403, "FORBIDDEN")["details"] == {}
@@ -1887,9 +1937,12 @@ def test_authorization_order_is_fixed(seeded_client: TestClient) -> None:
     # 8) member submit 不存在目标 → 404
     r = _transition(seeded_client, "source", missing, "submit", _MEMBER_1)
     _assert_error(r, 404, "REVIEW_TARGET_NOT_FOUND")
-    # 9) 请求体校验先于处理函数内身份检查：无头 + 非法 decision → 422 VALIDATION_ERROR
-    r = _transition(seeded_client, "source", missing, "decide", None, {"decision": "archived"})
+    # 9) 请求体校验先于仓储内角色/身份检查：有效 member Bearer + 非法 decision → 422
+    r = _transition(seeded_client, "source", missing, "decide", _MEMBER_1, {"decision": "archived"})
     _assert_error(r, 422, "VALIDATION_ERROR")
+    # 10) 认证依赖先于请求体校验：缺 Bearer + 非法 decision → 401 UNAUTHENTICATED
+    r = _transition(seeded_client, "source", missing, "decide", None, {"decision": "archived"})
+    _assert_error(r, 401, "UNAUTHENTICATED")
     assert _audit_count_from_client(seeded_client) == 0
 
 
@@ -2351,11 +2404,16 @@ def test_audit_details_only_contain_from_and_to(seeded_client: TestClient) -> No
         assert forbidden not in text
 
 
-def test_read_routes_do_not_require_actor_header(seeded_client: TestClient) -> None:
-    """读路由（audit-logs/pending/单条审计）不要求 X-Actor-Id，带未知/空白头也不报错。"""
+def test_read_routes_do_not_require_authorization(seeded_client: TestClient) -> None:
+    """读路由（audit-logs/pending/单条审计）不要求 Authorization，带无效凭证也不报错。"""
     _seed_mixed_audit(seeded_client)
     first_log = _list_audit_logs(seeded_client)["items"][0]
-    for headers in (None, {"X-Actor-Id": "ghost_reader"}, {"X-Actor-Id": "   "}):
+    for headers in (
+        None,
+        {"Authorization": "Bearer ghost_reader"},
+        {"Authorization": "Bearer    "},
+        {"Authorization": "Basic abc"},
+    ):
         logs = seeded_client.get("/api/v1/reviews/audit-logs", headers=headers)
         assert logs.status_code == 200
         assert seeded_client.get("/api/v1/reviews/pending", headers=headers).status_code == 200
@@ -2707,11 +2765,13 @@ def test_pending_single_type_cursor_passthrough_and_empty_cursor(
     assert [item["target_id"] for item in _list_pending(seeded_client, cursor="")["items"]] == ids
 
 
-def test_pending_accepts_target_type_without_actor_header(review_client: TestClient) -> None:
+def test_pending_accepts_target_type_with_invalid_authorization(
+    review_client: TestClient,
+) -> None:
     response = review_client.get(
         "/api/v1/reviews/pending",
         params={"target_type": "rubric"},
-        headers={"X-Actor-Id": "ghost_reader"},
+        headers={"Authorization": "Bearer ghost_reader"},
     )
     assert response.status_code == 200
     assert response.json() == {"items": [], "next_cursor": None}
@@ -3241,8 +3301,8 @@ def test_concurrent_decide_exactly_one_succeeds(
         )
     path = _review_path("source", target_id, "decide")
     specs: list[tuple[str, dict[str, str] | None, dict[str, Any] | None]] = [
-        (path, {"X-Actor-Id": _ADMIN_1}, {"decision": decision_a, "comment": "并发 A"}),
-        (path, {"X-Actor-Id": _ADMIN_2}, {"decision": decision_b, "comment": "并发 B"}),
+        (path, _headers(_ADMIN_1), {"decision": decision_a, "comment": "并发 A"}),
+        (path, _headers(_ADMIN_2), {"decision": decision_b, "comment": "并发 B"}),
     ]
     with ExitStack() as stack:
         clients = [stack.enter_context(TestClient(create_app())) for _ in specs]
@@ -3296,8 +3356,8 @@ def test_concurrent_decide_with_submitter_admin_yields_200_and_self_review_403(
         )
     path = _review_path("knowledge_node", target_id, "decide")
     specs: list[tuple[str, dict[str, str] | None, dict[str, Any] | None]] = [
-        (path, {"X-Actor-Id": _ADMIN_1}, {"decision": "approved", "comment": "自己审自己"}),
-        (path, {"X-Actor-Id": _ADMIN_2}, {"decision": "rejected", "comment": "另一管理员驳回"}),
+        (path, _headers(_ADMIN_1), {"decision": "approved", "comment": "自己审自己"}),
+        (path, _headers(_ADMIN_2), {"decision": "rejected", "comment": "另一管理员驳回"}),
     ]
     with ExitStack() as stack:
         clients = [stack.enter_context(TestClient(create_app())) for _ in specs]
@@ -3351,8 +3411,8 @@ def test_concurrent_submit_exactly_one_succeeds(
         target_id = question["id"]
     path = _review_path("question", target_id, "submit")
     specs: list[tuple[str, dict[str, str] | None, dict[str, Any] | None]] = [
-        (path, {"X-Actor-Id": actor_a}, None),
-        (path, {"X-Actor-Id": actor_b}, None),
+        (path, _headers(actor_a), None),
+        (path, _headers(actor_b), None),
     ]
     with ExitStack() as stack:
         clients = [stack.enter_context(TestClient(create_app())) for _ in specs]
@@ -3400,8 +3460,8 @@ def test_concurrent_withdraw_exactly_one_succeeds(
         )
     path = _review_path("source", target_id, "withdraw")
     specs: list[tuple[str, dict[str, str] | None, dict[str, Any] | None]] = [
-        (path, {"X-Actor-Id": _MEMBER_1}, None),
-        (path, {"X-Actor-Id": _ADMIN_1}, None),
+        (path, _headers(_MEMBER_1), None),
+        (path, _headers(_ADMIN_1), None),
     ]
     with ExitStack() as stack:
         clients = [stack.enter_context(TestClient(create_app())) for _ in specs]

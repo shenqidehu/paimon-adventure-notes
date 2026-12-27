@@ -665,3 +665,51 @@ __all__ = [
     "update_question_checked",
     "variation_parent_chain_contains",
 ]
+
+
+def create_question_in_transaction(
+    conn: sqlite3.Connection,
+    data: Mapping[str, object],
+) -> dict[str, object]:
+    """在调用方已开启的事务内新建一道草稿题（按内容哈希去重）并回读。
+
+    供录入管线“提交审核”等需要把建题与其他写入放进同一事务的调用方复用；本函数自身
+    不开启/提交/回滚事务（不调用 :func:`transaction`），异常由调用方的事务上下文回滚。
+
+    流程：按 :func:`compute_content_hash` 计算哈希 → :func:`find_duplicate_question_id`
+    查重（命中即抛 409 ``QUESTION_DUPLICATE``，``details={"existing_id": 已有题目 id}``）→
+    用 :func:`_question_insert_values` 组装 INSERT（``status='draft'``、``version=1``、
+    ``created_at=updated_at=now``）→ 回读并解码整行。
+
+    参数:
+        conn: 处于事务中的 SQLite 连接（由调用方负责 ``BEGIN IMMEDIATE``/提交/回滚）。
+        data: 已校验的创建字段字典（枚举用字符串值，JSON 列用 Python 对象；口径同
+            :func:`create_question_checked`）。
+
+    返回:
+        完整的题目行字典（JSON 列已反序列化）。
+
+    异常:
+        :class:`app.errors.ConflictError`：内容哈希已存在（409 ``QUESTION_DUPLICATE``）。
+        :class:`app.errors.AppError`：数据库约束失败的兜底转译（不泄漏 SQL 细节）。
+        ``ValueError``：JSON 列无法序列化。
+    """
+    content_hash = compute_content_hash(data)
+    existing_id = find_duplicate_question_id(conn, content_hash)
+    if existing_id is not None:
+        raise ConflictError(
+            "QUESTION_DUPLICATE",
+            _DUPLICATE_MESSAGE,
+            {"existing_id": existing_id},
+        )
+    question_id = new_question_id()
+    now = now_utc_iso()
+    values = _question_insert_values(question_id, now, data, content_hash)
+    try:
+        conn.execute(_INSERT_QUESTION_SQL, values)
+        row = conn.execute(f"{_SELECT_QUESTION_SQL} WHERE id = ?", (question_id,)).fetchone()
+    except sqlite3.IntegrityError as exc:
+        raise _translate_integrity_error(exc) from exc
+    if row is None:  # pragma: no cover - 同一事务内刚插入的行必定可读
+        raise RuntimeError("新建的题目回读失败")
+    return _decode_row(row)

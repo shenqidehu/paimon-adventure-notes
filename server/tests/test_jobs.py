@@ -3734,7 +3734,7 @@ def test_worker_concurrent_first_run_once_on_new_db(tmp_path: Path) -> None:
                     "SELECT version FROM schema_migrations ORDER BY version"
                 ).fetchall()
             ]
-            assert versions == [1, 2, 3]
+            assert versions == [1, 2, 3, 4]
         finally:
             conn.close()
 

@@ -1,43 +1,58 @@
 # server/ — Windows 服务端（S1 内容底座）
 
-- 状态：**S1 第一周完成（D1～D7 全部 done）**——2026-12-25 D1（包骨架、FastAPI 最小可运行、SQLite WAL 连接与迁移工具、12 个 JSON Schema + OpenAPI 骨架、冒烟测试）；2026-12-26 D2（迁移 `0002_business_core` 业务 10 表 + 22 索引、`0003_ai_skeleton` AI 8 表 + `memories_fts` FTS5 trigram + 3 触发器 + `memory_settings` 默认行 + 6 索引）；2026-12-27 D3（出处簿 `/sources*` 6 路由、许可规则、核验追加、PATCH 原子化许可校验）；2026-12-28 D4（知识库 `/knowledge-nodes*` 5 路由 + `/knowledge-edges*` 5 路由、树/环/级联、教学路径 `normal/skip/pending` 与物理样例）；2026-12-29 D5（题库 `/questions*` 5 路由、SHA-256 内容哈希去重、变式关系、AI 信息字段、严格子模型口径）；2026-12-30 D6（把关台 `/reviews/*` 7 路由、`X-Actor-Id` 轻量身份、越权/自审拒绝、每次流转写 `audit_logs`、`source` 审核版本由审计链维护）；**2026-12-31 D7 完成：任务队列 `/jobs*` 5 路由 + asyncio `JobWorker`（原子认领、成功 done 清 `error`、失败指数退避 `base·2^(attempt-1)`、`max_attempts` → failed、未知 type 失败、running 中取消保持 cancelled、并发认领恰一、`run_forever`）**。全量测试 `2533 passed`；第一周周报见 [WEEK1-REPORT-20261231.md](../docs/plans/WEEK1-REPORT-20261231.md)。实时进度见 [STATUS.md](../docs/plans/STATUS.md)。
+- 状态：**S1 第二周完成（第一周 D1～D7 + 第二周 W2-01 全部 done）**——第一周：2026-12-25 D1（包骨架、FastAPI 最小可运行、SQLite WAL 连接与迁移工具、12 个 JSON Schema + OpenAPI 骨架、冒烟测试）；2026-12-26 D2（迁移 `0002_business_core` 业务 10 表 + 22 索引、`0003_ai_skeleton` AI 8 表 + `memories_fts` FTS5 trigram + 3 触发器 + `memory_settings` 默认行 + 6 索引）；2026-12-27 D3（出处簿 `/sources*` 6 路由、许可规则、核验追加、PATCH 原子化许可校验）；2026-12-28 D4（知识库 `/knowledge-nodes*` 5 路由 + `/knowledge-edges*` 5 路由、树/环/级联、教学路径 `normal/skip/pending` 与物理样例）；2026-12-29 D5（题库 `/questions*` 5 路由、SHA-256 内容哈希去重、变式关系、AI 信息字段、严格子模型口径）；2026-12-30 D6（把关台 `/reviews/*` 7 路由、越权/自审拒绝、每次流转写 `audit_logs`、`source` 审核版本由审计链维护）；2026-12-31 D7（任务队列 `/jobs*` 5 路由 + asyncio `JobWorker`）。**2026-12-27～28 第二周（W2-01）完成**：账户/会话骨架（`app/auth.py` scrypt 哈希、Bearer 会话只存 token_hash、`/auth/*` 4 路由、`deps.get_current_user`）、录入管线（`app/storage.py` 内容寻址、`app/ingest/` MockRecognizer 可插拔识别与 handlers、`/assets*` `/figures/{id}` `/ingest/*` 14 路由、手动录入/校对/打标/提交审核）、教学路径配置（`/teaching-paths*` 6 路由 + 物理/数学样板 JSON）、把关台 4 写路由改用 Bearer 会话、三实体 PATCH 收紧 `status`（带 status → 422）、迁移 `0004_week2_pipeline` 新增 6 表（共 31 表）；合计 **59 个 HTTP 操作**。第一周全量 `2533 passed` → 第二周全量 **`2813 passed`**；周报见 [WEEK1-REPORT-20261231.md](../docs/plans/WEEK1-REPORT-20261231.md)、[WEEK2-REPORT.md](../docs/plans/WEEK2-REPORT.md)。实时进度见 [STATUS.md](../docs/plans/STATUS.md)。
 - 职责：FastAPI + SQLite（WAL）；出处簿、知识库、题库、把关台、录入管线、任务队列、备份恢复、账户/会话骨架；V3 起加服务端 AI 配置中心、记忆、项目级基线、数据包、客户端 Agent、打印任务；局域网 HTTP API。
 - 目录布局：
 
 ```text
 server/
   pyproject.toml          # 包定义与依赖（paimon-notes-server / 源码包 app）
-  .env.example            # 环境变量占位符（Q1_INSTANCE_ROLE / Q1_UPSTREAM_PUBLISH / Q1_DB_PATH）
+  .env.example            # 环境变量占位符（Q1_INSTANCE_ROLE / Q1_UPSTREAM_PUBLISH / Q1_DB_PATH / Q1_FILES_DIR / Q1_MAX_UPLOAD_BYTES / Q1_SESSION_TTL_HOURS）
   README.md
   app/
     __init__.py           # __version__ = "0.1.0"
-    config.py             # 环境变量配置：Settings / load_settings / get_settings / ConfigError
+    config.py             # 环境变量配置：Settings（含 files_dir/max_upload_bytes/session_ttl_hours）/ load_settings / get_settings / ConfigError
     errors.py             # AppError / BadRequestError / UnauthorizedError / ForbiddenError / NotFoundError / ConflictError / UnprocessableError
-    deps.py               # get_db：连接 + apply_migrations 懒迁移 + 关闭（health/capabilities 不触发建库）
-    main.py               # create_app() 应用工厂 + 统一错误格式（AppError/HTTP/校验/500）；模块级 app 供 uvicorn 使用
+    deps.py               # get_db：连接 + apply_migrations 懒迁移 + 关闭（health/capabilities 不触发建库）；get_current_user：Bearer 会话 → 用户 dict（失败 401 UNAUTHENTICATED）
+    main.py               # create_app() 应用工厂 + 统一错误格式（AppError/HTTP/校验/500）；挂载 health/sources/knowledge/questions/reviews/jobs/auth/ingest/teaching_paths 9 个 router；模块级 app 供 uvicorn 使用
     worker.py             # asyncio JobWorker：JobContext/JobResult、run_once/run_forever、失败退避、取消协作、默认 noop handler、error 基本脱敏、_MIGRATION_LOCK
+    auth.py               # 密码哈希（标准库 hashlib.scrypt n=16384,r=8,p=1,dklen=32，16 字节随机盐，格式 scrypt$16384$8$1$<salt>$<hash>）、new_session_token（secrets.token_urlsafe(32)）、hash_session_token（SHA-256 hex）、extract_bearer_token
+    storage.py            # ContentAddressedStore：sha256/<前2位>/<sha256>、临时文件 + os.replace 原子写、同大小复用、read_bytes/exists/verify/verify_all、并发写进程内锁
+    ingest/
+      __init__.py
+      recognizers.py      # Recognizer Protocol、RecognitionResult/RecognizedItem、MockRecognizer（name="mock"，1 条合法草稿，stem.latex=[]）、get_recognizer（未知 422 UNKNOWN_RECOGNIZER）、register_recognizer/RECOGNIZERS
+      handlers.py         # make_ingest_handlers(settings) → {"ingest.recognize": handler}（返回 JobResult(result_ref=f"ingest_page:{page_id}", tokens=0)），供常驻 JobWorker 复用
     api/
-      __init__.py         # 导出 health_router / sources_router / knowledge_router / questions_router / reviews_router / jobs_router
+      __init__.py         # 导出 health/sources/knowledge/questions/reviews/jobs/auth/ingest/teaching_paths 9 个 router
       health.py           # GET /api/v1/health、GET /api/v1/capabilities
       sources.py          # 出处簿 6 路由 + validate_usage_scope（global 许可规则）
       knowledge.py        # 知识库节点 5 路由 + 关系 5 路由（父节点/环/级联规则）
       questions.py        # 题库 5 路由（内容哈希去重、变式父题/环/删除保护、AI 信息）
-      reviews.py          # 把关台 7 路由（submit/decide/archive/withdraw + audit-logs + audit-logs/{id} + pending）
+      reviews.py          # 把关台 7 路由（submit/decide/archive/withdraw + audit-logs + audit-logs/{id} + pending）；4 个写路由要求 Bearer 会话，读路由公开
       jobs.py             # 任务队列 5 路由（POST/GET /jobs、GET /jobs/{id}、POST /jobs/{id}/cancel、POST /jobs/{id}/retry）
+      auth.py             # 账户/会话 4 路由：POST /auth/register（201）、POST /auth/login（200 SessionOut{token,...}）、POST /auth/logout（204，Bearer）、GET /auth/me（200，Bearer）
+      ingest.py           # 资产与录入管线 14 路由：POST /assets（raw body）、GET /assets/{id}、GET /assets/{id}/content、GET /figures/{figure_id}、POST/GET /ingest/batches、GET /ingest/batches/{id}、POST /ingest/batches/{id}/pages、GET /ingest/pages/{id}、POST /ingest/pages/{id}/recognize、POST /ingest/batches/{id}/items、GET/PATCH /ingest/items/{id}、POST /ingest/items/{id}/submit；写路由 Bearer，读路由公开
+      teaching_paths.py   # 教学路径配置 6 路由：POST/GET /teaching-paths、GET/PATCH/DELETE /teaching-paths/{id}、POST /teaching-paths/{id}/apply；写路由 Bearer，读路由公开
     schemas/
       __init__.py
-      sources.py          # Pydantic v2 严格模型：SourceCreate/SourceUpdate（model_fields_set）/SourceOut/核验/子结构/DateTimeUTC/HttpUrlString
-      knowledge.py        # 节点/关系 Pydantic v2 严格模型：7 枚举、NodeDescription/TextbookMapping/SupplementaryMapping、Create/Update/Out/ListOut
-      questions.py        # 题库 Pydantic v2 严格模型：6 枚举、Stem/QuestionOption/AnalysisStep/Analysis/ScoringPoint/InlineRubric/Variation/QuestionAiInfo、Create/Update/Out/ListOut
+      sources.py          # Pydantic v2 严格模型：SourceCreate/SourceUpdate（model_fields_set；第二周起不含 status）/SourceOut/核验/子结构/DateTimeUTC/HttpUrlString
+      knowledge.py        # 节点/关系 Pydantic v2 严格模型：7 枚举、NodeDescription/TextbookMapping/SupplementaryMapping、Create/Update（不含 status）/Out/ListOut
+      questions.py        # 题库 Pydantic v2 严格模型：6 枚举、Stem/QuestionOption/AnalysisStep/Analysis/ScoringPoint/InlineRubric/Variation/QuestionAiInfo、Create/Update（不含 status）/Out/ListOut
       reviews.py          # 把关台 Pydantic v2 模型：ReviewTargetType/ReviewDecision/ReviewStatus/AuditTargetType/AuditDecision、ReviewDecideRequest、AuditLogOut、ReviewActionOut、AuditLogListOut、PendingItemOut、PendingListOut
       jobs.py             # 任务队列模型：JobStatus、JobCreate、JobOut（15 字段）、JobListOut
+      auth.py             # 账户/会话模型：RegisterRequest（username 3..64 正则、password 8..128）、LoginRequest、UserOut（不含 password_hash）、SessionOut（token/token_type/expires_at/user）
+      ingest.py           # 资产/批次/页面/条目模型：AssetOut、FigureOut、BatchCreate/BatchOut/BatchDetailOut/BatchListOut、PageCreate/PageOut、ItemCreate/ItemOut、IngestPayload（与 QuestionCreate 同名同校验）、ItemUpdate、RecognizeRequest/RecognizeOut、ItemSubmitOut
+      teaching_paths.py   # 教学路径模型：TeachingPathStatus/TeachingPathKind、VolumeRule、NodeOverride、TeachingPathCreate/Update/Out/ListOut、ApplyNodeChange、ApplyResultOut
     repositories/
       __init__.py
       sources.py          # 参数化 SQL、白名单列、src_+uuid4 ID、cursor 分页、update_source_checked（单事务重读+合并+校验+更新）
       knowledge.py        # 参数化 SQL、kn_/ke_+uuid4、*_checked 单事务校验回调、parent_chain_contains（深度上限 1000）、IntegrityError 兜底转译
-      questions.py        # 参数化 SQL、q_+uuid4、compute_content_hash、*_checked 单事务校验回调、json_each/json_extract 过滤、variation_parent_chain_contains（上限 1000）
+      questions.py        # 参数化 SQL、q_+uuid4、compute_content_hash、*_checked 单事务校验回调、json_each/json_extract 过滤、variation_parent_chain_contains（上限 1000）、create_question_in_transaction（第二周追加，供录入提交复用）
       reviews.py          # 把关台仓储：REVIEW_TARGETS 白名单映射、latest_submitter（rowid DESC）、apply_transition（单 BEGIN IMMEDIATE 事务校验+UPDATE+写 audit_logs+回读）、list_audit_logs/list_pending、IntegrityError 兜底
       jobs.py             # 任务队列仓储：JOB_COLUMNS、job_+uuid4、create_job 幂等键单事务查重、claim_next_job 原子认领、mark_done（成功 error=NULL）、mark_failed_attempt（仅 running）、cancel_job/retry_job/is_cancelled、MAX_SQLITE_INTEGER=2**63-1
+      auth.py             # 账户仓储：register_user（首个用户 admin、重名 409 USERNAME_TAKEN、只存哈希）、authenticate_user、create_session（只存 token_hash，expires_at=now+ttl）、resolve_session（未撤销未过期）、revoke_session、get_user
+      ingest.py           # 录入仓储：assets/figures 幂等、批次/页面/条目 CRUD（自动编号、状态机、白名单合并、edited/version+1）、recognize_page（单事务写 jobs done + recognized 条目 + 页面 recognized；失败落库 failed 再抛 500 RECOGNITION_FAILED）、submit_item（单事务建题 pending_review/version=2 + submit_review 审计 + item submitted）
+      teaching_paths.py   # 教学路径仓储：create/get/list/update/delete/apply（is_default 同 subject+stage 互斥；apply 按 volume_rules 再 node_overrides 更新节点 teaching_path/note/version，写 apply_teaching_path 审计，重复 apply 幂等）
     db/
       __init__.py         # 导出 connect / apply_migrations / rollback_last 等
       connection.py       # connect(path)：WAL、foreign_keys=ON、busy_timeout=5000、sqlite3.Row
@@ -47,22 +62,28 @@ server/
         0001_init.up.sql / .down.sql   # 最小占位表 app_meta
         0002_business_core.up.sql / .down.sql   # 业务 10 表（sources/knowledge_nodes/knowledge_edges/question_types/questions/rubrics/audit_logs/jobs/users/sessions）+ 22 索引
         0003_ai_skeleton.up.sql / .down.sql     # AI 8 表 + memories_fts（FTS5 外部内容表 trigram）+ 3 触发器 + 6 索引
+        0004_week2_pipeline.up.sql / .down.sql  # 第二周 6 表：assets、figures、ingest_batches、ingest_pages、ingest_items、teaching_paths + 13 索引
   tests/
     __init__.py
-    conftest.py           # 隔离 Q1_* 环境变量；client fixture（TestClient）
+    conftest.py           # 隔离 Q1_* 环境变量（含 Q1_FILES_DIR/Q1_MAX_UPLOAD_BYTES/Q1_SESSION_TTL_HOURS）；client fixture（TestClient）
     test_health.py        # 52 条：health/capabilities/配置解析/统一错误格式
     test_db.py            # 17 条：WAL/外键/迁移往返/失败回滚/幂等
     test_contracts.py     # 60 条：12 个 Schema 元校验、示例、缺必填、AI 无明文 api_key、OpenAPI 结构
     test_smoke.py         # 4 条：health、capabilities、迁移往返、契约校验
     test_db_business.py   # 360 条：业务 10 表列/枚举/JSON/CHECK/外键/唯一/索引/往返（隔离目录 0001+0002）
     test_db_ai.py         # 33 条：AI 8 表/FTS5 同步/主键非空与拒绝 NULL/重复/约束/外键/索引/往返（隔离目录 0001+0003）
-    test_sources_api.py   # 256 条：出处簿 CRUD/许可矩阵/分页/核验/注入/持久化/并发降级 vs global/并发 PATCH+DELETE
-    test_knowledge_api.py # 485 条：节点/关系 CRUD、树/环/级联、教学路径物理样例、过滤分页、jsonschema、注入/特殊 id
-    test_questions_api.py # 481 条：题目 CRUD、严格子模型 422、哈希/去重/并发、变式关系、AI 信息、过滤分页、注入/特殊 id
-    test_reviews_api.py   # 409 条：把关台状态机全矩阵（5 类×6 状态×6 动作）、身份/越权/自审、审计字段与 jsonschema、审计查询/待审列表、并发 decide/submit/withdraw、事务回滚、注入/特殊 id
+    test_sources_api.py   # 266 条：出处簿 CRUD/许可矩阵/分页/核验/注入/持久化/并发降级 vs global/并发 PATCH+DELETE；PATCH 带 status 422
+    test_knowledge_api.py # 495 条：节点/关系 CRUD、树/环/级联、教学路径物理样例、过滤分页、jsonschema、注入/特殊 id；PATCH 带 status 422
+    test_questions_api.py # 489 条：题目 CRUD、严格子模型 422、哈希/去重/并发、变式关系、AI 信息、过滤分页、注入/特殊 id；PATCH 带 status 422
+    test_reviews_api.py   # 413 条：把关台状态机全矩阵（5 类×6 状态×6 动作）、Bearer 身份/越权/自审、审计字段与 jsonschema、审计查询/待审列表、并发 decide/submit/withdraw、事务回滚、注入/特殊 id
     test_jobs.py          # 366 条：jobs 模型/仓储/API、幂等键、取消/重试、worker 成功/失败退避/未知类型/取消协作/并发认领/run_forever、tokens 上限、error 脱敏、首次并发锁、注入/特殊 id
-    test_week1_acceptance.py # 10 条：周验收冒烟（health/capabilities、迁移全量往返 25 表、12 schema、AI 表骨架/FTS、sources/knowledge/questions/reviews/jobs 最小闭环）
-  data/                   # 运行期 SQLite 主库（gitignore，不入库）
+    test_week1_acceptance.py # 10 条：第一周周验收冒烟（health/capabilities、迁移全量往返 0001→0004 31 表、12 schema、AI 表骨架/FTS、五组业务 API 最小闭环）
+    test_auth.py          # 95 条：scrypt 哈希/盐/坏格式、注册（首个 admin/重名 409/校验 422）、登录/me/logout、过期/撤销/伪造 401、库中无明文密码与 token、并发同名注册恰一
+    test_ingest_api.py    # 50 条：上传（201/200/415/422/413/路径穿越/损坏 blob）、批次/页面、mock 识别与 job 记录、PATCH 校对/打标、手动录入、提交审核（审计/载荷不全/重复内容）、审核闭环、并发上传/提交、注入/畸形 id
+    test_teaching_paths.py # 39 条：教学路径配置 CRUD、分页过滤、is_default 互斥、apply（volume_rules/node_overrides/unchanged/审计/幂等/并发）、物理/数学样板、注入/畸形 id
+    test_import_package.py # 57 条：示例包校验、导入器导入/幂等/dry-run/坏包回滚、--rehash 旧口径、示例数据经 API 入库→提交→审核 approved
+    test_week2_acceptance.py # 7 条：第二周周末全链路验收（迁移 0004 往返、账户/会话、上传→识别→校对/打标→提交→审核 approved、手动录入与自审/越权/401、PATCH status 422、教学路径样板 apply、示例导入包→API→审核发布）
+  data/                   # 运行期 SQLite 主库 q1.db 与内容寻址资产 files/（gitignore，不入库；本地个人库，含用户上传样板数据）
 ```
 
 - 环境变量（见 `.env.example`，真实值不入库）：
@@ -72,6 +93,9 @@ server/
 | `Q1_INSTANCE_ROLE` | `self_hosted` | 实例角色，只接受精确的 `self_hosted` / `official`；`official` 仅显式配置时允许 |
 | `Q1_UPSTREAM_PUBLISH` | `false` | 接受 `true/false/1/0/yes/no`（大小写不敏感）；自建实例恒为 `false`；S1 不实现推送接口 |
 | `Q1_DB_PATH` | `server/data/q1.db`（相对仓库根） | 相对路径相对仓库根解析，绝对路径原样保留；运行期数据目录已 gitignore |
+| `Q1_FILES_DIR` | `server/data/files`（相对仓库根） | 内容寻址资产目录根（`sha256/<前2位>/<sha256>`）；只在 `put_bytes` 时创建；相对路径相对仓库根 |
+| `Q1_MAX_UPLOAD_BYTES` | `20971520`（20 MiB） | 单文件上传上限；允许 1..104857600（100 MiB）的整数 |
+| `Q1_SESSION_TTL_HOURS` | `720`（30 天） | 登录会话有效期（小时）；允许 1..8760 的整数 |
 
 - 已实现接口（前缀 `/api/v1`）：
   - `GET /api/v1/health` → 200 `{"status": "ok", "version": "0.1.0"}`。
@@ -92,7 +116,7 @@ server/
     - `GET /api/v1/knowledge-nodes/{id}` → 200 / 404 `KNOWLEDGE_NODE_NOT_FOUND`；`PATCH` → 200（部分更新，`model_fields_set` 区分显式 null；可空字段 `module`/`volume`/`parent_id`/`teaching_path_note` 可清空；`version` 自增、`updated_at` 刷新；父节点不存在 404、自父 422 `SELF_PARENT`、多级环 422 `PARENT_CYCLE`，校验与写入在同一 `BEGIN IMMEDIATE` 事务内基于最新行；空 `{}` 400 `EMPTY_UPDATE`）；`DELETE` → 204 / 404 / 有子节点 409 `KNOWLEDGE_NODE_HAS_CHILDREN`（删节点级联删除其作为 from/to 的关系边）。
     - `POST /api/v1/knowledge-edges` → 201 `KnowledgeEdgeOut`（`id` 为 `ke_`+uuid4 hex、`version=1`、`description=null`、`sources=[]`；`from==to` 422 `SELF_LOOP_EDGE`；端点不存在 404 `KNOWLEDGE_NODE_NOT_FOUND`；重复 `(from,to,relation_type)` 409 `KNOWLEDGE_EDGE_EXISTS`）；`GET /api/v1/knowledge-edges`（过滤 `from_node_id`/`to_node_id`/`relation_type` + 分页）；`GET/PATCH/DELETE /api/v1/knowledge-edges/{id}`（`PATCH` 可改 `relation_type`/`description`/`sources`，改类型冲突 409，端点不可改 422，`version` 自增；`DELETE` 204/404 `KNOWLEDGE_EDGE_NOT_FOUND`）。
     - 关系类型：`contains`/`prerequisite`/`successor`/`easily_confused`/`cross_chapter_same_origin`/`method_related`；**`prerequisite` 语义：from 是 to 的前置**（物理样例：必修一力学/必修二力学/初中光学 → 选必一；必修三 → 选必二）。
-    - 教学路径：`normal`（正常）/`skip`（跳过，如学校教学跳过物理必修三）/`pending`（待补，如选必二需先补修必修三）+ `teaching_path_note`；仅标记与筛选，不硬编码教材规则；`status` PATCH 可按枚举修改（状态机与审计留痕由 D6 统一收紧）。
+    - 教学路径：`normal`（正常）/`skip`（跳过，如学校教学跳过物理必修三）/`pending`（待补，如选必二需先补修必修三）+ `teaching_path_note`；仅标记与筛选，不硬编码教材规则；第二周起 PATCH 不接受 `status`（带 status → 422 `VALIDATION_ERROR`），状态只能经把关台流转；教学路径配置 API 见下“教学路径配置”。
     - 错误码：`KNOWLEDGE_NODE_NOT_FOUND`(404)、`KNOWLEDGE_EDGE_NOT_FOUND`(404)、`KNOWLEDGE_EDGE_EXISTS`(409)、`KNOWLEDGE_NODE_HAS_CHILDREN`(409)、`SELF_LOOP_EDGE`(422)、`SELF_PARENT`(422)、`PARENT_CYCLE`(422)、`EMPTY_UPDATE`(400)、`INVALID_FILTER`(422)、`VALIDATION_ERROR`(422)、`INTERNAL_ERROR`(500)。
   - **题库（2026-12-29，D5）**：
     - `POST /api/v1/questions` → 201 `QuestionOut`（`id` 为 `q_`+uuid4 hex；`status=draft`、`version=1`；`content_hash` 服务端计算；默认 `options=[]`、`analysis={steps:[],note:null}`、`rubric={rubric_id:null,total_points:null,scoring_points:[]}`、`difficulty=basic`、`ownership=local`、`owner_account_id=null`、`variation=null`、`ai_info={generated:false,其余 null}`；`subject`/`question_form`/`stem`/`answer` 必填）。
@@ -110,8 +134,8 @@ server/
     - `POST /api/v1/reviews/{target_type}/{target_id}/withdraw` → 200；提交者本人或 admin；`pending_review` → `draft`。
     - `GET /api/v1/reviews/audit-logs` → 200 `AuditLogListOut`；过滤 `target_type`（13 项）、`target_id`、`action`、`decision`（8 项）、`limit` 1..200 默认 50、`cursor`（按 `id` 升序）；`GET /api/v1/reviews/audit-logs/{id}` → 200/404 `AUDIT_LOG_NOT_FOUND`。
     - `GET /api/v1/reviews/pending` → 200 `PendingListOut`；`target_type` 可选（5 项；给定时只查该类按 `target_id` 升序；不给时合并 5 类按 `(target_type, target_id)` 字典序），`limit` 1..200 默认 50，`cursor` 不透明。
-    - **轻量身份**（本卡不做登录/会话；第二周账户/会话骨架再换 Bearer 会话）：请求头 `X-Actor-Id` 查 `users` 表；缺失/空白 401 `UNAUTHENTICATED`；未知 401 `UNKNOWN_ACTOR`；`member` 可 submit/withdraw 本人，decide/archive 403 `FORBIDDEN`；非提交人且非 admin withdraw 403 `FORBIDDEN`；授权以事务内查到的 `users.role` 为准。
-    - **状态机**：`draft|rejected|archived → pending_review`（submit）；`pending_review → approved|approved_with_changes|rejected`（decide）；`approved|approved_with_changes → archived`（archive）；`pending_review → draft`（withdraw）；其余 409 `INVALID_STATUS_TRANSITION`（`details={"from","to"}`），数据/审计不变。校验顺序固定：422 目标类型 → 401 身份 → 403 角色 → 404 目标 → 403 动作级 → 409 状态机。
+    - **身份（2026-12-27 第二周 A2 起）**：4 个写路由要求 `Authorization: Bearer <token>`（`deps.get_current_user` 解析会话 → users；缺失/格式错/无效/过期/已撤销 → 401 `UNAUTHENTICATED`），`actor_id = user["id"]`；不再接受 `X-Actor-Id`。读路由（audit-logs、audit-logs/{id}、pending）保持公开。`member` 可 submit/withdraw 本人，decide/archive 403 `FORBIDDEN`；非提交人且非 admin withdraw 403 `FORBIDDEN`；自审 403 `SELF_REVIEW_FORBIDDEN`；授权以事务内查到的 `users.role` 为准。
+    - **状态机**：`draft|rejected|archived → pending_review`（submit）；`pending_review → approved|approved_with_changes|rejected`（decide）；`approved|approved_with_changes → archived`（archive）；`pending_review → draft`（withdraw）；其余 409 `INVALID_STATUS_TRANSITION`（`details={"from","to"}`），数据/审计不变。HTTP 层校验顺序（第二周起）：缺/无效 Bearer 先 401（`get_current_user` 是 FastAPI 依赖，先于路由内校验）；认证通过后：422 目标类型 → 403 角色 → 404 目标 → 403 动作级 → 409 状态机。
     - **审计留痕**：每次成功流转在同一 `BEGIN IMMEDIATE` 事务内写一条 `audit_logs`（`id` `al_`+uuid4、`action` submit_review/approve/approve_with_changes/reject/archive/withdraw、`decision` pending/目标状态/archived/not_applicable、`submitted_by`、`reviewed_by`、`comment`（仅 decide）、`details={"from","to"}`、`target_version`、`created_at` UTC 毫秒），符合 `audit_log.schema.json`；失败/越权/409 不写审计。
     - **`source` 审核版本口径**（Lead 裁决）：`sources.version` 是 TEXT 版次字符串不可自增；`source` 的整数审核版本号由 `audit_logs.target_version` 链维护（无审计记录初值 1，每次流转 +1，首次 submit 后 2）；流转响应/`list_pending` 的 `version` 为该整数；`GET /sources/{id}.version` 仍返回版次字符串。其余 4 表用表内整数 `version = version + 1`，GET 读回一致。
     - 错误码：`UNAUTHENTICATED`(401)、`UNKNOWN_ACTOR`(401)、`FORBIDDEN`(403)、`SELF_REVIEW_FORBIDDEN`(403)、`REVIEW_TARGET_NOT_FOUND`(404)、`AUDIT_LOG_NOT_FOUND`(404)、`INVALID_STATUS_TRANSITION`(409)、`INVALID_REVIEW_TARGET_TYPE`(422)、`VALIDATION_ERROR`(422)、`INTERNAL_ERROR`(500)。`errors.py` 新增 `UnauthorizedError`/`ForbiddenError`。
@@ -122,7 +146,25 @@ server/
     - **`JobWorker`（`app/worker.py`，asyncio，无第三方依赖）**：`JobWorker(db_path, handlers=None, *, max_attempts=3, backoff_base_s=0.5, sleep=None)`；默认 handler `{"noop": _noop_handler}`（返回 `JobResult(result_ref="noop:ok", tokens=0)`）；`run_once()` 原子认领一个 queued 任务（`claim_next_job` 单 `BEGIN IMMEDIATE` 事务）→ 执行 sync/async handler（返回 `None`/`str`/`JobResult`）→ 成功 `mark_done`（仅 `status='running'` 时生效；**成功时 `error = NULL`**；已取消保持 cancelled 不写 result/tokens/error）→ 失败（`Exception`）记录 `error`（`类型: 消息`，经 `_sanitize_message` 基本脱敏后截断 500，不写堆栈）→ `attempts < max_attempts` 回 queued 并 `await sleep(backoff_base_s * 2**(attempt-1))`，否则 failed（`finished_at=now`，不再认领）；未知 type 按失败处理；`CancelledError`/`BaseException` 原样传播（任务保持 running，S1 无回收机制）；`run_forever(stop_event, poll_interval_s)` 循环直到 stop_event；`JobResult.tokens` 须为 `0..2**63-1` 的 int（bool/负/超限按非法返回值走失败尝试）；`connect` + `apply_migrations` 在 `_MIGRATION_LOCK` 内（同进程首次并发不 `database is locked`；锁在 handler 执行前释放；跨进程首次 WAL/迁移竞争属 D3 登记基础层缺陷）。
     - 口径：`jobs` 表沿用 0002 的 15 列（无 `available_at`），退避在 worker 内 sleep；S1 不保证 exactly-once（失败重试可能重复执行）；不接真实 AI/OCR（`noop` 为示例 handler）；`handlers` 映射完全替换默认（不自动合并 `noop`）；`JobContext.is_cancelled()`/`ctx.conn` 仅 handler 执行期间可用；`create_job` 的 `idempotency_key is not None` 即查重（空串直调也幂等；API 层 `min_length=1` 拒绝空串 422）；UNIQUE 异常且无法重查时兜底 409 `JOB_DUPLICATE`。
     - 错误码：`JOB_NOT_FOUND`(404)、`JOB_NOT_CANCELLABLE`(409)、`JOB_NOT_RETRYABLE`(409)、`JOB_DUPLICATE`(409 兜底)、`VALIDATION_ERROR`(422)、`INTERNAL_ERROR`(500)。
-- 数据库迁移约定：迁移文件放在 `app/db/migrations/`，成对命名 `<版本号>_<小写标识符>.up.sql` / `.down.sql`，版本号递增；脚本每条语句以分号结束、不在同一行写多条、不写 `BEGIN`/`COMMIT` 等事务控制语句（工具自行管理事务）。**不要**在 `migrations/` 目录里放 `__init__.py`（否则会遮蔽同名的 `migrations.py` 模块）。当前迁移：`0001_init`（`app_meta`）→ `0002_business_core`（业务 10 表）→ `0003_ai_skeleton`（AI 8 表 + FTS5）；表结构只建表/约束/索引/触发器。截至 2026-12-31 第一周收口：出处簿、知识库、题库、把关台、任务队列五组 API 已落地（D3～D7，共 35 个 HTTP 操作）；AI 8 表仅表骨架（S1 只落契约与表骨架，不做完整后台/自动提取，S3 起实现）。
+  - **账户/会话（2026-12-27，第二周 A1）**：
+    - `POST /api/v1/auth/register` → 201 `UserOut{id,username,role,display_name,created_at}`；**首个注册用户为 `admin`，后续为 `member`**；用户名 3..64 正则 `^[A-Za-z0-9_.-]+$`、密码 8..128；重名 409 `USERNAME_TAKEN`；只存 scrypt 哈希（`scrypt$16384$8$1$<salt>$<hash>`，16 字节随机盐），不返回 `password_hash`。
+    - `POST /api/v1/auth/login` → 200 `SessionOut{token,token_type:"bearer",expires_at,user}`；用户名或密码错 401 `INVALID_CREDENTIALS`（统一文案）；库中 `sessions.token_hash` 只存 `sha256(token)`，明文 token 只此一次返回。
+    - `POST /api/v1/auth/logout` → 204（需 Bearer，撤销当前会话）；`GET /api/v1/auth/me` → 200 `UserOut`（需 Bearer）。缺失/格式错/未知/过期/已撤销 token → 401 `UNAUTHENTICATED`。
+    - `deps.get_current_user`：从 `Authorization: Bearer <token>` 解析会话 → 用户 dict（id/username/role/display_name/created_at）；`get_db` 未改。
+  - **录入管线与资产（2026-12-27～28，第二周 B）**：
+    - `POST /api/v1/assets`（Bearer）→ raw body 上传（`Content-Type` 白名单 `image/jpeg|image/png|image/webp|application/pdf`，其余 415 `UNSUPPORTED_MEDIA_TYPE`；空 body 422 `EMPTY_UPLOAD`；超过 `Q1_MAX_UPLOAD_BYTES` 413 `PAYLOAD_TOO_LARGE`）；query `kind`（original/crop/export/other，默认 original）、`filename`（只记录 basename、截断 200 字符，不参与路径）；内容寻址落盘 `files_dir/sha256/<前2位>/<sha256>`；新 201 / 同 sha 已存在 200 返回同一 `AssetOut`；`GET /api/v1/assets/{id}` → 200/404 `ASSET_NOT_FOUND`；`GET /api/v1/assets/{id}/content` → 原始字节（重算哈希，坏 blob 500 `ASSET_CORRUPTED`）；`GET /api/v1/figures/{figure_id}` → 200 `FigureOut`（含 `content_url="/api/v1/assets/{asset_id}/content"`，404 `FIGURE_NOT_FOUND`）。
+    - `POST /api/v1/ingest/batches`（Bearer）→ 201 `BatchOut{id:"bat_"+uuid4, title, subject, source_id?, note?, status:"open", created_by, version:1}`；`GET /api/v1/ingest/batches`（公开；过滤 status/subject + 游标分页）；`GET /api/v1/ingest/batches/{id}` → `BatchDetailOut`（含 pages 按 page_no、items 按 item_no）；404 `INGEST_BATCH_NOT_FOUND`。
+    - `POST /api/v1/ingest/batches/{id}/pages`（Bearer）→ 201 `PageOut{asset_id, page_no?}`（page_no 省略取 batch 内 max+1；重复 409 `INGEST_PAGE_DUPLICATE`；asset 不存在 404 `ASSET_NOT_FOUND`；batch open → processing）；`GET /api/v1/ingest/pages/{id}`。
+    - `POST /api/v1/ingest/pages/{id}/recognize`（Bearer；body 可省略或 `{"recognizer":"mock"}`）→ 200 `RecognizeOut{page, job_id, items}`；**同步 mock 识别**（可插拔：`register_recognizer` 注册；未知 422 `UNKNOWN_RECOGNIZER`）；单事务写 `jobs` 记录（`type="ingest.recognize"`、`status="done"`、`attempts=1`、`payload_ref=page_id`、`result_ref="ingest_page:<page_id>"`）、写入 `origin="recognized"` 的 `ingest_items`（status `recognized`）、页面 `status="recognized"`；页面非 `uploaded|failed` → 409 `INGEST_PAGE_NOT_RECOGNIZABLE`；识别器异常 → 页面/任务 `failed` 落库后 500 `RECOGNITION_FAILED`。`app/ingest/handlers.py` 的 `make_ingest_handlers(settings)` 提供 `ingest.recognize` handler 供常驻 `JobWorker` 复用。
+    - `POST /api/v1/ingest/batches/{id}/items`（Bearer；body 可省略或 `{"payload":{...}}`）→ 201 `ItemOut`（手动录入草稿，`origin="manual"`、`status="draft"`、`item_no` 自动 max+1、空 payload 允许）。
+    - `GET /api/v1/ingest/items/{id}`（公开）；`PATCH /api/v1/ingest/items/{id}`（Bearer）→ 200 `ItemOut`（人工校对/打标：`ItemUpdate` 顶层字段按 `model_fields_set` 合并进 payload；`{}` → 400 `EMPTY_UPDATE`；`submitted` → 409 `INGEST_ITEM_LOCKED`；`discarded` → 409 `INGEST_ITEM_DISCARDED`；非法字段/显式 null/子对象不完整 → 422 `VALIDATION_ERROR`；成功后 `status="edited"`、version+1）。
+    - `POST /api/v1/ingest/items/{id}/submit`（Bearer）→ 200 `ItemSubmitOut{item, question_id, question_status:"pending_review"}`：单事务校验 payload（不完整 → 422 `INGEST_PAYLOAD_INCOMPLETE`，`details={"fields":[...]}` 仅字段名）→ 建 draft 题 → 置 `pending_review`/version=2 → 写 `audit_logs`（`action="submit_review"`、`decision="pending"`、`submitted_by=actor_id`、`target_version=2`、`details={"from":"draft","to":"pending_review"}`）→ item `submitted` + `question_id`；重复提交 409 `INGEST_ITEM_LOCKED`；内容重复 409 `QUESTION_DUPLICATE`（details `existing_id`）且条目不变。
+    - 错误码：`ASSET_NOT_FOUND`(404)、`FIGURE_NOT_FOUND`(404)、`INGEST_BATCH_NOT_FOUND`(404)、`INGEST_PAGE_NOT_FOUND`(404)、`INGEST_ITEM_NOT_FOUND`(404)、`INGEST_PAGE_DUPLICATE`(409)、`INGEST_PAGE_NOT_RECOGNIZABLE`(409)、`INGEST_ITEM_LOCKED`(409)、`INGEST_ITEM_DISCARDED`(409)、`QUESTION_DUPLICATE`(409)、`UNKNOWN_RECOGNIZER`(422)、`INGEST_PAYLOAD_INCOMPLETE`(422)、`EMPTY_UPDATE`(400)、`EMPTY_UPLOAD`(422)、`UNSUPPORTED_MEDIA_TYPE`(415)、`PAYLOAD_TOO_LARGE`(413)、`ASSET_CORRUPTED`(500)、`RECOGNITION_FAILED`(500)、`VALIDATION_ERROR`(422)、`INTERNAL_ERROR`(500)。
+  - **教学路径配置（2026-12-28，第二周 C）**：
+    - `POST /api/v1/teaching-paths`（Bearer）→ 201 `TeachingPathOut{id:"tp_"+uuid4, name, subject, stage, description?, volume_rules[], node_overrides[], is_default, status:"draft", version:1, created_by, ...}`；`is_default=true` 时同 subject+stage 其他配置置 0；`GET /api/v1/teaching-paths`（公开；过滤 subject/stage/status + 游标分页）；`GET /api/v1/teaching-paths/{id}`（公开，404 `TEACHING_PATH_NOT_FOUND`）；`PATCH /api/v1/teaching-paths/{id}`（Bearer；部分更新、version+1；空 `{}` 400 `EMPTY_UPDATE`）；`DELETE /api/v1/teaching-paths/{id}`（Bearer；204/404）。
+    - `POST /api/v1/teaching-paths/{id}/apply`（Bearer）→ 200 `ApplyResultOut{id, applied, unchanged, version, nodes:[{node_id,name,volume,from_path,to_path,changed}]}`：单事务对同 subject+stage 的 `knowledge_nodes` 先按 `volume_rules`（volume 精确匹配，后出现覆盖先出现）再按 `node_overrides`（node_id 精确匹配）计算目标 `teaching_path`/`teaching_path_note`，只更新有变化的节点（version+1、updated_at），写一条 `audit_logs`（`target_type="other"`、`target_id=配置 id`、`action="apply_teaching_path"`、`decision="not_applicable"`、`details={"applied":n,"unchanged":m}`），配置行 version+1；重复 apply 幂等（`applied=0`）。
+    - 样板（可入库自建配置）：`shared/samples/teaching-paths/physics-senior.json`（`人教版 必修第三册`→skip、`人教版 选择性必修第一册`→normal、`人教版 选择性必修第二册`→pending；兼容无空格口径）、`math-senior.json`（`人教A版必修第二册`/`必修第二册`→normal）。
+- 数据库迁移约定：迁移文件放在 `app/db/migrations/`，成对命名 `<版本号>_<小写标识符>.up.sql` / `.down.sql`，版本号递增；脚本每条语句以分号结束、不在同一行写多条、不写 `BEGIN`/`COMMIT` 等事务控制语句（工具自行管理事务）。**不要**在 `migrations/` 目录里放 `__init__.py`（否则会遮蔽同名的 `migrations.py` 模块）。当前迁移：`0001_init`（`app_meta`）→ `0002_business_core`（业务 10 表）→ `0003_ai_skeleton`（AI 8 表 + FTS5）→ `0004_week2_pipeline`（第二周 6 表：`assets`、`figures`、`ingest_batches`、`ingest_pages`、`ingest_items`、`teaching_paths`）；表结构只建表/约束/索引/触发器。截至 2026-12-28 第二周收口：账户/会话、出处簿、知识库、题库、把关台、任务队列、录入管线与资产、教学路径配置共 **59 个 HTTP 操作**（第一周 35 + 第二周 24）已落地；AI 8 表仅表骨架（S1 只落契约与表骨架，不做完整后台/自动提取，S3 起实现）。本地个人库 `server/data/q1.db` 已导入物理选必一两章样板（第一章 157 题 + 第二章新增 107 题 = 264 题 + 5 张题目图像 + 645 出处 + 141 节点 + 139 边 + 264 审计；仅本地、gitignore、不入库），导入工具 `tools/import_template/import_entities.py`（`--rehash` 兼容旧口径）。
 - 常用命令（在仓库根执行，解释器统一用 `.venv`）：
 
 ```powershell
@@ -136,7 +178,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/capabilities
 ```
 
-- 契约：`shared/schemas/*.schema.json`（12 个：source、knowledge_node、knowledge_edge、question、question_type、rubric、audit_log、ai_provider_config、model_route、prompt_template、memory_item、ai_baseline_package）与 `shared/openapi/q1-server-v1.yaml`；枚举/字段补充说明见 [shared/README.md](../shared/README.md)。实现与测试以契约为准。静态 `q1-server-v1.yaml` 目前仅含 `health`/`capabilities`，其余业务路由见 FastAPI 自动 `/openapi.json`（静态 yaml 待第三周契约补齐，含统一 422 `ErrorResponse`）。
+- 契约：`shared/schemas/*.schema.json`（12 个：source、knowledge_node、knowledge_edge、question、question_type、rubric、audit_log、ai_provider_config、model_route、prompt_template、memory_item、ai_baseline_package）与 `shared/openapi/q1-server-v1.yaml`；第二周新增 `shared/import-templates/`（`manifest.schema.json`、README、自建 `sample-import/`）与 `shared/samples/teaching-paths/{physics,math}-senior.json`；枚举/字段补充说明见 [shared/README.md](../shared/README.md)。实现与测试以契约为准。静态 `q1-server-v1.yaml` 目前仅含 `health`/`capabilities`，其余业务路由见 FastAPI 自动 `/openapi.json`（静态 yaml 待第三周契约补齐，含统一 422 `ErrorResponse`）。
 - 依赖说明：运行时 `fastapi`、`uvicorn`（版本约束不高于 `.venv` 已装版本）；开发依赖 `pytest`、`httpx`、`jsonschema`、`ruff` 仅放 `[project.optional-dependencies] dev`。不装全局包、不引入重依赖。当前 `.venv` 未装 PyYAML / rfc3339-validator，契约测试只用标准库 + jsonschema。
 - 边界：本模块不包含任何反代/上游适配代码；通过抽象的 OpenAI 兼容接口（`baseUrl + token`）调用独立仓库的 AI 网关，网关可整体移除（AI 功能降级）。核心安装不包含 Mem0/LangMem；密钥不入库、不进日志。
 - 必读：[AGENTS.md](../AGENTS.md)、[规范总览](../docs/standards/README.md)、[规范 03 工程规范](../docs/standards/03-engineering-standards.md)、[规范 04 安全与隐私](../docs/standards/04-security-and-privacy.md)、[需求 v1.5](../docs/product/requirements-v1.5.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](../shared/contracts-v3.md)、[AI 契约草案](../shared/contracts-ai-v3.md)、[开工计划](../docs/plans/PLAN-20261225-正式开工.md)、[首日任务卡](../docs/plans/TASK-S1-D1.md)、[第二天任务卡](../docs/plans/TASK-S1-D2.md)、[第三天任务卡](../docs/plans/TASK-S1-D3.md)、[第四天任务卡](../docs/plans/TASK-S1-D4.md)、[第五天任务卡](../docs/plans/TASK-S1-D5.md)、[第六天任务卡](../docs/plans/TASK-S1-D6.md)、[第七天任务卡](../docs/plans/TASK-S1-D7.md)、[第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。

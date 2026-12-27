@@ -12,6 +12,9 @@ Q1_ENV_VARS: tuple[str, ...] = (
     "Q1_INSTANCE_ROLE",
     "Q1_UPSTREAM_PUBLISH",
     "Q1_DB_PATH",
+    "Q1_FILES_DIR",
+    "Q1_MAX_UPLOAD_BYTES",
+    "Q1_SESSION_TTL_HOURS",
 )
 
 

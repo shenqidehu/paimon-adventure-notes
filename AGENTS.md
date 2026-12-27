@@ -14,7 +14,7 @@
 - 介绍网页随仓库发布，并通过 **GitHub Pages** 提供访问；Pages 源为 `main` 分支根目录的 `index.html`（与 `website/index.html` 同步）。
 - **反代模块不在本仓库**：反代模块已独立为**私有仓库**（私人自用，不对外公开），并完成独立 Android App（用户 2026-12-22 反馈真机验证成功）。其接口契约、上游适配代码、上游调研、验证资料、实现细节与素材均在私有仓库，**不随本体仓库发布**。本仓库不包含任何反代代码、上游逆向资料、实现细节或反代素材，也不要将它们提交进来。
 - 软件部分（本体 App、服务端、桌面端、打印模板/模拟器）现在可开工；**打印机硬件（采购、焊接、组装、点亮）2027-01-25 之后才可开工**。
-- V3 规划于 2026-12-24 定稿并完成第二轮 AI 配置/记忆补充（[需求 v1.5](docs/product/requirements-v1.5.md)、[设计方案 v0.5](docs/product/design-proposal-v0.5.md)、[路线图 v1.4](docs/product/roadmap-v1.4.md)、[架构总览 v0.6](docs/architecture/overview.md)、[技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、ADR-0001～0009）；一阶段样板为数学人教 A 版必修二平面向量、物理人教版选必一全册（学校跳过必修三，教学路径可配置）；本体代码已于 2026-12-25 正式开工，**S1 第一周（2026-12-25～2026-12-31）D1～D7 已完成并推送 `origin main`（`0a5b030` feat(server)…、`dd1580e` docs: 记录 S1 第一周推送结果）**，第二周（2027-01-01～2027-01-07）待开工；S1 按 [技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[开工计划](docs/plans/PLAN-20261225-正式开工.md) 与第一周任务卡 [TASK-S1-D1](docs/plans/TASK-S1-D1.md)～[TASK-S1-D7](docs/plans/TASK-S1-D7.md) 实施，第一周周报见 [WEEK1-REPORT-20261231.md](docs/plans/WEEK1-REPORT-20261231.md)；新对话从 [START-HERE](docs/plans/START-HERE.md) 开始，进度以 [STATUS](docs/plans/STATUS.md) 为准。
+- V3 规划于 2026-12-24 定稿并完成第二轮 AI 配置/记忆补充（[需求 v1.5](docs/product/requirements-v1.5.md)、[设计方案 v0.5](docs/product/design-proposal-v0.5.md)、[路线图 v1.4](docs/product/roadmap-v1.4.md)、[架构总览 v0.6](docs/architecture/overview.md)、[技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[V3 契约草案](shared/contracts-v3.md)、[AI 契约草案](shared/contracts-ai-v3.md)、ADR-0001～0009）；一阶段样板为数学人教 A 版必修二平面向量、物理人教版选必一全册（学校跳过必修三，教学路径可配置）；本体代码已于 2026-12-25 正式开工，**S1 第一周（2026-12-25～2026-12-31）D1～D7 已完成并推送 `origin main`（`0a5b030` feat(server)…、`dd1580e` docs: 记录 S1 第一周推送结果）**；**S1 第二周（计划窗口 2027-01-01～2027-01-07，2026-12-27～28 提前完成，任务卡 [TASK-S1-W2-01](docs/plans/TASK-S1-W2-01.md)）已完成**：账户/会话骨架（scrypt + Bearer 会话）、录入管线（内容寻址资产 + 批次/页面/条目 + 可插拔 mock 识别 + 校对/打标 + 提交审核）、教学路径配置 API 与物理/数学样板、导入模板（JSON 纯文本 + 题目图像）与通用导入器（`--rehash` 兼容旧口径）、迁移 0004 新增 6 表（共 31 表）、新增 24 个 HTTP 操作（合计 59）、全量 `2813 passed`；第二周改动**未提交、未推送**（硬规则：不自动 commit/push）；真实样板（用户指定 `corpus/entities/questions.jsonl`：第一章 157 题 + 第二章新增 107 题 = **264 题** + 5 张题目图像 + 配套出处 645 / 节点 141 / 关系 139 / 审计 264）已导入本地个人库 `server/data/q1.db` 与 `server/data/files`（仅本地、gitignore、不入库、不对外分发；第一章 2026-12-28 00:16、第二章 00:50 左右导入，`--rehash` 重算 264 题 content_hash）；介绍网页 v0.4 文案同步（2026-12-28，用户指示“不大改 UI，无需审核”，只改文字节点，星空 UI 沿用 v0.1，`website/index.html` 与根 `index.html` 同步）；S1 按 [技术路线图 v1.2](docs/architecture/tech-roadmap-v1.2.md)、[开工计划](docs/plans/PLAN-20261225-正式开工.md) 与任务卡实施，第一周周报见 [WEEK1-REPORT-20261231.md](docs/plans/WEEK1-REPORT-20261231.md)、第二周周报见 [WEEK2-REPORT.md](docs/plans/WEEK2-REPORT.md)；新对话从 [START-HERE](docs/plans/START-HERE.md) 开始，进度以 [STATUS](docs/plans/STATUS.md) 为准。
 
 ## 3. 目录速查
 
@@ -28,8 +28,8 @@
 | `docs/research/` | 公开调研；`intake/`、`sources/` 仅本地保留且不入库 | 调研任务负责人；原始资料只读 |
 | `D:\归档\资料`（仓库外） | **新资料根目录**：用户搜集与后续初步的新资料默认放这里；仅本地、只读、不入库（详见规范 01 第 6 节） | 用户放置；Agent 只读，不改写/不移动/不删除 |
 | `website/` | 介绍网页正式版与效果图 | 网页/设计任务负责人 |
-| `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md；S1 第一周已落 12 个 JSON Schema 与 OpenAPI 骨架，见 [shared/README.md](shared/README.md)） | 契约任务负责人 |
-| `server/` | Windows 服务端（FastAPI + SQLite WAL）；S1 第一周 D1～D7 已实现：迁移 0001～0003、12 个 JSON Schema + OpenAPI 骨架、35 个 HTTP 操作（health/capabilities、出处簿、知识库、题库、把关台、任务队列）+ asyncio `JobWorker`，全量 `2533 passed`；详见 [server/README.md](server/README.md) | 服务端负责人 |
+| `shared/` | 本体跨模块契约（V3 契约草案 contracts-v3.md、AI 契约草案 contracts-ai-v3.md；S1 已落 12 个 JSON Schema 与 OpenAPI 骨架；第二周新增 `import-templates/`（`manifest.schema.json`、README、自建示例包）与 `samples/teaching-paths/`（物理/数学样板），见 [shared/README.md](shared/README.md)） | 契约任务负责人 |
+| `server/` | Windows 服务端（FastAPI + SQLite WAL）；S1 第一周 D1～D7 + 第二周 W2-01 已实现：迁移 0001～0004（31 表）、12 个 JSON Schema + OpenAPI 骨架、**59 个 HTTP 操作**（health/capabilities、出处簿、知识库、题库、把关台、任务队列、账户/会话、录入管线与资产、教学路径配置）+ asyncio `JobWorker` + 内容寻址资产存储 + mock 识别器，全量 `2813 passed`；详见 [server/README.md](server/README.md) | 服务端负责人 |
 | `android/`、`desktop/`、`firmware/` | 后续模块（仍为占位 README，未开工，按路线图） | 对应模块负责人 |
 | `tools/` | 可复用脚本（`check_links.py`、`check_env.py`、课标研究脚本） | 脚本作者 |
 | `.tools/`、`.cache/`、`.dsh-highres-vision/` | 本地依赖/工具缓存，**不入库** | 任何人本地使用 |
@@ -48,7 +48,7 @@
 8. **中文文档**；代码标识符、命令、日志保持原文。
 9. **打印机硬件禁令**：2027-01-25 前不得采购、焊接、组装硬件；软件侧模板/模拟器不在此限。
 10. **不引入重依赖**：核心优先标准库或轻量依赖；新增依赖写入模块的 `pyproject.toml` 并说明理由。
-11. **UI 审批 gate**：任何 UI（Android App、Windows 控制中心、介绍网页、打印机屏幕）设计前，必须先产出效果图交用户审批；未获明确批准不得开始 UI 编码、样式实现或推送网页。介绍网页 v0.1 已于 2026-12-21 获用户审批通过；v0.2 文案同步（星空 UI 沿用 v0.1）于 2026-12-23 获用户审核通过（“推送”）并已推送 GitHub/Pages（提交 `8d35976`）；v0.3 文案（V3 规划与开工信息，星空 UI 与布局沿用 v0.1，不改风格）于 2026-12-24 获用户审核通过（“没问题……直接推送”）并已推送。反代私有 App 的界面设计稿已于 2026-12-21 审核并按审批结果实现（详见私有仓库记录）。详见 [07-brand-and-release.md](docs/standards/07-brand-and-release.md)。
+11. **UI 审批 gate**：任何 UI（Android App、Windows 控制中心、介绍网页、打印机屏幕）设计前，必须先产出效果图交用户审批；未获明确批准不得开始 UI 编码、样式实现或推送网页。介绍网页 v0.1 已于 2026-12-21 获用户审批通过；v0.2 文案同步（星空 UI 沿用 v0.1）于 2026-12-23 获用户审核通过（“推送”）并已推送 GitHub/Pages（提交 `8d35976`）；v0.3 文案（V3 规划与开工信息，星空 UI 与布局沿用 v0.1，不改风格）于 2026-12-24 获用户审核通过（“没问题……直接推送”）并已推送；v0.4 文案同步（S1 第二周收口与两章样板入本地库摘要，星空 UI 与布局沿用 v0.1，只改文字节点）于 2026-12-28 按用户指示“更新网页（不大改UI，无需审核）”更新并推送。反代私有 App 的界面设计稿已于 2026-12-21 审核并按审批结果实现（详见私有仓库记录）。详见 [07-brand-and-release.md](docs/standards/07-brand-and-release.md)。
 12. **品牌与声明**：项目名“派蒙的冒险笔记”、发布者“提瓦特闪光”、项目本体 MIT；**“与原神、米哈游及其关联公司无关”的声明必须保留在项目主页、README、规范与发布物中**；不得使用官方素材，不得冒充官方。
 13. **反代不进主仓库**：反代模块及其代码、契约、上游调研、适配、验证资料、实现细节与素材不得提交到本仓库；本仓库只保留抽象的“可插拔 AI 接口”说明。
 14. **私人素材边界**：反代私有 App 使用的表情等素材仅限私人自用，不对外分发；主仓库、公开网页与公开构建继续不使用任何官方素材，也不得带入反代私有仓库的素材。
@@ -77,7 +77,7 @@ Set-Location D:\deepseekproject\Q1
 python --version                          # 3.12
 python tools/check_links.py               # Markdown 相对链接检查
 .\.venv\Scripts\python.exe tools/check_env.py   # 开工环境自检（只读、不联网）
-.\.venv\Scripts\python.exe -m pytest server/tests -q   # 服务端全量离线测试（2026-12-31 收口 2533 passed，约 3～8 分钟）
+.\.venv\Scripts\python.exe -m pytest server/tests -q   # 服务端全量离线测试（2026-12-28 第二周收口 2813 passed，约 4.5～6 分钟）
 .\.venv\Scripts\python.exe -m ruff check --no-cache server/app server/tests
 .\.venv\Scripts\python.exe -m ruff format --check server/app server/tests
 .\.venv\Scripts\python.exe .cache/md_check.py   # 本地 Markdown 表格/代码围栏检查（脚本仅本地）
@@ -93,7 +93,7 @@ python tools/research/kebiao/query_kebiao.py math
 - 规范总览：[docs/standards/README.md](docs/standards/README.md)
 - 新会话开工与交接规范：[docs/standards/06-session-startup-and-handoff.md](docs/standards/06-session-startup-and-handoff.md)
 - 进度台账（唯一进度事实来源）：[docs/plans/STATUS.md](docs/plans/STATUS.md)
-- 新对话开工入口：[docs/plans/START-HERE.md](docs/plans/START-HERE.md)（2026-12-31 第一周收口后指向第二周 2027-01-01～01-07）
+- 新对话开工入口：[docs/plans/START-HERE.md](docs/plans/START-HERE.md)（2026-12-28 第二周收口后指向第三周 2027-01-08～01-13）
 - 需求：[docs/product/requirements-v1.5.md](docs/product/requirements-v1.5.md)（当前基线）；历史 [v1.4](docs/product/requirements-v1.4.md)、[v1.3](docs/product/requirements-v1.3.md)、[v1.2](docs/product/requirements-v1.2.md)、[v1.1](docs/product/requirements-v1.1.md)
 - 产品设计：[docs/product/design-proposal-v0.5.md](docs/product/design-proposal-v0.5.md)（V3 规划 + AI 配置/记忆；v0.1～v0.4 已被取代）
 - 路线图：[docs/product/roadmap-v1.4.md](docs/product/roadmap-v1.4.md)（v1.1～v1.3 已被取代）
@@ -105,9 +105,12 @@ python tools/research/kebiao/query_kebiao.py math
 - 契约说明（12 个 JSON Schema + OpenAPI 骨架、枚举补充）：[shared/README.md](shared/README.md)
 - 架构决策：[docs/adr/](docs/adr/)（ADR-0001～0009）
 - AI 配置/记忆补充计划：[docs/plans/PLAN-20261224-AI配置与记忆规划补充.md](docs/plans/PLAN-20261224-AI配置与记忆规划补充.md)
-- 开工计划：[docs/plans/PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)（S1 第一周已完成）
+- 开工计划：[docs/plans/PLAN-20261225-正式开工.md](docs/plans/PLAN-20261225-正式开工.md)（S1 第一、二周已完成）
 - 第一周任务卡（D1～D7，已完成留档）：[TASK-S1-D1.md](docs/plans/TASK-S1-D1.md)、[TASK-S1-D2.md](docs/plans/TASK-S1-D2.md)、[TASK-S1-D3.md](docs/plans/TASK-S1-D3.md)、[TASK-S1-D4.md](docs/plans/TASK-S1-D4.md)、[TASK-S1-D5.md](docs/plans/TASK-S1-D5.md)、[TASK-S1-D6.md](docs/plans/TASK-S1-D6.md)、[TASK-S1-D7.md](docs/plans/TASK-S1-D7.md)
 - 第一周周报与问题清单：[docs/plans/WEEK1-REPORT-20261231.md](docs/plans/WEEK1-REPORT-20261231.md)
+- 第二周任务卡（W2-01，已完成）：[docs/plans/TASK-S1-W2-01.md](docs/plans/TASK-S1-W2-01.md)
+- 第二周周报与问题清单：[docs/plans/WEEK2-REPORT.md](docs/plans/WEEK2-REPORT.md)
+- 导入模板说明：[shared/import-templates/README.md](shared/import-templates/README.md)；教学路径样板：[shared/samples/teaching-paths/](shared/samples/teaching-paths/physics-senior.json)
 - 服务端模块说明：[server/README.md](server/README.md)（目录布局、环境变量、已实现 API 清单、迁移与测试命令）
 - 开工前文档规范与交接准备计划：[docs/plans/PLAN-20261224-开工前文档规范与交接准备.md](docs/plans/PLAN-20261224-开工前文档规范与交接准备.md)
 - 来源锚点：[docs/research/authoritative-sources-v0.1.md](docs/research/authoritative-sources-v0.1.md)

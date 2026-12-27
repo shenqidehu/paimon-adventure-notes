@@ -1,4 +1,4 @@
-"""把关台审核（reviews）仓储层：状态机、轻量身份/权限校验与审计留痕。
+"""把关台审核（reviews）仓储层：状态机、身份/权限校验与审计留痕。
 
 本模块只依赖 ``sqlite3.Connection``、应用异常与事务上下文，不依赖 FastAPI。
 
@@ -34,14 +34,17 @@
   ``target_version``；``UPDATE sources`` 只改 ``status`` 与 ``updated_at``，保持
   ``sources.version`` 版次字符串不变。``get_target``/``list_pending`` 对 ``source`` 返回的
   ``version`` 同样是该整数审核版本号。
-- **轻量身份**：``actor_id`` 为请求头 ``X-Actor-Id`` 的值；缺失/空白 → 401
-  ``UNAUTHENTICATED``；``users`` 表查不到 → 401 ``UNKNOWN_ACTOR``（不回显 actor id）。
-  权限一律以事务内从 ``users`` 表读到的 ``role`` 为准（``admin`` / ``member``），不信任
-  调用方声明的 ``actor_role``（该参数仅为签名兼容保留）。
-- **权限顺序**（固定口径，测试依赖）：422 目标类型 → 401 身份 → 403 角色越权
-  （``decide``/``archive`` 非 admin）→ 404 目标不存在 → 403 动作级权限（``withdraw``
-  非提交人且非 admin → ``FORBIDDEN``；``decide`` 自审 → ``SELF_REVIEW_FORBIDDEN``）
-  → 409 状态机非法。
+- **身份与权限**：HTTP 层由 :func:`app.deps.get_current_user` 解析
+  ``Authorization: Bearer <token>`` 并校验会话，把当前登录用户的 ``users.id`` 作为
+  ``actor_id`` 传入本模块；权限一律以事务内从 ``users`` 表读到的 ``role`` 为准
+  （``admin`` / ``member``），不信任调用方声明的 ``actor_role``（该参数仅为签名兼容
+  保留）。仓储直调时 ``actor_id`` 为 None/空白仍抛 401 ``UNAUTHENTICATED``，``users``
+  表查不到该 id 抛 401 ``UNKNOWN_ACTOR``（不回显 actor id）。
+- **权限顺序**（固定口径，测试依赖；HTTP 层先由 ``get_current_user`` 完成认证，缺失/
+  无效 Bearer → 401 ``UNAUTHENTICATED``，通过后才进入仓储）：422 目标类型 → 401 身份
+  → 403 角色越权（``decide``/``archive`` 非 admin）→ 404 目标不存在 → 403 动作级权限
+  （``withdraw`` 非提交人且非 admin → ``FORBIDDEN``；``decide`` 自审 →
+  ``SELF_REVIEW_FORBIDDEN``）→ 409 状态机非法。
 - **审计字段**：每次成功流转插入一条 ``audit_logs``（11 列）；``action`` 为
   ``submit_review`` / ``approve`` / ``approve_with_changes`` / ``reject`` / ``archive`` /
   ``withdraw``；``decision`` 为 ``pending`` / 目标状态 / ``archived`` / ``not_applicable``；
@@ -364,7 +367,8 @@ def apply_transition(
         conn: ``isolation_level=None`` 的 SQLite 连接（不得处于事务中）。
         target_type: 目标类型字符串（必须在 :data:`REVIEW_TARGETS` 白名单内）。
         target_id: 目标主键值（参数化绑定）。
-        actor_id: ``X-Actor-Id`` 请求头原值；None/空白 → 401。
+        actor_id: 当前已认证用户的 ``users.id``（HTTP 层取自 ``get_current_user``）；
+            None/空白 → 401 ``UNAUTHENTICATED``。
         action: 流转动作 ``submit`` / ``decide`` / ``archive`` / ``withdraw``。
         decision: ``decide`` 时的决定（``approved``/``approved_with_changes``/``rejected``）；
             其余动作忽略（审计中不使用）。

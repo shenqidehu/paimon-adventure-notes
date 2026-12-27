@@ -258,8 +258,27 @@ def _list(client: TestClient, **params: Any) -> dict[str, Any]:
     return payload
 
 
+def _set_source_status(client: TestClient, source_id: str, status: str) -> None:
+    """测试夹具：直接 SQL 把出处条目的审核状态置为 ``status``（仅用于准备/验证数据）。
+
+    ``status`` 已从 PATCH 请求模型移除，只能经把关台流转改变；本函数绕开 HTTP 只为在
+    实体测试里快速造出非 ``draft`` 行（如 ``approved`` 行用于 ``usage_scope=global``
+    许可矩阵），不改 ``version`` 版次字符串、``updated_at`` 等其它列。
+    """
+    conn = connect(client.app.state.settings.db_path)  # type: ignore[attr-defined]
+    try:
+        cursor = conn.execute("UPDATE sources SET status = ? WHERE id = ?", (status, source_id))
+        assert cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
 def _seed_catalog(client: TestClient) -> dict[str, dict[str, Any]]:
-    """创建 6 条覆盖不同 level/source_type/usage_scope/status 的条目并返回命名映射。"""
+    """创建 6 条覆盖不同 level/source_type/usage_scope/status 的条目并返回命名映射。
+
+    非 ``draft`` 状态由测试夹具直接 SQL 置位（PATCH 已不接受 ``status``）；``usage_scope``
+    仍走 PATCH：``global`` 行先置为 ``approved``/``approved_with_changes`` 再提升范围。
+    """
     specs: dict[str, tuple[str, str, str, str]] = {
         "a_textbook_global": ("A", "textbook", "approved", "global"),
         "a_textbook_personal": ("A", "textbook", "approved", "personal"),
@@ -277,17 +296,17 @@ def _seed_catalog(client: TestClient) -> dict[str, dict[str, Any]]:
             source_type=source_type,
             usage_scope="personal",
         )
-        patch: dict[str, Any] = {}
         if target_status != "draft":
-            patch["status"] = target_status
-        if target_scope == "global":
-            patch["usage_scope"] = "global"
-        elif target_scope == "local_only":
-            patch["usage_scope"] = "local_only"
-        if patch:
-            response = client.patch(f"/api/v1/sources/{created['id']}", json=patch)
+            _set_source_status(client, created["id"], target_status)
+        if target_scope != "personal":
+            response = client.patch(
+                f"/api/v1/sources/{created['id']}", json={"usage_scope": target_scope}
+            )
             assert response.status_code == 200, response.text
-            created = response.json()
+        fetched = client.get(f"/api/v1/sources/{created['id']}")
+        assert fetched.status_code == 200, fetched.text
+        created = fetched.json()
+        _assert_source_schema(created)
         assert created["level"] == level and created["source_type"] == source_type
         assert created["status"] == target_status and created["usage_scope"] == target_scope
         items[key] = created
@@ -701,9 +720,10 @@ def test_patch_to_global_allowed_for_approved_a_or_b_sources(
     api_client: TestClient, level: str, source_type: str
 ) -> None:
     created = make_source(api_client, level=level, source_type=source_type)
+    _set_source_status(api_client, created["id"], "approved")
     response = api_client.patch(
         f"/api/v1/sources/{created['id']}",
-        json={"status": "approved", "usage_scope": "global"},
+        json={"usage_scope": "global"},
     )
     assert response.status_code == 200, response.text
     updated = response.json()
@@ -720,9 +740,10 @@ def test_global_allowed_with_approved_with_changes(api_client: TestClient) -> No
     _assert_error(rejected, 422, "USAGE_SCOPE_NOT_ALLOWED")
     assert api_client.get(f"/api/v1/sources/{created['id']}").json() == created
 
+    _set_source_status(api_client, created["id"], "approved_with_changes")
     response = api_client.patch(
         f"/api/v1/sources/{created['id']}",
-        json={"status": "approved_with_changes", "usage_scope": "global"},
+        json={"usage_scope": "global"},
     )
     assert response.status_code == 200, response.text
     updated = response.json()
@@ -732,8 +753,10 @@ def test_global_allowed_with_approved_with_changes(api_client: TestClient) -> No
 
 def test_global_allowed_after_status_then_scope_in_two_steps(api_client: TestClient) -> None:
     created = make_source(api_client)
-    approved = api_client.patch(f"/api/v1/sources/{created['id']}", json={"status": "approved"})
+    _set_source_status(api_client, created["id"], "approved")
+    approved = api_client.get(f"/api/v1/sources/{created['id']}")
     assert approved.status_code == 200
+    assert approved.json()["status"] == "approved"
     assert approved.json()["usage_scope"] == "local_only"
 
     promoted = api_client.patch(f"/api/v1/sources/{created['id']}", json={"usage_scope": "global"})
@@ -760,9 +783,9 @@ def test_patch_global_rejected_for_disallowed_level_or_type(
     created = make_source(
         api_client, level=level, source_type=source_type, name="待驳回许可的条目（测试数据）"
     )
-    approved = api_client.patch(f"/api/v1/sources/{created['id']}", json={"status": "approved"})
-    assert approved.status_code == 200, approved.text
-    before = approved.json()
+    _set_source_status(api_client, created["id"], "approved")
+    before = api_client.get(f"/api/v1/sources/{created['id']}").json()
+    assert before["status"] == "approved"
 
     response = api_client.patch(f"/api/v1/sources/{created['id']}", json={"usage_scope": "global"})
     error = _assert_error(response, 422, "USAGE_SCOPE_NOT_ALLOWED")
@@ -772,22 +795,19 @@ def test_patch_global_rejected_for_disallowed_level_or_type(
 
 def test_global_record_guards_level_type_and_status(api_client: TestClient) -> None:
     created = make_source(api_client, level="A", source_type="textbook")
+    _set_source_status(api_client, created["id"], "approved")
     promoted = api_client.patch(
         f"/api/v1/sources/{created['id']}",
-        json={"status": "approved", "usage_scope": "global"},
+        json={"usage_scope": "global"},
     )
     assert promoted.status_code == 200, promoted.text
     before = promoted.json()
+    assert before["status"] == "approved"
 
     bad_patches: list[dict[str, Any]] = [
         {"level": "C"},
         {"source_type": "web"},
         {"source_type": "user_upload"},
-        {"status": "draft"},
-        {"status": "pending_review"},
-        {"status": "rejected"},
-        {"status": "archived"},
-        {"level": "C", "status": "draft"},
         {"license_note": "看似无害的备注", "source_type": "web"},
     ]
     for bad_patch in bad_patches:
@@ -796,12 +816,28 @@ def test_global_record_guards_level_type_and_status(api_client: TestClient) -> N
         assert error["details"] == {"field": "usage_scope"}
         assert api_client.get(f"/api/v1/sources/{created['id']}").json() == before
 
+    # status 已从 PATCH 模型移除：直接改审核状态一律 422 VALIDATION_ERROR，且不落库
+    status_patches: list[dict[str, Any]] = [
+        {"status": "draft"},
+        {"status": "pending_review"},
+        {"status": "rejected"},
+        {"status": "archived"},
+        {"level": "C", "status": "draft"},
+        {"usage_scope": "personal", "status": "draft"},
+    ]
+    for status_patch in status_patches:
+        response = api_client.patch(f"/api/v1/sources/{created['id']}", json=status_patch)
+        error = _assert_error(response, 422, "VALIDATION_ERROR")
+        assert error["details"] == {}
+        assert api_client.get(f"/api/v1/sources/{created['id']}").json() == before
+
 
 def test_global_record_can_return_to_personal_scope(api_client: TestClient) -> None:
     created = make_source(api_client)
+    _set_source_status(api_client, created["id"], "approved")
     promoted = api_client.patch(
         f"/api/v1/sources/{created['id']}",
-        json={"status": "approved", "usage_scope": "global"},
+        json={"usage_scope": "global"},
     )
     assert promoted.status_code == 200, promoted.text
 
@@ -811,21 +847,23 @@ def test_global_record_can_return_to_personal_scope(api_client: TestClient) -> N
 
     downgraded = api_client.patch(
         f"/api/v1/sources/{created['id']}",
-        json={"level": "C", "status": "draft", "source_type": "web"},
+        json={"level": "C", "source_type": "web"},
     )
     assert downgraded.status_code == 200, downgraded.text
     payload = downgraded.json()
     assert payload["level"] == "C"
-    assert payload["status"] == "draft"
     assert payload["source_type"] == "web"
     assert payload["usage_scope"] == "personal"
+    # 审核状态只能经把关台流转：降级 level/source_type 不会把 approved 改回 draft
+    assert payload["status"] == "approved"
 
 
 def test_patch_non_scope_fields_on_global_record_is_allowed(api_client: TestClient) -> None:
     created = make_source(api_client)
+    _set_source_status(api_client, created["id"], "approved")
     promoted = api_client.patch(
         f"/api/v1/sources/{created['id']}",
-        json={"status": "approved", "usage_scope": "global"},
+        json={"usage_scope": "global"},
     )
     assert promoted.status_code == 200, promoted.text
     response = api_client.patch(
@@ -1094,7 +1132,6 @@ PATCH_FIELD_CASES: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
     ("version", {"version": "2021年修订"}, {"version": "2021年修订"}),
     ("level", {"level": "A"}, {"level": "A"}),
     ("source_type", {"source_type": "textbook"}, {"source_type": "textbook"}),
-    ("status", {"status": "approved"}, {"status": "approved"}),
     ("usage_scope", {"usage_scope": "local_only"}, {"usage_scope": "local_only"}),
     ("license_note", {"license_note": "更新后的许可备注"}, {"license_note": "更新后的许可备注"}),
     ("reviewed_by", {"reviewed_by": "acc_reviewer"}, {"reviewed_by": "acc_reviewer"}),
@@ -1193,6 +1230,54 @@ def test_patch_each_field_is_applied_and_others_unchanged(
     assert api_client.get(f"/api/v1/sources/{before['id']}").json() == after
 
 
+@pytest.mark.parametrize(
+    "status_value",
+    [
+        "draft",
+        "pending_review",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "archived",
+        "published",
+        None,
+    ],
+)
+def test_patch_status_is_rejected_with_422_and_row_unchanged(
+    api_client: TestClient, status_value: Any
+) -> None:
+    """PATCH 不再接受 ``status``（合法枚举值/非法值/null 均 422），状态与版本不变、不落库。"""
+    created = api_client.post("/api/v1/sources", json=_rich_create_payload())
+    assert created.status_code == 201, created.text
+    before = created.json()
+    assert before["status"] == "draft"
+    assert before["version"] == "2019年版"
+
+    response = api_client.patch(f"/api/v1/sources/{before['id']}", json={"status": status_value})
+    error = _assert_error(response, 422, "VALIDATION_ERROR")
+    assert error["details"] == {}
+    assert api_client.get(f"/api/v1/sources/{before['id']}").json() == before
+
+
+def test_patch_status_mixed_with_valid_fields_is_rejected_atomically(
+    api_client: TestClient,
+) -> None:
+    """合法字段与 ``status`` 混传：整个请求 422，合法字段也不落库（状态/版本不变）。"""
+    created = api_client.post("/api/v1/sources", json=_rich_create_payload())
+    before = created.json()
+    response = api_client.patch(
+        f"/api/v1/sources/{before['id']}",
+        json={
+            "name": "不应写入的名称（测试数据）",
+            "license_note": "不应写入的备注",
+            "status": "approved",
+        },
+    )
+    error = _assert_error(response, 422, "VALIDATION_ERROR")
+    assert error["details"] == {}
+    assert api_client.get(f"/api/v1/sources/{before['id']}").json() == before
+
+
 @pytest.mark.parametrize("field", ["version", "url", "retrieved_at", "reviewed_by", "license_note"])
 def test_patch_single_nullable_field_explicit_null_clears_it(
     api_client: TestClient, field: str
@@ -1255,7 +1340,6 @@ _NON_NULLABLE_FIELDS: tuple[str, ...] = (
     "source_type",
     "name",
     "locator",
-    "status",
     "usage_scope",
     "ai_info",
 )
@@ -1294,6 +1378,9 @@ def test_patch_with_mixed_null_and_valid_fields_is_rejected_atomically(
         pytest.param({"created_at": "2026-12-27T00:00:00Z"}, id="created_at"),
         pytest.param({"updated_at": "2026-12-27T00:00:00Z"}, id="updated_at"),
         pytest.param({"verification_records": []}, id="verification_records"),
+        pytest.param({"status": "approved"}, id="status"),
+        pytest.param({"status": None}, id="status-null"),
+        pytest.param({"name": "合法字段", "status": "approved"}, id="valid-plus-status"),
         pytest.param({"unknown": 1}, id="unknown"),
         pytest.param({"license_note": "合法字段", "id": "src_x"}, id="valid-plus-forbidden"),
     ],
@@ -1327,16 +1414,24 @@ def test_patch_missing_source_returns_404_before_route_level_checks(
     for patch in (
         {"name": "新名字"},
         {},
-        {"status": "approved", "usage_scope": "global"},
-        {"name": None},
+        {"usage_scope": "global"},
+        {"license_note": "备注（测试数据）"},
     ):
         response = api_client.patch(f"/api/v1/sources/{missing}", json=patch)
-        expected_code = "VALIDATION_ERROR" if patch == {"name": None} else "SOURCE_NOT_FOUND"
-        expected_status = 422 if patch == {"name": None} else 404
-        error = _assert_error(response, expected_status, expected_code)
-        if expected_status == 404:
-            assert error["details"] == {}
-            assert missing not in response.text
+        error = _assert_error(response, 404, "SOURCE_NOT_FOUND")
+        assert error["details"] == {}
+        assert missing not in response.text
+    # 模型层校验先于路由存在性检查：不可空字段显式 null、已移除的 status 字段 → 422
+    # （即使目标不存在也先返回 422）
+    for invalid_patch in (
+        {"name": None},
+        {"status": "approved"},
+        {"status": None},
+        {"status": "approved", "usage_scope": "global"},
+    ):
+        response = api_client.patch(f"/api/v1/sources/{missing}", json=invalid_patch)
+        error = _assert_error(response, 422, "VALIDATION_ERROR")
+        assert error["details"] == {}
     assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
 
 
@@ -1347,7 +1442,7 @@ INVALID_PATCHES: list[tuple[str, dict[str, Any]]] = [
     ("invalid-level", {"level": "D"}),
     ("lowercase-level", {"level": "a"}),
     ("invalid-source-type", {"source_type": "blog"}),
-    ("invalid-status", {"status": "published"}),
+    ("status-unknown-field", {"status": "published"}),
     ("invalid-usage-scope", {"usage_scope": "public"}),
     ("url-javascript", {"url": "javascript:alert(1)"}),
     ("url-ftp", {"url": "ftp://example.com"}),
@@ -1992,9 +2087,8 @@ def test_patch_rechecks_license_on_latest_row_under_concurrent_downgrade(
     _use_temp_db(monkeypatch, tmp_path / "concurrent-license.db")
     with TestClient(create_app()) as setup_client:
         created = make_source(setup_client, level="A", source_type="textbook")
-        approved = setup_client.patch(
-            f"/api/v1/sources/{created['id']}", json={"status": "approved"}
-        )
+        _set_source_status(setup_client, created["id"], "approved")
+        approved = setup_client.get(f"/api/v1/sources/{created['id']}")
         assert approved.status_code == 200, approved.text
         seed = approved.json()
     assert seed["status"] == "approved"
@@ -2171,9 +2265,10 @@ def test_patch_after_concurrent_delete_returns_404_without_dirty_state(
         assert client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
         # 连接与数据库处于干净、未残留事务的状态：同一应用可继续写入、许可校验与删除
         other = make_source(client, name="删除交错后新建（测试数据）")
+        _set_source_status(client, other["id"], "approved")
         promoted = client.patch(
             f"/api/v1/sources/{other['id']}",
-            json={"status": "approved", "usage_scope": "global"},
+            json={"usage_scope": "global"},
         )
         assert promoted.status_code == 200, promoted.text
         assert promoted.json()["usage_scope"] == "global"

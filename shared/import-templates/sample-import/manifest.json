@@ -1,0 +1,22 @@
+{
+  "format_version": "q1-import-v1",
+  "name": "示例：匀变速直线运动位移（自建导入包）",
+  "subject": "physics",
+  "description": "自建示例导入包：3 条出处、4 个知识节点、3 条关系、3 道短题与 1 张自建 PNG 图；不含任何用户素材。",
+  "entities": {
+    "sources": "sources.jsonl",
+    "knowledge_nodes": "knowledge_nodes.jsonl",
+    "knowledge_edges": "knowledge_edges.jsonl",
+    "questions": "questions.jsonl",
+    "audit_logs": "audit_logs.jsonl"
+  },
+  "figures": [
+    {
+      "figure_id": "sample_fig_ticker_tape",
+      "file": "figures/ticker-tape-sample.png",
+      "media_type": "image/png",
+      "sha256": "e05f45b445ea8522ab992d6767743c6e1b9238a50c3dc793ad13f563f3693811",
+      "size_bytes": 486
+    }
+  ]
+}

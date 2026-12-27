@@ -1,0 +1,52 @@
+{
+  "name": "高中物理（学校教学路径：跳过必修三）",
+  "subject": "physics",
+  "stage": "senior",
+  "description": "学校教学路径：跳过必修三；选必一的前置只挂真实需要的必修一/必修二力学与初中光学基础，不把必修三设为前置；选必二需先补修必修三，暂标待补。",
+  "volume_rules": [
+    {
+      "volume": "人教版 必修第三册",
+      "teaching_path": "skip",
+      "note": "学校教学跳过"
+    },
+    {
+      "volume": "人教版 选择性必修第一册",
+      "teaching_path": "normal"
+    },
+    {
+      "volume": "人教版 选择性必修第二册",
+      "teaching_path": "pending",
+      "note": "需先补修必修三"
+    },
+    {
+      "volume": "必修第三册",
+      "teaching_path": "skip",
+      "note": "学校教学跳过"
+    },
+    {
+      "volume": "选择性必修第一册",
+      "teaching_path": "normal"
+    },
+    {
+      "volume": "选择性必修第二册",
+      "teaching_path": "pending",
+      "note": "需先补修必修三"
+    },
+    {
+      "volume": "人教版必修第三册",
+      "teaching_path": "skip",
+      "note": "学校教学跳过"
+    },
+    {
+      "volume": "人教版选择性必修第一册",
+      "teaching_path": "normal"
+    },
+    {
+      "volume": "人教版选择性必修第二册",
+      "teaching_path": "pending",
+      "note": "需先补修必修三"
+    }
+  ],
+  "node_overrides": [],
+  "is_default": true
+}

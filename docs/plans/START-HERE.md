@@ -4,11 +4,12 @@
 
 ## 现在是什么状态
 
-- **2026-12-31：S1 第一周收口，D1～D7 全部 done**。`server/` 可安装、可启动、可测试：SQLite WAL + 迁移 0001～0003（25 表含 18 业务/AI 表 + `memories_fts` + 影子表）；12 个 JSON Schema + OpenAPI 3.1 骨架；**35 个 HTTP 操作**——`/api/v1/health`、`/api/v1/capabilities`、出处簿 `/sources*`（6）、知识库 `/knowledge-nodes*`（5）+ `/knowledge-edges*`（5）、题库 `/questions*`（5）、把关台 `/reviews/*`（7）、任务队列 `/jobs*`（5）+ `app/worker.py`（`JobWorker`）。
-- 全量测试 `pytest server/tests -q` → **2533 passed**（`test_jobs.py` 366、`test_week1_acceptance.py` 10，其余见周报统计）；`ruff check` / `ruff format --check`、`tools/check_env.py`（12 通过 / 1 警告 / 0 失败）、`python tools/check_links.py`、`.cache/md_check.py` 全部通过；2026-12-31 已按用户要求提交并推送 `origin main`（`0a5b030` 功能提交、`dd1580e` 推送记录提交），工作区干净。
-- 设计基线：需求 v1.5、设计方案 v0.5、路线图 v1.4、架构总览 v0.6、技术路线图 v1.2、V3 契约草案 + AI 契约草案、ADR-0001～0009。
-- 第一周周报：[WEEK1-REPORT-20261231.md](WEEK1-REPORT-20261231.md)（完成项、测试统计、S1 验收标准 10 项对照、遗留问题清单、S2 准备清单、风险与建议）。详细进度见 [STATUS.md](STATUS.md) 交接日志。
-- 最新提交 `dd1580e`（`docs: 记录 S1 第一周推送结果`），其上为 `0a5b030`（`feat(server): S1 第一周开工——服务端骨架、契约、数据库迁移与五组业务 API`）；已推送 `origin main`（`2e02f7f..dd1580e`），`git status --short` 应为干净（硬规则：不自动 commit/push，后续改动需用户明确要求再推送）。仅本地、不入库：`corpus/`、`tools/data_prep/`（V4 数据处理试点产物，含用户资料派生内容/本机路径，已加入 `.gitignore`；不要读 `corpus/` 内容、不要提交进公开仓库）；`docs/architecture/data-preprocessing-v0.1.md` 已脱敏入库（草案）。
+- **2026-12-28：S1 第二周收口（任务卡 [TASK-S1-W2-01](TASK-S1-W2-01.md)，W2-01 全部 done）**。在 35 个 HTTP 操作基础上新增 24 个（合计 **59**）：账户/会话 `/auth/*`（4：register/login/logout/me）、录入管线与资产 `/assets*` `/figures/{id}` `/ingest/*`（14）、教学路径配置 `/teaching-paths*`（6）；迁移 `0004_week2_pipeline` 新增 6 表（`assets`、`figures`、`ingest_batches`、`ingest_pages`、`ingest_items`、`teaching_paths`，共 31 表）；把关台 4 个写路由改用 Bearer 会话，三实体（sources/knowledge_nodes/questions）PATCH 收紧 `status`（带 status → 422，只能走把关台）。
+- 全量测试 `pytest server/tests -q` → **2813 passed**（第一周 2533 + A2 既有测试新增 32 + 第二周新文件 248）；`ruff check` / `ruff format --check`、`tools/check_env.py`、`python tools/check_links.py`、`.cache/md_check.py` 全部通过。**第二周改动未提交、未推送**（硬规则：不自动 commit/push，需用户明确要求）。
+- 真实样板（用户 2026-12-27 指定）：物理选修一第一章 + 第二章——第一章 157 题（2026-12-28 00:16 导入）+ 第二章新增 107 题（00:50 左右按用户“导入新增部分并推送”导入）＝ **264 题** + 5 张题目图像 + 配套 sources 645 / knowledge_nodes 141 / knowledge_edges 139 / audit_logs 264。已用 `tools/import_template/import_entities.py --entities-dir corpus/entities --root corpus --db server/data/q1.db --files-dir server/data/files --rehash` 导入本地个人库（仅本地、gitignore、不入库、不对外分发）；`--rehash` 把两章 264 题的旧口径 content_hash 按现行 D5 口径重算入库（第一章 157 + 第二章 107）。
+- 介绍网页：**v0.4 文案同步（2026-12-28）**——用户指示“更新网页（不大改 UI，无需审核）”，只改路线图引导句、S1 里程碑文字、页脚/徽章版本号；星空 UI/CSS/SVG/布局沿用 v0.1，未重拍效果图；`website/index.html` 与根 `index.html` 同步（SHA-256 `B184C650…63D884`），详见 [website/README.md](../../website/README.md)。
+- 第二周周报：[WEEK2-REPORT.md](WEEK2-REPORT.md)（完成项、交付物、测试统计、S1 验收标准对照、遗留问题、下一步）。第一周周报：[WEEK1-REPORT-20261231.md](WEEK1-REPORT-20261231.md)。详细进度见 [STATUS.md](STATUS.md) 交接日志。
+- 最新提交 `07dc1eb`（`docs: 记录文档全量更新推送结果`），其上 `30b265b`、`dd1580e`、`0a5b030`；已推送 `origin main`。仅本地、不入库：`corpus/`、`tools/data_prep/`（V4 数据处理试点产物，含用户资料派生内容/本机路径，已 gitignore；不要提交进公开仓库）、`server/data/`（本地运行库 `q1.db` 与内容寻址资产 `files/`，已 gitignore）。
 
 ## 5 分钟必读
 
@@ -39,20 +40,32 @@ python tools/check_links.py
 - 依赖清单在 `server/pyproject.toml`；`.\.venv\Scripts\python.exe -m pip install -e "server[dev]"` 已执行（editable 安装 `paimon-notes-server 0.1.0`，依赖均 already satisfied，不重复下载）。
 - 换机器重建：`python -m venv .venv`，再 `.\.venv\Scripts\python.exe -m pip install fastapi uvicorn pytest httpx jsonschema ruff`。
 
-## 下一步：第二周（2027-01-01～01-07）
+## 下一步：第三周（2027-01-08～01-13）
 
-按 [开工计划](PLAN-20261225-正式开工.md) 第 5 节执行；先建第二周任务卡（如 `TASK-S1-W2-01.md`，字段：目标/输入/允许写路径/产出/验收），再按 Implementer → Verifier → Lead 收尾推进：
+按 [开工计划](PLAN-20261225-正式开工.md) 第 6 节执行；先建第三周任务卡（如 `TASK-S1-W3-01.md`，字段：目标/输入/允许写路径/产出/验收），再按 Implementer → Verifier → Lead 收尾推进：
 
-1. **录入管线**：上传/拍照 → 内容寻址存储 → 切题/识别任务（可插拔，先 mock/手动）→ 人工校对 → 打标（知识点/题型/思考方式/难度/来源）→ 提交审核。
-2. **手动录入与编辑接口**；原图/切图/资源文件目录与哈希校验。
-3. **教学路径配置 API 与样板配置**（数学平面向量、物理选必一；物理必修三跳过）。
-4. **样板数据导入模板**（JSON/CSV 字段定义与校验脚本）；用示例数据走通入库→审核→发布。
-5. **账户/会话骨架**：本地开发用户、密码哈希、Bearer 会话；不实现 V3 共享/Agent。建议同步收紧各实体 PATCH 的 `status`（改走把关台）、用 Bearer 会话替换 `X-Actor-Id` 轻量头。
-6. **周末验收**：录入→审核→发布全链路 API 测试通过。
+1. **备份/恢复**：SQLite 单文件 + `server/data/files` 内容寻址目录打包；恢复校验与回滚演练（含 0004 的 assets/figures 引用与 blob 哈希校验）。
+2. **P1 评测脚本/黄金样例骨架**（真实答卷评测待素材）。
+3. **契约测试补齐**：静态 `shared/openapi/q1-server-v1.yaml` 补全 9 组路由（health/capabilities/sources/knowledge/questions/reviews/jobs/auth/ingest/teaching-paths）与统一 422 `ErrorResponse`；`manifest.schema.json` 纳入契约测试。
+4. **S1 验收演练**：示例数据入库→审核→发布→备份→恢复；整理验收报告。
+5. **文档/CHANGELOG 更新**；S2 准备清单（数学平面向量 + 物理动量样板内容与评分细则素材）。
+6. **缓冲与返工修复**；建议优先加固项见 [第二周周报](WEEK2-REPORT.md) 第 5 节：认证覆盖统一（既有 CRUD 写接口要求 Bearer）、仓储层移除 `status` 白名单、真实识别器接入评估（异步 queued job + `JobWorker`）、懒迁移并发、外部坏行兜底、静态 OpenAPI 补全。
 
-建议优先加固项（详见周报第 6 节与各任务卡遗留）：懒迁移并发（`BEGIN IMMEDIATE` 后重读已应用版本 / `deps.get_db` 进程级锁 / `connect()` WAL PRAGMA 重试）；各实体 PATCH 收紧 `status` 并评估 `source` 版次字段与审核版本号显式拆分；外部坏行默认值兜底（`_decode_*_row` 补默认或迁移收紧默认）；静态 `shared/openapi/q1-server-v1.yaml` 补全 5 组业务路由与统一 422 `ErrorResponse`；`schemas/__init__.py`/`repositories/__init__.py` 包级导出补齐；把 Verifier 独立脚本中的并发/500/坏行场景补进正式测试；`sleep(0.02)` 时间断言改可控时钟。
+## 前两周已完成（留作记录）
 
-## 第一周已完成（2026-12-25～12-31，留作记录）
+### 第二周（2026-12-27～28 提前完成，计划窗口 2027-01-01～01-07，任务卡 [TASK-S1-W2-01](TASK-S1-W2-01.md)）
+
+| 子任务 | 完成内容 | 测试 |
+| --- | --- | --- |
+| W2-01-A1 | 账户/会话骨架：scrypt 密码哈希、Bearer 会话（只存 token_hash）、`/auth/*`（register/login/logout/me）、`deps.get_current_user` | test_auth 95 |
+| W2-01-A2 | 把关台 4 写路由改 Bearer；sources/knowledge_nodes/questions PATCH 移除 `status`（422）；既有测试更新 | 既有测试 +32（sources 266 / knowledge 495 / questions 489 / reviews 413） |
+| W2-01-B | 录入管线：内容寻址资产、批次/页面/条目、MockRecognizer 可插拔、PATCH 校对/打标、提交审核（建题 pending_review + 审计）、`make_ingest_handlers` | test_ingest_api 50 |
+| W2-01-C | 教学路径配置 6 路由 + 物理/数学样板 JSON；apply 幂等、审计 | test_teaching_paths 39 |
+| W2-01-D | 导入模板（JSON 纯文本 + 题目图像）、校验脚本、通用导入器（`--rehash` 兼容旧口径）、自建示例包 | test_import_package 57 |
+| W2-01-E | 真实第一章样板本地导入（157 题 + 5 图 + 386 出处 + 71 节点 + 70 边 + 157 审计）；周末验收 7 条；WEEK2-REPORT | test_week2_acceptance 7 |
+| W2-01-V | Verifier 独立复核（见 STATUS 交接日志） | — |
+
+### 第一周（2026-12-25～12-31，留作记录）
 
 | 日期 | 任务卡 | 完成内容 | 测试增量 | Verifier |
 | --- | --- | --- | --- | --- |

@@ -876,7 +876,6 @@ def test_update_models_distinguish_unset_and_explicit_null() -> None:
         "difficulty",
         "description",
         "teaching_path",
-        "status",
         "sources",
     ):
         with pytest.raises(ValidationError):
@@ -885,6 +884,18 @@ def test_update_models_distinguish_unset_and_explicit_null() -> None:
     for forbidden in ("id", "version", "created_at", "updated_at", "unknown"):
         with pytest.raises(ValidationError):
             KnowledgeNodeUpdate.model_validate({forbidden: "x"})
+    # status 是服务端管理的审核状态，已从 PATCH 模型移除：合法枚举值与 null 均被拒绝
+    for status_value in (
+        "draft",
+        "pending_review",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "archived",
+        None,
+    ):
+        with pytest.raises(ValidationError):
+            KnowledgeNodeUpdate.model_validate({"status": status_value})
 
     edge_empty = KnowledgeEdgeUpdate.model_validate({})
     assert edge_empty.model_fields_set == set()
@@ -1349,6 +1360,23 @@ def _patch_node_ok(client: TestClient, node_id: str, patch: dict[str, Any]) -> d
     return data
 
 
+def _set_node_status(client: TestClient, node_id: str, status: str) -> None:
+    """测试夹具：直接 SQL 把知识节点的审核状态置为 ``status``（仅用于准备/验证数据）。
+
+    ``status`` 已从 PATCH 请求模型移除，只能经把关台流转改变；本函数绕开 HTTP 只为在
+    实体测试里快速造出非 ``draft`` 行（如列表过滤所需的 approved/pending_review 行），
+    不改 ``version``/``updated_at`` 等其它列。
+    """
+    conn = connect(client.app.state.settings.db_path)  # type: ignore[attr-defined]
+    try:
+        cursor = conn.execute(
+            "UPDATE knowledge_nodes SET status = ? WHERE id = ?", (status, node_id)
+        )
+        assert cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
 def _ids(items: list[dict[str, Any]]) -> list[str]:
     """提取列表中每个条目的 id。"""
     return [str(item["id"]) for item in items]
@@ -1705,7 +1733,7 @@ _CATALOG_ALL_KEYS: tuple[str, ...] = (
 
 
 def _seed_nodes_catalog(client: TestClient) -> dict[str, dict[str, Any]]:
-    """创建 9 个覆盖各过滤维度的节点，PATCH 审核状态后返回最新节点映射。"""
+    """创建 9 个覆盖各过滤维度的节点，用测试夹具直接 SQL 置部分审核状态后返回最新映射。"""
     root = make_node(
         client,
         name="物理根（测试数据）",
@@ -1784,14 +1812,10 @@ def _seed_nodes_catalog(client: TestClient) -> dict[str, dict[str, Any]]:
             teaching_path="normal",
         ),
     }
-    _patch_node_ok(
-        client, catalog["math_senior_method_skip_approved"]["id"], {"status": "approved"}
-    )
-    _patch_node_ok(client, catalog["physics_senior_kp_skip_approved"]["id"], {"status": "approved"})
-    _patch_node_ok(
-        client,
-        catalog["physics_senior_kp_normal_pending_review"]["id"],
-        {"status": "pending_review"},
+    _set_node_status(client, catalog["math_senior_method_skip_approved"]["id"], "approved")
+    _set_node_status(client, catalog["physics_senior_kp_skip_approved"]["id"], "approved")
+    _set_node_status(
+        client, catalog["physics_senior_kp_normal_pending_review"]["id"], "pending_review"
     )
     for key, node in list(catalog.items()):
         fetched = client.get(f"/api/v1/knowledge-nodes/{node['id']}")
@@ -2165,7 +2189,6 @@ _NODE_FIELD_UPDATES: list[tuple[str, Any]] = [
     ("description", {**_UPDATED_DESCRIPTION, "common_mistakes": ["更新后的易错点"]}),
     ("teaching_path", "pending"),
     ("teaching_path_note", "需先补修（更新后，测试数据）"),
-    ("status", "pending_review"),
     ("sources", ["src_aaa", "src_bbb"]),
 ]
 
@@ -2185,22 +2208,25 @@ _NON_NULLABLE_NODE_PATCH_FIELDS: tuple[str, ...] = (
     "difficulty",
     "description",
     "teaching_path",
-    "status",
     "sources",
 )
 
 
 def test_node_field_update_table_covers_all_updatable_fields() -> None:
-    """逐字段更新表覆盖全部 20 个可更新字段（parent_id 另有父子规则测试覆盖）。"""
+    """逐字段更新表覆盖 PATCH 模型可更新的 19 个字段。
+
+    ``parent_id`` 另有父子规则测试覆盖；``status`` 已从 PATCH 模型移除，只能经把关台流转。
+    """
     fields = [field for field, _ in _NODE_FIELD_UPDATES]
-    assert len(fields) == len(set(fields)) == 20
-    assert set(fields) == set(NODE_UPDATABLE_COLUMNS) - {"parent_id"}
-    assert len(_NON_NULLABLE_NODE_PATCH_FIELDS) == 17
+    assert len(fields) == len(set(fields)) == 19
+    assert set(fields) == set(NODE_UPDATABLE_COLUMNS) - {"parent_id", "status"}
+    assert len(_NON_NULLABLE_NODE_PATCH_FIELDS) == 16
     assert set(_NON_NULLABLE_NODE_PATCH_FIELDS) == set(NODE_UPDATABLE_COLUMNS) - {
         "module",
         "volume",
         "parent_id",
         "teaching_path_note",
+        "status",
     }
 
 
@@ -2327,7 +2353,7 @@ def test_patch_node_non_nullable_field_explicit_null_rejected(
             {"teaching_path": "skip", "description": None}, id="teaching-path-and-description"
         ),
         pytest.param({"key_point": False, "aliases": None}, id="key-point-and-aliases"),
-        pytest.param({"sources": [], "parent_id": None, "status": None}, id="mixed-status-null"),
+        pytest.param({"sources": [], "parent_id": None, "status": None}, id="mixed-status-unknown"),
     ],
 )
 def test_patch_node_mixed_valid_and_non_nullable_null_rejected_atomically(
@@ -2347,6 +2373,11 @@ def test_patch_node_mixed_valid_and_non_nullable_null_rejected_atomically(
         pytest.param({"version": 99}, id="version"),
         pytest.param({"created_at": "2026-12-28T00:00:00Z"}, id="created_at"),
         pytest.param({"updated_at": "2026-12-28T00:00:00Z"}, id="updated_at"),
+        pytest.param({"status": "approved"}, id="status"),
+        pytest.param({"status": None}, id="status-null"),
+        pytest.param(
+            {"name": "合法字段（测试数据）", "status": "approved"}, id="valid-plus-status"
+        ),
         pytest.param({"unknown": 1}, id="unknown"),
         pytest.param({"name": "合法字段（测试数据）", "id": "kn_other"}, id="valid-plus-forbidden"),
     ],
@@ -2388,6 +2419,11 @@ def test_patch_missing_node_returns_404_before_route_level_checks(
     # 模型层校验先于路由层存在性检查：不可空字段显式 null 仍为 422。
     invalid_body = api_client.patch(f"/api/v1/knowledge-nodes/{missing}", json={"name": None})
     _assert_error(invalid_body, 422, "VALIDATION_ERROR")
+    # status 已从 PATCH 模型移除：即使目标不存在也先在模型层 422（不落库、不泄露存在性）
+    for status_patch in ({"status": "approved"}, {"status": None}, {"status": "draft"}):
+        rejected = api_client.patch(f"/api/v1/knowledge-nodes/{missing}", json=status_patch)
+        error = _assert_error(rejected, 422, "VALIDATION_ERROR")
+        assert error["details"] == {}
     assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
 
 
@@ -2405,7 +2441,7 @@ _INVALID_NODE_PATCHES: list[tuple[str, dict[str, Any]]] = [
     ("invalid-node-type", {"node_type": "section"}),
     ("invalid-exam-frequency", {"exam_frequency": "extreme"}),
     ("invalid-teaching-path", {"teaching_path": "skipped"}),
-    ("invalid-status", {"status": "published"}),
+    ("status-unknown-field", {"status": "published"}),
     ("difficulty-zero", {"difficulty": 0}),
     ("difficulty-six", {"difficulty": 6}),
     ("difficulty-string", {"difficulty": "hard"}),
@@ -2495,17 +2531,64 @@ def test_patch_node_replaces_lists_and_description_wholesale(api_client: TestCli
 
 @pytest.mark.parametrize(
     "status",
-    ["draft", "pending_review", "approved", "approved_with_changes", "rejected", "archived"],
+    [
+        "draft",
+        "pending_review",
+        "approved",
+        "approved_with_changes",
+        "rejected",
+        "archived",
+        "published",
+        None,
+    ],
 )
-def test_patch_node_status_accepts_each_review_enum_value(
-    api_client: TestClient, status: str
+def test_patch_node_status_is_rejected_with_422_and_row_unchanged(
+    api_client: TestClient, status: Any
 ) -> None:
+    """PATCH 不再接受 ``status``（合法枚举值/非法值/null 均 422），状态与版本不变、不落库。"""
     created = make_node(api_client)
     assert created["status"] == "draft"
-    updated = _patch_node_ok(api_client, created["id"], {"status": status})
-    assert updated["status"] == status
-    assert updated["version"] == 2
-    assert _ids(_list_nodes(api_client, status=status)["items"]) == [created["id"]]
+    assert created["version"] == 1
+    response = api_client.patch(f"/api/v1/knowledge-nodes/{created['id']}", json={"status": status})
+    error = _assert_error(response, 422, "VALIDATION_ERROR")
+    assert error["details"] == {}
+    after = api_client.get(f"/api/v1/knowledge-nodes/{created['id']}").json()
+    assert after == created
+    assert after["status"] == "draft"
+    assert after["version"] == 1
+
+
+def test_patch_node_status_mixed_with_valid_fields_is_rejected_atomically(
+    api_client: TestClient,
+) -> None:
+    """合法字段与 ``status`` 混传：整个请求 422，合法字段也不落库（状态/版本不变）。"""
+    created = make_node(api_client, **_rich_node_payload())
+    response = api_client.patch(
+        f"/api/v1/knowledge-nodes/{created['id']}",
+        json={"name": "不应写入的名称（测试数据）", "difficulty": 5, "status": "approved"},
+    )
+    error = _assert_error(response, 422, "VALIDATION_ERROR")
+    assert error["details"] == {}
+    assert api_client.get(f"/api/v1/knowledge-nodes/{created['id']}").json() == created
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["draft", "pending_review", "approved", "approved_with_changes", "rejected", "archived"],
+)
+def test_list_nodes_status_filter_accepts_each_review_enum_value(
+    api_client: TestClient, status: str
+) -> None:
+    """列表的 ``status`` 过滤仍接受全部 6 个审核枚举值（状态由测试夹具直接置库）。"""
+    created = make_node(api_client)
+    other = make_node(api_client, name="另一状态节点（测试数据）")
+    _set_node_status(api_client, created["id"], status)
+    # 另一节点置为不同的审核状态，确保过滤结果只命中目标节点
+    _set_node_status(api_client, other["id"], "archived" if status != "archived" else "rejected")
+    listed = _list_nodes(api_client, status=status)
+    assert _ids(listed["items"]) == [created["id"]]
+    assert listed["items"][0]["status"] == status
+    assert other["id"] not in _ids(listed["items"])
 
 
 def test_patch_node_subject_change_is_reflected_in_filters(api_client: TestClient) -> None:

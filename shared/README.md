@@ -69,6 +69,21 @@ AI 5 个 Schema（只有表骨架与契约校验；**无 CRUD/API、无管理后
 - 12 个 Schema 的离线校验见 `server/tests/test_contracts.py`（60 条）；AI 8 表/FTS 校验见 `server/tests/test_db_ai.py`（33 条）；周验收 `server/tests/test_week1_acceptance.py`（10 条）含迁移全量往返 25 表、12 Schema、AI 表骨架与五组业务 API 最小闭环。
 - 未落（后续）：静态 `q1-server-v1.yaml` 的 5 组业务路由与统一 422 `ErrorResponse`（第三周契约补齐）；`question_type`/`rubric` 独立 CRUD API；AI 配置中心/提示词管理/记忆/基线加载（S3）。
 
+### 1.5 第二周新增（2026-12-27～28，S1-W2）
+
+> 第二周未新增 JSON Schema 实体契约（表结构见迁移 `0004_week2_pipeline`）；新增的是导入模板、样板配置与自建示例，均不含用户上传数据。
+
+| 路径 | 内容 |
+| --- | --- |
+| `import-templates/manifest.schema.json` | 导入包清单 `q1-import-v1` 的 JSON Schema：`format_version`、`name`、`subject`、`description?`、`entities`（`sources`/`knowledge_nodes`/`knowledge_edges`/`questions`/`audit_logs` 文件名映射）、`figures?`（`[{figure_id,file,media_type,sha256,size_bytes}]`）。 |
+| `import-templates/README.md` | 导入包格式说明：目录布局（`manifest.json` + `entities/*.jsonl` + `figures.jsonl` + 图像）、六类实体字段定义表（与 `schemas/` 及表 CHECK 一致）、引用闭合、`content_hash` 现行口径、图像规则、错误码、导入器 `--rehash` 语义。 |
+| `import-templates/sample-import/` | 自建示例包：3 出处、4 节点（含章/知识点）、3 关系、3 题（选择/解答/实验，自编短题）、1 张自建 PNG（`figures/ticker-tape-sample.png`）、1 条 figures、`audit_logs.jsonl` 空；供 `tools/import_template/validate_import_package.py` 与 `import_entities.py` 演示与测试。 |
+| `samples/teaching-paths/physics-senior.json` | 高中物理学校教学路径样板（`TeachingPathCreate` 可直接校验）：`人教版 必修第三册` → `skip`（学校教学跳过）、`人教版 选择性必修第一册` → `normal`、`人教版 选择性必修第二册` → `pending`（需先补修必修三）；兼容无空格与 D4 测试口径；说明选必一前置只挂真实需要的必修一/必修二力学与初中光学基础。 |
+| `samples/teaching-paths/math-senior.json` | 高中数学样板：`人教A版必修第二册`/`必修第二册` → `normal`（第六章 平面向量及其应用）。 |
+
+- 工具入口：`tools/import_template/validate_import_package.py <包目录>`（标准库校验，输出 JSON 报告，exit 0/1）；`tools/import_template/import_entities.py --package <包目录> --db <sqlite> --files-dir <资产目录> [--dry-run] [--rehash]`，或 `--entities-dir <dir> --root <dir>`（直接读 `*.jsonl` 实体目录，如 `corpus/entities` + `corpus`）。
+- 真实样板（用户上传数据，仅本地个人库）：`corpus/entities/questions.jsonl` 第一章 157 题（2026-12-28 00:16 导入）+ 第二章新增 107 题（00:50 左右导入）＝ **264 题**、5 张题目图像、sources 645 / knowledge_nodes 141 / knowledge_edges 139 / audit_logs 264；已导入 `server/data/q1.db` 与 `server/data/files`（gitignore，不入库）；导入时 `--rehash` 把旧口径 `content_hash` 按现行 D5 口径重算（第一章 157 + 第二章 107）。**公开仓库不包含该数据的任何内容。**
+
 ## 2. 命名与 `$id` 规则
 
 - JSON Schema 2020-12：`$schema` 固定 `https://json-schema.org/draft/2020-12/schema`；文件名 `<name>.schema.json`；`$id` 固定 `urn:q1:schema:<name>:v1`（`<name>` 与文件名前缀一致），**不写真实域名**。
@@ -112,12 +127,12 @@ python tools/check_links.py
 - 实现侧测试见 `server/tests/` 其余文件：表骨架 `test_db.py` 17、`test_db_business.py` 360、`test_db_ai.py` 33；五组业务 API `test_sources_api.py` 256、`test_knowledge_api.py` 485、`test_questions_api.py` 481、`test_reviews_api.py` 409、`test_jobs.py` 366；周验收 `test_week1_acceptance.py` 10；明细见 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md) 第 3.3 节。
 - 说明：`.venv` 未安装 PyYAML 与 `rfc3339-validator`，因此契约测试只使用标准库 + `pytest` + `jsonschema`；`date-time` 的 `format` 已在 Schema 中声明，但本环境未强制由可选校验器执行。
 
-## 5. 第一周已落 / 后续待落（2026-12-31）
+## 5. 第一、二周已落 / 后续待落（2026-12-28）
 
 - **第一周已落（2026-12-25～12-31，D1～D7）**：12 个 JSON Schema（基础 7 + AI 5）与 `test_contracts.py` 60 条；`q1-server-v1.yaml` 静态骨架（仅 health/capabilities）；服务端迁移 `0001_init`～`0003_ai_skeleton`（25 表）、35 个 HTTP 操作、全量 `2533 passed`。详见 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。
+- **第二周已落（2026-12-27～28，W2-01）**：`import-templates/`（`manifest.schema.json`、README、自建 `sample-import/`）、`samples/teaching-paths/{physics,math}-senior.json`、`tools/import_template/{validate_import_package,import_entities}.py`；服务端迁移 `0004_week2_pipeline`（6 表，共 31 表）、新增 24 个 HTTP 操作（账户/会话 4、录入管线与资产 14、教学路径配置 6，合计 59）、全量 `2813 passed`；真实第一章样板仅本地导入 `server/data/`（不入库）。详见 [第二周周报](../docs/plans/WEEK2-REPORT.md) 与 [第二周任务卡](../docs/plans/TASK-S1-W2-01.md)。
 - **后续待落**：
-  - 第三周（2027-01-08～01-13）：契约测试补齐；静态 `q1-server-v1.yaml` 补全 5 组业务路由（sources/knowledge/questions/reviews/jobs）与统一 422 `ErrorResponse`；`question_type`/`rubric` 等后续实体的 Schema/OpenAPI 按任务卡再落。
-  - 第二周（2027-01-01～01-07，待开工）：服务端录入管线、手动录入与编辑、教学路径配置 API、样板数据导入模板、账户/会话骨架；本目录契约若有新增以届时任务卡为准。
+  - 第三周（2027-01-08～01-13）：契约测试补齐；静态 `q1-server-v1.yaml` 补全 9 组路由（sources/knowledge/questions/reviews/jobs/auth/ingest/teaching-paths + health/capabilities）与统一 422 `ErrorResponse`；`manifest.schema.json` 纳入契约测试；`question_type`/`rubric` 等后续实体的 Schema/OpenAPI 按任务卡再落。
   - 打印协议（ESC/POS 位图分片）、错误码表、事件定义：S1 起按 `/api/v1` 落地，当前未排期到日。
 - 后续实体按任务卡再落 Schema/OpenAPI：`Attempt`/`GradingReport`、`ReviewItem`、`Achievement`、`SelectionList`、`PrintJob`、`LibraryManifest`/`SyncState`、`PersonalOverride`、`ExportPackage`/`ImportJob`/`BackupPackage`、`Share`/`Contribution`、`Printer`、`Agent`/`AgentTask`、`ToolPolicy`/`MemorySettings`/`AIUsageLog`/`AIEvalCase`/`AIEvalResult` 等。
 - 已有 Schema 的破坏性变更须新建版本（新 `$id`/新文件名或版本化路径），不原地改语义；契约未明确字段/枚举先在 README 第 3 节登记。

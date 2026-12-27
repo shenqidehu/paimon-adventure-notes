@@ -17,7 +17,8 @@
   （拒绝 naive 时间）并转为 UTC；JSON 序列化输出 UTC 毫秒字符串。
 
 PATCH 请求用 ``model_fields_set`` 区分“未提供”与“显式 null”：可空字段 ``variation`` 与
-``owner_account_id`` 显式 null 表示清空；其余 17 个不可空字段显式 null 被拒绝（422）。
+``owner_account_id`` 显式 null 表示清空；其余 16 个不可空字段显式 null 被拒绝（422）。
+``status`` 是服务端管理的审核状态，只能经把关台流转，PATCH 传入 ``status`` 即 422。
 时间字段（``created_at``/``updated_at``）为存库的 UTC ISO 8601 毫秒字符串，原样读写。
 """
 
@@ -278,7 +279,6 @@ _QUESTION_NON_NULLABLE_UPDATE_FIELDS: tuple[str, ...] = (
     "difficulty",
     "sources",
     "ai_info",
-    "status",
     "ownership",
     "original_image_refs",
 )
@@ -289,9 +289,10 @@ class QuestionUpdate(_StrictModel):
 
     所有字段可省略（默认 None）；用 ``model_fields_set`` 区分“未提供”与“显式 null”。
     可空字段 ``variation`` 与 ``owner_account_id`` 显式 null 表示清空（``variation: null``
-    清除变式关系；``owner_account_id: null`` 清空归属账号）；其余 17 个不可空字段显式
+    清除变式关系；``owner_account_id: null`` 清空归属账号）；其余 16 个不可空字段显式
     null 被拒绝（422）。``content_hash`` 由服务端在改动哈希输入字段时重算，不可直接提交；
-    不允许 ``id``/``content_hash``/``version``/``created_at``/``updated_at``
+    ``status`` 是服务端管理的审核状态，只能经把关台流转，传入即 422；不允许
+    ``id``/``content_hash``/``status``/``version``/``created_at``/``updated_at``
     （``extra="forbid"`` → 422）。显式提供 ``stem``/``analysis``/``rubric``/``variation``
     （非 null）/``ai_info`` 时同样要求对应子字段齐全（缺任一 422）；省略整个子对象表示
     不修改该字段。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
@@ -312,7 +313,6 @@ class QuestionUpdate(_StrictModel):
     sources: list[NonEmptyItem] | None = None
     variation: Variation | None = None
     ai_info: QuestionAiInfo | None = None
-    status: QuestionStatus | None = None
     ownership: QuestionOwnership | None = None
     owner_account_id: NullableNonEmptyItem = None
     original_image_refs: list[NonEmptyItem] | None = None

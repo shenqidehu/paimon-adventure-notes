@@ -2,8 +2,8 @@
 
 一条命令验证本周交付的关键闭环：
 - health / capabilities（自建实例、不可推送、features 为空）
-- 默认注册表 0001→0003 全量迁移、25 张表（18 业务/AI + app_meta + schema_migrations +
-  memories_fts 虚表 + 4 张影子表）、外键检查、逐次回滚 3/2/1/None 与再次 apply
+- 默认注册表 0001→0004 全量迁移、31 张表（25 张第一周 + 0004 新增 6 张；含 app_meta +
+  schema_migrations + memories_fts 虚表 + 4 张影子表）、外键检查、逐次回滚 4/3/2/1/None 与再次 apply
 - AI 契约 5 个 schema（元校验、$id 命名、无明文 api_key 属性）与 12 个 schema 全量合法
 - AI 表骨架（ai_providers 无 api_key 列、memories 条件约束、memories_fts 中文子串命中、
   memory_settings 默认行、ai_baselines.signature 非空）
@@ -23,6 +23,7 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
+from app.auth import hash_session_token
 from app.db import apply_migrations, connect, rollback_last
 from app.main import create_app
 
@@ -81,6 +82,17 @@ FTS_OBJECTS: frozenset[str] = frozenset(
         "memories_fts_idx",
     }
 )
+#: 第二周迁移 0004_week2_pipeline 新增的 6 张表（录入管线 + 资产 + 教学路径配置）。
+WEEK2_TABLES: frozenset[str] = frozenset(
+    {
+        "assets",
+        "figures",
+        "ingest_batches",
+        "ingest_pages",
+        "ingest_items",
+        "teaching_paths",
+    }
+)
 
 
 @pytest.fixture
@@ -106,18 +118,39 @@ def _table_names(conn: sqlite3.Connection) -> set[str]:
 
 
 def _seed_user(db_path: Path, user_id: str, role: str) -> None:
-    """直接 SQL 插入 users 行（password_hash 仅占位，不含真实密钥）。"""
+    """直接 SQL 插入 users 行及对应的确定性测试会话（password_hash 仅占位，不含真实密钥）。
+
+    会话令牌为 ``test-token-<user_id>``，库中只存其 SHA-256 摘要；``expires_at`` 取远期时间，
+    使该用户可直接以 ``Authorization: Bearer test-token-<user_id>`` 调用把关台写路由。
+    """
     conn = connect(db_path)
     try:
         apply_migrations(conn)
         now = "2026-12-31T00:00:00.000+00:00"
+        token = f"test-token-{user_id}"
         conn.execute(
             "INSERT INTO users (id, username, password_hash, role, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (user_id, user_id, "REPLACE_ME", role, now, now),
         )
+        conn.execute(
+            "INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, revoked_at) "
+            "VALUES (?, ?, ?, ?, ?, NULL)",
+            (
+                f"ses_{user_id}",
+                user_id,
+                hash_session_token(token),
+                "2099-01-01T00:00:00.000+00:00",
+                now,
+            ),
+        )
     finally:
         conn.close()
+
+
+def _bearer(user_id: str) -> dict[str, str]:
+    """返回该测试用户的 Bearer 认证请求头（令牌与 ``_seed_user`` 写入的会话对应）。"""
+    return {"Authorization": f"Bearer test-token-{user_id}"}
 
 
 # ---------------------------------------------------------------------------
@@ -145,20 +178,36 @@ def test_week1_health_and_capabilities(week1_client: TestClient) -> None:
 
 
 def test_week1_migrations_roundtrip(tmp_path: Path) -> None:
+    """默认注册表全量往返：0001→0004（含第二周新增 0004 的 6 张表），逐次回滚再重放。"""
     conn = connect(tmp_path / "roundtrip.db")
     try:
-        assert apply_migrations(conn) == [1, 2, 3]
+        assert apply_migrations(conn) == [1, 2, 3, 4]
         tables = _table_names(conn)
         assert BUSINESS_TABLES <= tables
         assert AI_TABLES <= tables
         assert FTS_OBJECTS <= tables
+        assert WEEK2_TABLES <= tables
         assert {"app_meta", "schema_migrations"} <= tables
-        # 18 业务/AI 表 + app_meta + schema_migrations + memories_fts 虚表 + 4 张影子表
+        # 18 业务/AI 表 + 6 张第二周表 + app_meta + schema_migrations +
+        # memories_fts 虚表 + 4 张影子表
         assert (
-            len(BUSINESS_TABLES | AI_TABLES | FTS_OBJECTS | {"app_meta", "schema_migrations"}) == 25
+            len(
+                BUSINESS_TABLES
+                | AI_TABLES
+                | FTS_OBJECTS
+                | WEEK2_TABLES
+                | {"app_meta", "schema_migrations"}
+            )
+            == 31
         )
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert apply_migrations(conn) == []
+
+        assert rollback_last(conn) == 4
+        tables_after_4 = _table_names(conn)
+        assert not (WEEK2_TABLES & tables_after_4)
+        assert AI_TABLES <= tables_after_4
+        assert BUSINESS_TABLES <= tables_after_4
 
         assert rollback_last(conn) == 3
         tables_after_3 = _table_names(conn)
@@ -176,8 +225,9 @@ def test_week1_migrations_roundtrip(tmp_path: Path) -> None:
         assert "app_meta" not in _table_names(conn)
         assert rollback_last(conn) is None
 
-        assert apply_migrations(conn) == [1, 2, 3]
+        assert apply_migrations(conn) == [1, 2, 3, 4]
         assert AI_TABLES <= _table_names(conn)
+        assert WEEK2_TABLES <= _table_names(conn)
     finally:
         conn.close()
 
@@ -419,13 +469,14 @@ def test_week1_reviews_smoke(week1_client: TestClient, db_path: Path) -> None:
     assert created.status_code == 201, created.text
     source_id = created.json()["id"]
 
-    # 无头 401；member 提交 200；member 越权 decide 403
+    # 缺 Bearer 401；member 提交 200；member 越权 decide 403
     no_actor = week1_client.post(f"/api/v1/reviews/source/{source_id}/submit")
     assert no_actor.status_code == 401
+    assert no_actor.json()["error"]["code"] == "UNAUTHENTICATED"
 
     submitted = week1_client.post(
         f"/api/v1/reviews/source/{source_id}/submit",
-        headers={"X-Actor-Id": "u_member_w1"},
+        headers=_bearer("u_member_w1"),
     )
     assert submitted.status_code == 200, submitted.text
     body = submitted.json()
@@ -437,7 +488,7 @@ def test_week1_reviews_smoke(week1_client: TestClient, db_path: Path) -> None:
     forbidden = week1_client.post(
         f"/api/v1/reviews/source/{source_id}/decide",
         json={"decision": "approved"},
-        headers={"X-Actor-Id": "u_member_w1"},
+        headers=_bearer("u_member_w1"),
     )
     assert forbidden.status_code == 403
     assert forbidden.json()["error"]["code"] == "FORBIDDEN"
@@ -445,7 +496,7 @@ def test_week1_reviews_smoke(week1_client: TestClient, db_path: Path) -> None:
     decided = week1_client.post(
         f"/api/v1/reviews/source/{source_id}/decide",
         json={"decision": "approved", "comment": "周验收通过"},
-        headers={"X-Actor-Id": "u_admin_w1"},
+        headers=_bearer("u_admin_w1"),
     )
     assert decided.status_code == 200, decided.text
     assert decided.json()["status"] == "approved"

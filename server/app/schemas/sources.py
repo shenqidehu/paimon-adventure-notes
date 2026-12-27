@@ -234,7 +234,6 @@ _NON_NULLABLE_UPDATE_FIELDS: tuple[str, ...] = (
     "source_type",
     "name",
     "locator",
-    "status",
     "usage_scope",
     "ai_info",
 )
@@ -245,10 +244,11 @@ class SourceUpdate(_StrictModel):
 
     用 ``model_fields_set`` 区分“未提供”与“显式 null”：``version``/``url``/
     ``retrieved_at``/``reviewed_by``/``license_note`` 显式 null 表示清空该值；
-    ``level``/``source_type``/``name``/``locator``/``status``/``usage_scope``/
-    ``ai_info`` 显式 null 被拒绝（422）。全部字段省略即 ``{}``，由 API 返回
-    400 ``EMPTY_UPDATE``。不允许 ``id``/``entered_by``/``created_at``/
-    ``verification_records``/``updated_at``（``extra="forbid"`` → 422）。
+    ``level``/``source_type``/``name``/``locator``/``usage_scope``/``ai_info`` 显式
+    null 被拒绝（422）。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
+    不允许 ``id``/``entered_by``/``created_at``/``verification_records``/``updated_at``
+    （``extra="forbid"`` → 422）。``status`` 是服务端管理的审核状态，只能经把关台
+    （``/reviews/{target_type}/{target_id}/...``）流转，PATCH 传入 ``status`` 即 422。
     """
 
     level: SourceLevel | None = None
@@ -259,7 +259,6 @@ class SourceUpdate(_StrictModel):
     url: HttpUrlString | None = None
     retrieved_at: DateTimeUTC | None = None
     reviewed_by: str | None = None
-    status: SourceStatus | None = None
     license_note: str | None = None
     usage_scope: UsageScope | None = None
     ai_info: AiInfo | None = None

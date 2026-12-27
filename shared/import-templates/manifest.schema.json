@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:import:manifest:v1",
+  "title": "Q1 导入包清单（manifest.json）",
+  "description": "Q1 导入包（q1-import-v1）的 manifest.json 结构：format_version、name、subject、可选 description、entities（五个实体 JSONL 文件名映射，可选 figures 键，缺省为 figures.jsonl）与可选 figures 图像清单（figure_id、相对包根的文件、media_type、sha256、size_bytes）。路径一律用 / 分隔、相对包根，不得是绝对路径、含反斜杠、空段、. 段或 .. 段。校验脚本 tools/import_template/validate_import_package.py 还校验文件存在性、清单与实际字节的 sha256/size_bytes 一致性，以及各实体 JSONL 的字段/枚举/引用/内容哈希。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "name", "subject", "entities"],
+  "properties": {
+    "format_version": {
+      "const": "q1-import-v1",
+      "description": "导入包格式版本，固定为 q1-import-v1。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "导入包名称（非空字符串）。"
+    },
+    "subject": {
+      "$ref": "#/$defs/subject",
+      "description": "导入包所属学科。"
+    },
+    "description": {
+      "type": "string",
+      "description": "可选说明。"
+    },
+    "entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sources", "knowledge_nodes", "knowledge_edges", "questions", "audit_logs"],
+      "properties": {
+        "sources": {"$ref": "#/$defs/jsonlPath"},
+        "knowledge_nodes": {"$ref": "#/$defs/jsonlPath"},
+        "knowledge_edges": {"$ref": "#/$defs/jsonlPath"},
+        "questions": {"$ref": "#/$defs/jsonlPath"},
+        "audit_logs": {"$ref": "#/$defs/jsonlPath"},
+        "figures": {
+          "$ref": "#/$defs/jsonlPath",
+          "description": "可选；figures.jsonl 相对包根的路径，缺省时读取包根 figures.jsonl（存在才读取）。"
+        }
+      },
+      "description": "实体 JSONL 文件名映射（相对包根）。推荐放在 entities/ 子目录（如 entities/sources.jsonl）；示例包为紧凑布局，直接指向包根下的 sources.jsonl 等。audit_logs.jsonl 可为空文件。"
+    },
+    "figures": {
+      "type": "array",
+      "description": "可选图像清单：列出 figures.jsonl 中各 figure 的图像文件、media_type、sha256 与字节数；给出后校验脚本会与实际文件字节逐一比对，且清单中的 figure_id 必须在 figures.jsonl 中存在。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["figure_id", "file", "media_type", "sha256", "size_bytes"],
+        "properties": {
+          "figure_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "对应 figures.jsonl 的 id。"
+          },
+          "file": {
+            "$ref": "#/$defs/imagePath",
+            "description": "相对包根的图像文件路径，须与 figures.jsonl 的 image_file 一致。"
+          },
+          "media_type": {
+            "enum": ["image/png", "image/jpeg", "image/webp"],
+            "description": "图像 MIME 类型，须与扩展名（.png/.jpg/.jpeg/.webp）匹配。"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256Hex",
+            "description": "图像字节的 SHA-256（64 位小写十六进制）。"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "图像字节数（非空）。"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "subject": {
+      "type": "string",
+      "enum": [
+        "chinese",
+        "math",
+        "english",
+        "physics",
+        "chemistry",
+        "biology",
+        "politics",
+        "history",
+        "geography",
+        "other"
+      ]
+    },
+    "sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "jsonlPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\).+$",
+      "description": "相对包根的 JSONL 路径：用 / 分隔，不得以 / 开头、不得含反斜杠、盘符、空段、. 段或 .. 段，解析后必须仍在包目录内。"
+    },
+    "imagePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\).+$",
+      "description": "相对包根的图像路径：用 / 分隔，不得以 / 开头、不得含反斜杠、盘符、空段、. 段或 .. 段，解析后必须仍在包目录内；扩展名限 .png/.jpg/.jpeg/.webp。"
+    }
+  }
+}

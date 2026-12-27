@@ -209,7 +209,6 @@ _NODE_NON_NULLABLE_UPDATE_FIELDS: tuple[str, ...] = (
     "difficulty",
     "description",
     "teaching_path",
-    "status",
     "sources",
 )
 
@@ -219,9 +218,10 @@ class KnowledgeNodeUpdate(_StrictModel):
 
     所有字段可省略（默认 None）；用 ``model_fields_set`` 区分“未提供”与“显式 null”。
     可空字段 ``module``/``volume``/``parent_id``/``teaching_path_note`` 显式 null 表示
-    清空（``parent_id: null`` 把节点变为根）；其余 17 个不可空字段显式 null 被拒绝（422）。
+    清空（``parent_id: null`` 把节点变为根）；其余 16 个不可空字段显式 null 被拒绝（422）。
     不允许 ``id``/``version``/``created_at``/``updated_at``（``extra="forbid"`` → 422）。
-    全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
+    ``status`` 是服务端管理的审核状态，只能经把关台（``/reviews/{target_type}/{target_id}/...``）
+    流转，PATCH 传入 ``status`` 即 422。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
     """
 
     name: NonEmptyItem | None = None
@@ -243,7 +243,6 @@ class KnowledgeNodeUpdate(_StrictModel):
     description: NodeDescription | None = None
     teaching_path: TeachingPath | None = None
     teaching_path_note: str | None = None
-    status: NodeStatus | None = None
     sources: list[NonEmptyItem] | None = None
 
     @model_validator(mode="after")

@@ -11,12 +11,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
 from app.api import (
+    auth_router,
     health_router,
+    ingest_router,
     jobs_router,
     knowledge_router,
     questions_router,
     reviews_router,
     sources_router,
+    teaching_paths_router,
 )
 from app.config import Settings, load_settings
 from app.errors import AppError
@@ -92,8 +95,9 @@ def create_app() -> FastAPI:
     后新建 app 即可生效，已经创建的 app 保持自己的配置不变。
 
     S1 注册 ``/api/v1/health``、``/api/v1/capabilities``、出处簿（sources）、知识库
-    （knowledge-nodes / knowledge-edges）、题库（questions）、把关台（reviews）与任务队列
-    （jobs）路由；不注册 V3 其他功能路由。
+    （knowledge-nodes / knowledge-edges）、题库（questions）、把关台（reviews）、任务队列
+    （jobs）、账户/会话（auth）、录入管线与资产（ingest）与教学路径配置（teaching-paths）
+    路由；不注册 V3 其他功能路由。
     """
     settings: Settings = load_settings()
     application = FastAPI(
@@ -108,6 +112,9 @@ def create_app() -> FastAPI:
     application.include_router(questions_router, prefix=API_V1_PREFIX)
     application.include_router(reviews_router, prefix=API_V1_PREFIX)
     application.include_router(jobs_router, prefix=API_V1_PREFIX)
+    application.include_router(auth_router, prefix=API_V1_PREFIX)
+    application.include_router(ingest_router, prefix=API_V1_PREFIX)
+    application.include_router(teaching_paths_router, prefix=API_V1_PREFIX)
     application.add_exception_handler(AppError, _app_exception_handler)
     application.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     application.add_exception_handler(RequestValidationError, _validation_exception_handler)

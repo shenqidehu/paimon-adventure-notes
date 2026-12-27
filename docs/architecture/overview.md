@@ -156,7 +156,7 @@ S1 第一周（2026-12-25～2026-12-31）D1～D7 全部 done，已推送 `origin
 | 备份/恢复演练、P1 评测脚本/黄金样例、契约测试补齐（静态 OpenAPI 补全 5 组业务路由与统一 422 `ErrorResponse`） | 未实现 | 第三周（2027-01-08～01-13） |
 | AI 配置/提示词/记忆/项目级基线 | 仅契约与表骨架 | 5 个 AI Schema（`ai_provider_config`、`model_route`、`prompt_template`、`memory_item`、`ai_baseline_package`）+ 8 表（`ai_providers`、`ai_model_routes`、`prompt_templates`、`prompt_versions`、`memories`、`memory_settings`、`ai_baselines`、`ai_usage_logs`）+ `memories_fts` FTS5 trigram；无完整后台/API/自动提取，未装 Mem0/LangMem；S3 起实现基础能力 |
 | Android `android/`、Windows 控制中心 `desktop/`、固件 `firmware/` | 未实现 | 仍为占位 README；UI 须先过效果图审批 |
-| 介绍网页（`website/`、`index.html`） | 网页未改 | 保持 v0.3 文案（星空 UI 沿用 v0.1）；S1 第一周未改网页 |
+| 介绍网页（`website/`、`index.html`） | 网页未改（第一周） | 保持 v0.3 文案（星空 UI 沿用 v0.1）；S1 第一周未改网页；2026-12-28 第二周收口后按用户指示同步为 **v0.4 文案**（只改文字节点，星空 UI/CSS/SVG/布局沿用 v0.1，未重拍效果图），`website/index.html` 与根 `index.html` 同步 |
 | 主库数据包、自建服务端导出导入、共享、问派蒙、客户端 Agent、打印机控制 | 未实现 | V3 各阶段（V3.1～V3.4）；打印机硬件 2027-01-25 后 |
 
 **遗留问题（S1 第一周登记，不阻塞收口；详见周报第 6 节与各任务卡第 2/3 节）**

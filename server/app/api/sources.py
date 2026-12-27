@@ -150,6 +150,10 @@ def update_source(
     ``BEGIN IMMEDIATE`` 事务内重新读取现有行、合并 patch、按合并后的完整状态校验许可
     （不满足 422 ``USAGE_SCOPE_NOT_ALLOWED``，事务回滚、数据不变）、写入并回读。
     校验与写入同处一个写事务，不基于调用方先前读到的旧快照判定许可。
+
+    ``status`` 是服务端管理的审核状态，不能通过 PATCH 修改（模型层 ``extra="forbid"``
+    → 422 ``VALIDATION_ERROR``，不落库）；它只能经把关台流转改变，因此合并结果里的
+    ``status`` 恒为当前行由把关台流转得到的值，``usage_scope=global`` 的许可校验仍以它为准。
     """
     existing = repo.get_source(db, source_id)
     if existing is None:

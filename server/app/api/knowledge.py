@@ -240,6 +240,9 @@ def update_knowledge_node(
     ``EMPTY_UPDATE``）→ 在单个 ``BEGIN IMMEDIATE`` 事务内重新读取当前行、合并 patch、
     仅当显式提供 ``parent_id`` 时校验新父节点（不存在 404、自父 422 ``SELF_PARENT``、
     环 422 ``PARENT_CYCLE``）、写入并回读；校验失败整体回滚、数据不变。
+
+    ``status`` 是服务端管理的审核状态，不能通过 PATCH 修改（模型层 ``extra="forbid"``
+    → 422 ``VALIDATION_ERROR``，不落库），只能经把关台流转改变。
     """
     existing = repo.get_node(db, node_id)
     if existing is None:

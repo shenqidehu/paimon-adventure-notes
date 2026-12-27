@@ -1,14 +1,18 @@
-"""FastAPI 依赖：每请求一个 SQLite 连接（懒迁移，请求结束关闭）。"""
+"""FastAPI 依赖：每请求一个 SQLite 连接（懒迁移，请求结束关闭）与 Bearer 会话认证。"""
 
 from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 
+from app.auth import extract_bearer_token
 from app.config import Settings
 from app.db import apply_migrations, connect
+from app.errors import UnauthorizedError
+from app.repositories.auth import resolve_session
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:
@@ -41,3 +45,40 @@ def get_db(request: Request) -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+#: 未认证统一文案（缺失/格式错误/未知/已撤销/已过期的 Bearer 凭证都用它，不区分原因）。
+_UNAUTHENTICATED_MESSAGE = "Authentication required"
+
+
+def get_current_user(
+    request: Request,
+    db: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> dict[str, object]:
+    """认证依赖：解析 ``Authorization: Bearer <token>`` 并返回当前登录用户。
+
+    规则：scheme ``Bearer`` 大小写不敏感；token 去除首尾空白；缺失、非 Bearer、
+    空白/伪造/已撤销/已过期令牌一律抛 :class:`app.errors.UnauthorizedError`
+    （401 ``UNAUTHENTICATED``，``details={}``，不回显 token 或请求头原文）。
+    解析与校验委托 :func:`app.auth.extract_bearer_token` 与
+    :func:`app.repositories.auth.resolve_session`；数据库连接复用 :func:`get_db`
+    （FastAPI 依赖缓存保证同一请求内只建立一次连接）。
+
+    参数:
+        request: 当前请求，用于读取 ``Authorization`` 头。
+        db: 每请求一个的 SQLite 连接（``Annotated[..., Depends(get_db)]``，与仓库其余
+            路由同风格；直接调用时传 ``sqlite3.Connection`` 即可）。
+
+    返回:
+        ``{"id", "username", "role", "display_name", "created_at"}``。
+
+    异常:
+        :class:`app.errors.UnauthorizedError`：认证失败（401 ``UNAUTHENTICATED``）。
+    """
+    token = extract_bearer_token(request.headers.get("authorization"))
+    if token is None:
+        raise UnauthorizedError("UNAUTHENTICATED", _UNAUTHENTICATED_MESSAGE)
+    user = resolve_session(db, token)
+    if user is None:
+        raise UnauthorizedError("UNAUTHENTICATED", _UNAUTHENTICATED_MESSAGE)
+    return user

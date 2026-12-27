@@ -6,6 +6,12 @@
   自建实例（``self_hosted``）无论怎样设置都强制为 ``False``。
 - ``Q1_DB_PATH``：SQLite 主库路径，默认 ``<仓库根>/server/data/q1.db``；
   相对路径按仓库根解析，绝对路径原样保留。
+- ``Q1_FILES_DIR``：内容寻址文件目录根，默认 ``<仓库根>/server/data/files``；
+  相对路径按仓库根解析，绝对路径原样保留。只有实际上传/落盘时才会创建子目录。
+- ``Q1_MAX_UPLOAD_BYTES``：单个上传文件的最大字节数，默认 ``20971520``（20 MiB），
+  允许范围 1..104857600（100 MiB）。
+- ``Q1_SESSION_TTL_HOURS``：登录会话有效期（小时），默认 ``720``（30 天），
+  允许范围 1..8760。
 """
 
 from __future__ import annotations
@@ -21,6 +27,11 @@ REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 DEFAULT_INSTANCE_ROLE: str = "self_hosted"
 INSTANCE_ROLES: tuple[str, ...] = ("self_hosted", "official")
 DEFAULT_DB_PATH: Path = REPO_ROOT / "server" / "data" / "q1.db"
+DEFAULT_FILES_DIR: Path = REPO_ROOT / "server" / "data" / "files"
+DEFAULT_MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
+MAX_UPLOAD_BYTES_CEILING: int = 100 * 1024 * 1024
+DEFAULT_SESSION_TTL_HOURS: int = 720
+SESSION_TTL_HOURS_CEILING: int = 8760
 
 TRUE_VALUES: frozenset[str] = frozenset({"true", "1", "yes"})
 FALSE_VALUES: frozenset[str] = frozenset({"false", "0", "no"})
@@ -40,6 +51,9 @@ class Settings:
     instance_role: str = DEFAULT_INSTANCE_ROLE
     upstream_publish: bool = False
     db_path: Path = DEFAULT_DB_PATH
+    files_dir: Path = DEFAULT_FILES_DIR
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
+    session_ttl_hours: int = DEFAULT_SESSION_TTL_HOURS
 
 
 def _parse_bool(raw: str, env_name: str) -> bool:
@@ -61,14 +75,27 @@ def _parse_instance_role(raw: str) -> str:
     return raw
 
 
-def _resolve_db_path(raw: str | None) -> Path:
-    """解析数据库路径：未设置或空白用默认值，相对路径相对仓库根，绝对路径原样保留。"""
+def _resolve_path(raw: str | None, default: Path) -> Path:
+    """解析路径型配置：未设置或空白用默认值，相对路径相对仓库根，绝对路径原样保留。"""
     if raw is None or raw.strip() == "":
-        return DEFAULT_DB_PATH
+        return default
     candidate = Path(raw)
     if candidate.is_absolute():
         return candidate
     return REPO_ROOT / candidate
+
+
+def _parse_int_in_range(raw: str | None, env_name: str, default: int, ceiling: int) -> int:
+    """解析整型配置：未设置或空白用默认值；必须是 1..ceiling 的十进制整数。"""
+    if raw is None or raw.strip() == "":
+        return default
+    text = raw.strip()
+    if not text.isdigit():
+        raise ConfigError(f"环境变量 {env_name} 的值非法；允许值：1..{ceiling} 的整数")
+    value = int(text)
+    if value < 1 or value > ceiling:
+        raise ConfigError(f"环境变量 {env_name} 的值非法；允许值：1..{ceiling} 的整数")
+    return value
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -88,8 +115,28 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     )
     # 只有 official 且显式配置为真才允许推送；自建实例恒为 False。
     upstream_publish = role == "official" and publish_requested
-    db_path = _resolve_db_path(source.get("Q1_DB_PATH"))
-    return Settings(instance_role=role, upstream_publish=upstream_publish, db_path=db_path)
+    db_path = _resolve_path(source.get("Q1_DB_PATH"), DEFAULT_DB_PATH)
+    files_dir = _resolve_path(source.get("Q1_FILES_DIR"), DEFAULT_FILES_DIR)
+    max_upload_bytes = _parse_int_in_range(
+        source.get("Q1_MAX_UPLOAD_BYTES"),
+        "Q1_MAX_UPLOAD_BYTES",
+        DEFAULT_MAX_UPLOAD_BYTES,
+        MAX_UPLOAD_BYTES_CEILING,
+    )
+    session_ttl_hours = _parse_int_in_range(
+        source.get("Q1_SESSION_TTL_HOURS"),
+        "Q1_SESSION_TTL_HOURS",
+        DEFAULT_SESSION_TTL_HOURS,
+        SESSION_TTL_HOURS_CEILING,
+    )
+    return Settings(
+        instance_role=role,
+        upstream_publish=upstream_publish,
+        db_path=db_path,
+        files_dir=files_dir,
+        max_upload_bytes=max_upload_bytes,
+        session_ttl_hours=session_ttl_hours,
+    )
 
 
 def get_settings() -> Settings:

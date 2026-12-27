@@ -19,10 +19,12 @@
 ``approved|approved_with_changes`` → ``archived``；``withdraw`` 为 ``pending_review`` →
 ``draft``。其余 409 ``INVALID_STATUS_TRANSITION``。
 
-所有写路由要求请求头 ``X-Actor-Id``（轻量身份：查 ``users`` 表；本卡不做登录/会话）；
-读路由不要求身份。错误 ``message`` 均为稳定英文短句，不回显 actor id、SQL 或内部细节。
-静态路径（``/audit-logs``、``/audit-logs/{log_id}``、``/pending``）先于带路径参数的写路由
-注册，避免被 ``/{target_type}/...`` 模式误匹配。
+所有写路由要求已认证用户：``Authorization: Bearer <token>`` 由
+:func:`app.deps.get_current_user` 解析并校验会话，缺失/无效凭证 → 401
+``UNAUTHENTICATED``；流转的 ``actor_id`` 取当前登录用户的 ``users.id``。读路由不要求
+身份（不读取 ``Authorization``，带无效凭证也不报错）。错误 ``message`` 均为稳定英文短句，
+不回显 actor id、token、SQL 或内部细节。静态路径（``/audit-logs``、``/audit-logs/{log_id}``、
+``/pending``）先于带路径参数的写路由注册，避免被 ``/{target_type}/...`` 模式误匹配。
 """
 
 from __future__ import annotations
@@ -30,9 +32,9 @@ from __future__ import annotations
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Query
 
-from app.deps import get_db
+from app.deps import get_current_user, get_db
 from app.errors import NotFoundError
 from app.repositories import reviews as repo
 from app.schemas.reviews import (
@@ -47,9 +49,6 @@ from app.schemas.reviews import (
 )
 
 router = APIRouter(tags=["reviews"])
-
-#: 轻量身份请求头：缺失/空白 → 401 ``UNAUTHENTICATED``；未知账号 → 401 ``UNKNOWN_ACTOR``。
-ActorIdHeader = Annotated[str | None, Header(alias="X-Actor-Id")]
 
 _AUDIT_LOG_NOT_FOUND_MESSAGE = "Audit log not found"
 
@@ -109,7 +108,7 @@ def list_pending(
     limit: Annotated[int, Query(ge=1, le=200, description="每页条数（1..200，默认 50）")] = 50,
     cursor: Annotated[str | None, Query(description="上一页返回的 next_cursor")] = None,
 ) -> PendingListOut:
-    """列出待审（``pending_review``）目标；读路由不要求 ``X-Actor-Id``。
+    """列出待审（``pending_review``）目标；读路由不要求身份（不读取 ``Authorization``）。
 
     - 给定 ``target_type``：只查该表，按 ``target_id`` 升序；``cursor``/``next_cursor``
       为上一页最后一项的 ``target_id``。非法 ``target_type`` → 422
@@ -130,7 +129,7 @@ def _run_transition(
     db: sqlite3.Connection,
     target_type: str,
     target_id: str,
-    actor_id: str | None,
+    actor_id: str,
     action: repo.ReviewAction,
     *,
     decision: str | None = None,
@@ -158,17 +157,18 @@ def submit_review(
     target_type: str,
     target_id: str,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    actor_id: ActorIdHeader = None,
+    user: Annotated[dict[str, object], Depends(get_current_user)],
 ) -> ReviewActionOut:
     """提交审核（200）：``draft``/``rejected``/``archived`` → ``pending_review``。
 
-    ``member`` 与 ``admin`` 均可提交；未知 ``target_type`` → 422
-    ``INVALID_REVIEW_TARGET_TYPE``；缺少/空白/未知 ``X-Actor-Id`` → 401；目标不存在 →
-    404 ``REVIEW_TARGET_NOT_FOUND``；其余状态 → 409 ``INVALID_STATUS_TRANSITION``
-    （``details={"from": 当前, "to": "pending_review"}``）。成功时 ``version`` 自增并写入
-    一条 ``action="submit_review"``、``decision="pending"`` 的审计记录。
+    写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；``member`` 与 ``admin``
+    均可提交，审计 ``submitted_by`` 记当前登录用户的 ``users.id``；未知 ``target_type``
+    → 422 ``INVALID_REVIEW_TARGET_TYPE``；目标不存在 → 404 ``REVIEW_TARGET_NOT_FOUND``；
+    其余状态 → 409 ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to":
+    "pending_review"}``）。成功时 ``version`` 自增并写入一条 ``action="submit_review"``、
+    ``decision="pending"`` 的审计记录。
     """
-    return _run_transition(db, target_type, target_id, actor_id, "submit")
+    return _run_transition(db, target_type, target_id, str(user["id"]), "submit")
 
 
 @router.post(
@@ -181,11 +181,12 @@ def decide_review(
     target_id: str,
     body: ReviewDecideRequest,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    actor_id: ActorIdHeader = None,
+    user: Annotated[dict[str, object], Depends(get_current_user)],
 ) -> ReviewActionOut:
     """审核决定（200）：仅 ``admin``；仅 ``pending_review`` → ``decision`` 三选一。
 
-    ``member`` → 403 ``FORBIDDEN``；审核人等于最近一次提交人 → 403
+    写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；``member`` → 403
+    ``FORBIDDEN``；审核人等于最近一次提交人 → 403
     ``SELF_REVIEW_FORBIDDEN``（admin 也不能审自己提交的条目；无提交记录时不判自审）；
     目标不存在 → 404 ``REVIEW_TARGET_NOT_FOUND``；非 ``pending_review`` → 409
     ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": decision}``）。请求体
@@ -196,7 +197,7 @@ def decide_review(
         db,
         target_type,
         target_id,
-        actor_id,
+        str(user["id"]),
         "decide",
         decision=body.decision.value,
         comment=body.comment,
@@ -212,16 +213,17 @@ def archive_review(
     target_type: str,
     target_id: str,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    actor_id: ActorIdHeader = None,
+    user: Annotated[dict[str, object], Depends(get_current_user)],
 ) -> ReviewActionOut:
     """下架（200）：仅 ``admin``；``approved``/``approved_with_changes`` → ``archived``。
 
-    ``archive`` 不要求审核人与提交人不同（下架可由任意 admin 执行）；``member`` → 403
+    写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；``archive`` 不要求
+    审核人与提交人不同（下架可由任意 admin 执行）；``member`` → 403
     ``FORBIDDEN``；非 ``approved``/``approved_with_changes`` → 409
     ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": "archived"}``）。审计
     ``action="archive"``、``decision="archived"``、``reviewed_by`` 为 actor。
     """
-    return _run_transition(db, target_type, target_id, actor_id, "archive")
+    return _run_transition(db, target_type, target_id, str(user["id"]), "archive")
 
 
 @router.post(
@@ -233,16 +235,17 @@ def withdraw_review(
     target_type: str,
     target_id: str,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    actor_id: ActorIdHeader = None,
+    user: Annotated[dict[str, object], Depends(get_current_user)],
 ) -> ReviewActionOut:
     """撤回（200）：仅 ``pending_review`` → ``draft``；提交者本人或 ``admin`` 可撤回。
 
-    非提交人且非 admin → 403 ``FORBIDDEN``；目标不存在 → 404；非 ``pending_review`` →
-    409 ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": "draft"}``）。审计
-    ``action="withdraw"``、``decision="not_applicable"``、``submitted_by`` 为 actor、
-    ``reviewed_by=null``。
+    写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；非提交人且非 admin →
+    403 ``FORBIDDEN``；目标不存在 → 404；非 ``pending_review`` → 409
+    ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": "draft"}``）。审计
+    ``action="withdraw"``、``decision="not_applicable"``、``submitted_by`` 为当前登录
+    用户的 ``users.id``、``reviewed_by=null``。
     """
-    return _run_transition(db, target_type, target_id, actor_id, "withdraw")
+    return _run_transition(db, target_type, target_id, str(user["id"]), "withdraw")
 
 
 __all__ = ["router"]

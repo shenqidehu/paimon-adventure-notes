@@ -223,7 +223,8 @@ def update_question(
     ``INVALID_VARIATION``、父题不存在 404、自引用 422 ``SELF_VARIATION``、多级环 422
     ``VARIATION_CYCLE``）；``variation: null`` 清除变式关系，``owner_account_id: null``
     清空归属账号。不可空字段显式 null、服务端管理字段（``id``/``content_hash``/``version``/
-    ``created_at``/``updated_at``）由模型层拒绝（422）。显式提供 ``stem``/``analysis``/
+    ``status``/``created_at``/``updated_at``）由模型层拒绝（422）；其中 ``status`` 只能
+    经把关台流转改变。显式提供 ``stem``/``analysis``/
     ``rubric``/``variation``（非 null）/``ai_info`` 时须给全 Schema required 子字段
     （缺任一由模型层 422，数据不变）；省略整个子对象表示不修改该字段。
     """
