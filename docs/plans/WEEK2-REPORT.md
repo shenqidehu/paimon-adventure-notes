@@ -8,7 +8,7 @@
 - 用户 2026-12-27 指示“开工第二周，样板文件暂为物理选修一第一章，已存至题库”“样板文件格式为 JSON 的纯文本和题目图像”，指定样板文件 `corpus/entities/questions.jsonl`（157 题）＋配套 `sources/knowledge_nodes/knowledge_edges/audit_logs/figures.jsonl` 与 5 张题目图像。
 - 第二周六件事全部落盘并通过离线测试：① 录入管线；② 手动录入与编辑、内容寻址资源目录与哈希校验；③ 教学路径配置 API 与物理/数学样板；④ 导入模板（JSON 纯文本 + 题目图像）、校验脚本、通用导入器与自建示例包；⑤ 账户/会话骨架（scrypt 密码哈希、Bearer 会话、把关台换 Bearer、三实体 PATCH 收紧 `status`）；⑥ 周末全链路验收测试 7 条。
 - 真实样板已导入本地个人库（`server/data/q1.db` 与 `server/data/files`，均 gitignore、不入库、不对外分发）：第一章 157 题（2026-12-28 00:16 本地）→ 第二章新增 107 题（2026-12-28 00:50 左右，用户指示“导入新增部分并推送”），两章合计 **264 题**、141 知识节点、139 条关系、645 条出处、264 条审计、5 张题目图像（5 个内容寻址资产）。**未进入公开仓库**。
-- 全量测试：`pytest server/tests -q` → **2813 passed**（第一周 2533 + 第二周新增 280）；`ruff check` 与 `ruff format --check` 通过；`tools/check_env.py`、`tools/check_links.py`、`.cache/md_check.py` 通过。未创建 commit/push。
+- 全量测试：`pytest server/tests -q` → **2813 passed**（第一周 2533 + 第二周新增 280）；`ruff check` 与 `ruff format --check` 通过；`tools/check_env.py`、`tools/check_links.py`、`.cache/md_check.py` 通过。第二周收口时未创建 commit/push；随后按用户 2026-12-28 指示“导入新增部分并推送，记得更新网页”提交推送 `0854808`（含第二章 107 题导入记录与网页 v0.4 文案同步）。
 
 ## 2. 完成项
 
