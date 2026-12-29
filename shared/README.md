@@ -84,6 +84,14 @@ AI 5 个 Schema（只有表骨架与契约校验；**无 CRUD/API、无管理后
 - 工具入口：`tools/import_template/validate_import_package.py <包目录>`（标准库校验，输出 JSON 报告，exit 0/1）；`tools/import_template/import_entities.py --package <包目录> --db <sqlite> --files-dir <资产目录> [--dry-run] [--rehash]`，或 `--entities-dir <dir> --root <dir>`（直接读 `*.jsonl` 实体目录，如 `corpus/entities` + `corpus`）。
 - 真实样板（用户上传数据，仅本地个人库）：`corpus/entities/questions.jsonl` 第一章 157 题（2026-12-28 00:16 导入）+ 第二章新增 107 题（00:50 左右导入）＝ **264 题**、5 张题目图像、sources 645 / knowledge_nodes 141 / knowledge_edges 139 / audit_logs 264；已导入 `server/data/q1.db` 与 `server/data/files`（gitignore，不入库）；导入时 `--rehash` 把旧口径 `content_hash` 按现行 D5 口径重算（第一章 157 + 第二章 107）。**公开仓库不包含该数据的任何内容。**
 
+### 1.6 第三周补齐（2026-12-29，S1-W3）
+
+- `openapi/q1-server-v1.yaml`：静态 OpenAPI 3.1.0 补齐为 **41 paths / 59 operations / 102 schemas + 1 response（NotFound）**（与运行时 `create_app().openapi()` 的 paths×methods、operationId、tags 一致；9 组路由 health/capabilities、sources、knowledge、questions、reviews、jobs、auth、ingest、teaching-paths）；**55 个 422 全部引用 `#/components/schemas/ErrorResponse`**（`error:{code,message,details}`），移除 `HTTPValidationError`/`ValidationError`；`tools/gen_openapi.py` 可重生成，`--check` 幂等（路由变更后需重跑）；测试 `test_week3_contracts.py` 31 条 + 既有 `test_contracts.py` 60 条。
+- `import-templates/manifest.schema.json` 纳入契约测试（元校验 + 示例包 manifest 通过 + 15 个坏 manifest 被拒）。
+- `contracts-v3.md` 顶部“实现状态（2026-12-29）”注记（S1 已实现/未实现；草案 §0～§8 正文未改）。
+- `samples/eval-p1/`：P1 评测黄金样例骨架（README、`cases.jsonl` 3 个自建 case/5 题、`predictions-mock.jsonl`、`predictions-imperfect.jsonl`）；`tools/eval_p1.py`（8 项指标 `cut_count_exact`/`cut_match`/`stem_similarity`/`stem_exact`/`latex_exact`/`answer_exact`/`handwriting_exact`/`erased_exact`、`overall` macro 平均、`latency_ms`/`tokens`、`thresholds`/`passed`、errors、报告不回显原文、`--self-check`）；测试 `test_eval_p1.py` 26 条。真实 OCR/多模态素材待用户提供并脱敏。
+- 说明：`GET /api/v1/assets/{asset_id}/content` 运行时 OpenAPI 自动 200 为 `application/json` + 空 schema（实际响应为二进制 Response）；静态与运行时一致沿用，后续可在路由层补 `response_class`。
+
 ## 2. 命名与 `$id` 规则
 
 - JSON Schema 2020-12：`$schema` 固定 `https://json-schema.org/draft/2020-12/schema`；文件名 `<name>.schema.json`；`$id` 固定 `urn:q1:schema:<name>:v1`（`<name>` 与文件名前缀一致），**不写真实域名**。
@@ -131,9 +139,11 @@ python tools/check_links.py
 
 - **第一周已落（2026-12-25～12-31，D1～D7）**：12 个 JSON Schema（基础 7 + AI 5）与 `test_contracts.py` 60 条；`q1-server-v1.yaml` 静态骨架（仅 health/capabilities）；服务端迁移 `0001_init`～`0003_ai_skeleton`（25 表）、35 个 HTTP 操作、全量 `2533 passed`。详见 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。
 - **第二周已落（2026-12-27～28，W2-01）**：`import-templates/`（`manifest.schema.json`、README、自建 `sample-import/`）、`samples/teaching-paths/{physics,math}-senior.json`、`tools/import_template/{validate_import_package,import_entities}.py`；服务端迁移 `0004_week2_pipeline`（6 表，共 31 表）、新增 24 个 HTTP 操作（账户/会话 4、录入管线与资产 14、教学路径配置 6，合计 59）、全量 `2813 passed`；真实第一章样板仅本地导入 `server/data/`（不入库）。详见 [第二周周报](../docs/plans/WEEK2-REPORT.md) 与 [第二周任务卡](../docs/plans/TASK-S1-W2-01.md)。
+- **第三周已落（2026-12-29，W3-01）**：静态 `openapi/q1-server-v1.yaml` 补齐 41 paths / 59 operations / 102 schemas + 1 response（NotFound） + 55 个 422 统一 `ErrorResponse`（`tools/gen_openapi.py --check` 幂等）；`import-templates/manifest.schema.json` 纳入契约测试；`contracts-v3.md` 顶部实现状态注记；`samples/eval-p1/` P1 评测黄金样例骨架 + `tools/eval_p1.py`；`test_week3_contracts.py` 31 条 + `test_eval_p1.py` 26 条；全量 `2894 passed`。详见 [S1 验收报告](../docs/plans/S1-ACCEPTANCE-REPORT.md)。
 - **后续待落**：
-  - 第三周（2027-01-08～01-13）：契约测试补齐；静态 `q1-server-v1.yaml` 补全 9 组路由（sources/knowledge/questions/reviews/jobs/auth/ingest/teaching-paths + health/capabilities）与统一 422 `ErrorResponse`；`manifest.schema.json` 纳入契约测试；`question_type`/`rubric` 等后续实体的 Schema/OpenAPI 按任务卡再落。
+  - S2 样板内容与全链路（数学平面向量 + 物理选必一全册评分细则/题型卡/后续章节；见 [S2 准备清单](../docs/plans/S2-PREP.md)）；真实 OCR/多模态 P1 评测素材待用户提供并脱敏。
   - 打印协议（ESC/POS 位图分片）、错误码表、事件定义：S1 起按 `/api/v1` 落地，当前未排期到日。
+  - 静态 OpenAPI 为运行时生成：后续路由变更后需重跑 `tools/gen_openapi.py`；`question_type`/`rubric` 等后续实体的 Schema/OpenAPI 按任务卡再落。
 - 后续实体按任务卡再落 Schema/OpenAPI：`Attempt`/`GradingReport`、`ReviewItem`、`Achievement`、`SelectionList`、`PrintJob`、`LibraryManifest`/`SyncState`、`PersonalOverride`、`ExportPackage`/`ImportJob`/`BackupPackage`、`Share`/`Contribution`、`Printer`、`Agent`/`AgentTask`、`ToolPolicy`/`MemorySettings`/`AIUsageLog`/`AIEvalCase`/`AIEvalResult` 等。
 - 已有 Schema 的破坏性变更须新建版本（新 `$id`/新文件名或版本化路径），不原地改语义；契约未明确字段/枚举先在 README 第 3 节登记。
 

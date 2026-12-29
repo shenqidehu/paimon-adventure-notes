@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概念稿 D「星尘极简」· 派蒙的冒险笔记 UI 概念</title>
+<style>
+:root{
+  --bg-0:#050817; --bg-1:#081129; --bg-2:#0a1634;
+  --glow-a:rgba(48,84,190,.55); --glow-b:rgba(103,66,190,.42); --glow-c:rgba(26,92,160,.35);
+  --ink:#eef3ff; --ink-2:#c8d5f4; --muted:#aebbe0; --dim:#7f8fbd;
+  --gold:#ffd98a; --gold-deep:#ffb85c; --sky:#7cc4ff; --violet:#b79cff;
+  --line:rgba(124,196,255,.16); --panel:rgba(15,27,62,.72); --panel-2:rgba(9,17,42,.82);
+  --ok:#8fe08a; --warn:#ffb85c; --danger:#ff8f8f;
+  --serif:"Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  color:var(--ink);font-family:var(--sans);line-height:1.75;
+  background:linear-gradient(180deg,#03060f 0%,#050a1c 60%,#070e24 100%);
+  padding:40px 0 72px;
+}
+.page{width:min(1560px,calc(100% - 64px));margin:0 auto}
+.mono{font-family:var(--mono)}
+
+/* ---------- 页头 ---------- */
+.head{padding:0 0 28px;border-bottom:1px solid var(--line);margin-bottom:32px}
+.head .eyebrow{font-size:11px;letter-spacing:.26em;color:var(--dim);margin:0 0 14px}
+.head h1{margin:0 0 12px;font-family:var(--serif);font-size:34px;line-height:1.25;font-weight:700;letter-spacing:.01em}
+.head .pos{margin:0 0 16px;color:var(--ink-2);font-size:15.5px;line-height:1.9;max-width:820px}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:11px;letter-spacing:.06em;color:var(--gold);border:1px solid rgba(255,217,138,.55);background:rgba(255,217,138,.06)}
+.note{margin:16px 0 0;color:var(--dim);font-size:12.5px;line-height:1.8;max-width:900px}
+
+/* ---------- 画板行 ---------- */
+.rowtitle{display:flex;align-items:baseline;gap:14px;margin:44px 0 16px}
+.rowtitle h2{margin:0;font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:.01em}
+.rowtitle span{color:var(--dim);font-size:12.5px}
+.row{display:flex;gap:32px;overflow-x:auto;padding:4px 2px 20px}
+.board{flex:0 0 auto}
+.cap{margin:12px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.cap b{color:var(--ink);font-weight:600}
+
+/* ---------- 星空（极简） ---------- */
+.sky{position:absolute;inset:0;pointer-events:none}
+.sky-full{background:
+  radial-gradient(1100px 700px at 12% -8%, rgba(48,84,190,.28), transparent 62%),
+  radial-gradient(900px 620px at 92% 2%, rgba(103,66,190,.21), transparent 60%),
+  radial-gradient(800px 600px at 50% 108%, rgba(26,92,160,.18), transparent 62%);}
+.dust{position:absolute;left:0;right:0;top:0;height:120px;pointer-events:none;opacity:.22;
+  background-image:
+    radial-gradient(1.2px 1.2px at 8% 22%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 21% 58%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 36% 14%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(.9px .9px at 52% 74%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 68% 30%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(.9px .9px at 84% 62%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 94% 18%, #cfe6ff 50%, transparent 51%);
+  background-size:420px 120px,360px 120px,480px 120px,400px 120px,440px 120px,380px 120px,460px 120px;}
+.dust-line{position:absolute;left:0;top:0;width:100%;height:120px;pointer-events:none;opacity:.9}
+.corner{position:absolute;width:90px;height:90px;pointer-events:none;opacity:.22}
+.corner.bl{left:0;bottom:0;background:radial-gradient(1px 1px at 22% 70%, #cfe6ff 50%, transparent 51%),radial-gradient(1.2px 1.2px at 58% 40%, #fff 50%, transparent 51%);}
+.corner.br{right:0;bottom:0;background:radial-gradient(1px 1px at 70% 66%, #fff 50%, transparent 51%),radial-gradient(1.1px 1.1px at 34% 30%, #cfe6ff 50%, transparent 51%);}
+
+/* ---------- 手机画板 ---------- */
+.phone{position:relative;width:390px;height:844px;border-radius:44px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 42%,var(--bg-2) 100%);
+  border:1px solid rgba(124,196,255,.22);box-shadow:0 18px 44px rgba(2,6,20,.5)}
+.pbar{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  height:52px;padding:0 22px;font-size:13px;color:var(--muted)}
+.pbar .x{color:var(--muted);letter-spacing:.04em}
+.pbar .mid{color:var(--ink);font-family:var(--mono);font-size:13px}
+.pline{position:relative;z-index:2;height:1px;margin:0 22px;background:var(--line)}
+.pline i{position:absolute;left:0;top:0;height:1px;background:rgba(238,243,255,.4)}
+.pline b{position:absolute;top:-1px;width:3px;height:3px;border-radius:50%;background:var(--gold)}
+.pbody{position:relative;z-index:2;padding:26px 22px 0}
+.qno{font-size:12.5px;color:var(--dim);letter-spacing:.04em;margin-bottom:14px}
+.stem{margin:0 0 24px;font-family:var(--serif);font-size:20px;line-height:1.9;color:var(--ink)}
+.sub{margin:0 0 8px;font-size:12.5px;color:var(--dim);letter-spacing:.04em}
+.ruled{border-top:1px solid var(--line);padding-top:12px}
+.ruled p{margin:0 0 22px;font-size:14.5px;color:var(--ink-2);line-height:1.75}
+.ruled .ln{height:1px;background:var(--line);margin:0 0 22px}
+.pact{position:absolute;left:0;right:0;bottom:34px;z-index:2;display:flex;justify-content:space-between;
+  padding:0 22px;font-size:14.5px;color:var(--muted)}
+.pact .on{color:var(--ink);font-weight:600}
+.pact .main{color:var(--gold)}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid rgba(124,196,255,.22);
+  font-size:11px;color:#dbe6ff;letter-spacing:.04em}
+.tag-gold{border-color:rgba(255,217,138,.55);color:var(--gold)}
+
+/* 批阅 */
+.pt{padding-left:12px;border-left:2px solid var(--gold);margin:0 0 32px}
+.pt h4{margin:0 0 6px;font-family:var(--serif);font-size:19px;font-weight:600;line-height:1.5}
+.pt .score{font-family:var(--mono);font-size:13px;color:var(--gold);letter-spacing:.04em}
+.pt .rule{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.8}
+.clip{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:rgba(9,17,42,.4)}
+.clip p{margin:0;font-family:var(--mono);font-size:13.5px;color:var(--ink-2);line-height:1.9}
+.clip .ai{margin-top:10px;font-size:11px;color:var(--dim);letter-spacing:.04em}
+.tri{position:absolute;left:22px;right:22px;bottom:34px;z-index:2;display:flex;gap:10px}
+.tri span{flex:1;text-align:center;padding:11px 0;border-radius:999px;border:1px solid rgba(160,190,255,.3);
+  background:rgba(16,30,68,.45);font-size:14px;color:var(--ink)}
+.tri span.on{border-color:rgba(255,217,138,.55);color:var(--gold)}
+
+/* 星卡 */
+.card-wrap{position:relative;z-index:2;padding:64px 22px 0}
+.flash{position:relative;border:1px solid var(--line);border-radius:12px;background:rgba(9,17,42,.4);
+  height:420px;display:flex;flex-direction:column;justify-content:center;padding:0 28px;text-align:center}
+.flash .side{font-size:11px;letter-spacing:.2em;color:var(--dim);margin-bottom:22px}
+.flash .q{margin:0;font-family:var(--serif);font-size:24px;line-height:1.8}
+.flash .a{margin:0;font-size:15px;line-height:1.9;color:var(--ink-2)}
+.flash .star{position:absolute;right:18px;bottom:16px}
+.flash .hint{margin-top:26px;font-size:12.5px;color:var(--dim)}
+
+/* 沙漏 */
+.hour{position:relative;z-index:2;padding:74px 22px 0;text-align:center}
+.hour .task{margin:26px 0 6px;font-size:13px;color:var(--muted);letter-spacing:.04em}
+.hour .time{font-family:var(--mono);font-size:44px;letter-spacing:.04em;line-height:1.2}
+.hour .tip{margin:14px 0 0;font-size:12.5px;color:var(--dim)}
+
+/* 首页 */
+.home{position:relative;z-index:2;padding:56px 22px 0}
+.home h3{margin:0 0 4px;font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:.01em}
+.home .today{margin:6px 0 26px;color:var(--dim);font-size:12.5px;letter-spacing:.04em}
+.taskline{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.taskline .t{font-size:14.5px;color:var(--ink)}
+.taskline .t em{font-style:normal;color:var(--muted);font-size:12.5px;margin-left:8px}
+.btn{border:1px solid rgba(160,190,255,.3);background:rgba(16,30,68,.45);border-radius:999px;padding:6px 16px;font-size:13px;color:var(--ink)}
+.entries{margin-top:18px}
+.entries div{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.entries div span:last-child{color:var(--dim);font-size:12.5px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:74px;border-top:1px solid var(--line);
+  background:rgba(5,9,24,.72);display:flex;align-items:center;justify-content:space-around;font-size:11.5px;color:var(--muted)}
+.tabbar .on{color:var(--ink);font-weight:600}
+.tabbar .cam{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,217,138,.55);display:flex;align-items:center;justify-content:center}
+
+/* ---------- 电脑画板 ---------- */
+.desk{position:relative;width:1440px;height:900px;border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 42%,var(--bg-2) 100%);
+  border:1px solid rgba(124,196,255,.22);box-shadow:0 18px 44px rgba(2,6,20,.5)}
+.wbar{display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-bottom:1px solid var(--line);background:rgba(5,9,24,.72)}
+.wbar i{width:9px;height:9px;border-radius:50%;border:1px solid rgba(160,190,255,.3)}
+.wbar span{margin-left:10px;font-size:12px;color:var(--dim)}
+.numbar{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:20px 48px 0;font-family:var(--mono);font-size:13px}
+.numbar .n{width:30px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.numbar .n.done{color:var(--ink)}
+.numbar .n.doubt{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.numbar .n.cur{color:var(--gold);border:1px solid rgba(255,217,138,.55)}
+.numbar .meta{margin-left:auto;color:var(--dim);font-size:12.5px;font-family:var(--sans)}
+.dwrap{position:relative;z-index:2;display:flex;justify-content:center;padding:36px 48px 0}
+.dmain{width:760px}
+.dmain .stem{margin:0 0 28px;font-size:22px}
+.dmain .ruled p{font-size:15px}
+.dmain .ruled .ln{margin-bottom:26px}
+.dside{width:240px;margin-left:40px;padding-left:24px;border-left:1px solid var(--line);font-size:13px;color:var(--muted)}
+.dside h5{margin:0 0 12px;font-size:11px;letter-spacing:.2em;color:var(--dim);font-weight:400}
+.dside .big{font-family:var(--mono);font-size:26px;color:var(--ink);margin-bottom:20px}
+.dside p{margin:0 0 8px;font-size:13px}
+.keys{position:absolute;left:0;right:0;bottom:20px;z-index:2;text-align:center;font-size:12.5px;color:var(--dim)}
+.keys kbd{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:0 3px}
+
+/* 窄栏流 */
+.narrow{position:relative;z-index:2;width:520px;margin:56px auto 0}
+.narrow .pt h4{font-size:21px}
+.narrow .clip p{font-size:14px}
+.narrow .tri{position:static;margin-top:28px}
+.narrow .hintk{margin-top:16px;text-align:center;font-size:12.5px;color:var(--dim)}
+
+/* 三栏总览 */
+.cols{position:relative;z-index:2;display:grid;grid-template-columns:200px 300px 1fr 340px;height:calc(100% - 36px)}
+.nav{border-right:1px solid var(--line);padding:24px 20px;font-size:13.5px;color:var(--muted)}
+.nav .brand{font-family:var(--serif);font-size:15px;color:var(--ink);margin-bottom:22px}
+.nav div{padding:8px 0}
+.nav .on{color:var(--ink);font-weight:600}
+.list{border-right:1px solid var(--line);padding:24px 20px}
+.list h5,.mid h5,.right h5{margin:0 0 14px;font-size:11px;letter-spacing:.2em;color:var(--dim);font-weight:400}
+.list .it{padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.list .it em{font-style:normal;display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.list .it.on{color:var(--ink)}
+.mid{padding:24px 28px;border-right:1px solid var(--line)}
+.mid h4{margin:0 0 4px;font-family:var(--serif);font-size:19px;font-weight:600}
+.mid .tot{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:20px}
+.mid .rowline{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.mid .rowline .st{width:44px;color:var(--muted);font-size:12.5px}
+.mid .rowline .sc{margin-left:auto;font-family:var(--mono);color:var(--muted);font-size:12.5px}
+.mid .rowline.cur{border-left:2px solid var(--gold);padding-left:10px;margin-left:-12px}
+.mid .note{margin-top:20px;font-size:12.5px;color:var(--muted);line-height:1.8}
+.right{padding:24px 24px}
+.right p{margin:0 0 14px;font-size:13px;color:var(--ink-2);line-height:1.8}
+.right .src{font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="head">
+    <p class="eyebrow">UI CONCEPT D · STARDUST MINIMAL</p>
+    <h1>概念稿 D「星尘极简」</h1>
+    <p class="pos">极简深蓝、星尘微光、专注模式，降低视觉噪音；适合长时间做题与批阅。</p>
+    <span class="badge">概念稿，待用户审批</span>
+    <p class="note">声明：本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方图片、Logo、角色立绘、音乐或其他官方素材。画板内所有题目、采分点、分数、星卡内容均为自编虚构示例，不来自真实题库。图标与插画仅用 CSS 几何与内联 SVG 原创图形，无任何外链资源。</p>
+  </div>
+
+  <!-- ================= 手机端 ================= -->
+  <div class="rowtitle">
+    <h2>Android · 手机端</h2>
+    <span>390 × 844 · 单列 · 底部导航 · 拍照优先（拍照入口留在专注模式之外）</span>
+  </div>
+  <div class="row">
+
+    <!-- 1 专注做题 -->
+    <div class="board">
+      <div class="phone">
+        <div class="sky sky-full"></div>
+        <div class="pbar"><span class="x">退出</span><span class="mid">3 / 10</span><span class="mid">04:12</span></div>
+        <div class="pline"><i style="width:28%"></i><b style="left:28%"></b></div>
+        <div class="pbody">
+          <div class="qno">回响 · 原题 · 第 3 题　<span class="tag">存疑</span></div>
+          <p class="stem">光滑水平面上，质量 2 kg 的小车以 3 m/s 向右运动，与静止的 1 kg 小车碰撞后粘在一起。求碰后两车的共同速度。</p>
+          <p class="sub">我的作答</p>
+          <div class="ruled">
+            <p>取向右为正方向。</p>
+            <p>碰撞前总动量 p = 2 × 3 + 1 × 0 = 6 kg·m/s</p>
+            <div class="ln"></div>
+            <p>碰撞后两车共速 v，由动量守恒：</p>
+            <div class="ln"></div>
+            <div class="ln"></div>
+          </div>
+        </div>
+        <div class="pact"><span>上一题</span><span>标记存疑</span><span class="on">下一题</span></div>
+      </div>
+      <p class="cap"><b>手机 1 · 专注做题（单题）</b><br>无导航、无星点、无动效，屏幕常亮。顶部一条 1px 进度线，当前位置一颗 3px 金点（全屏唯一金色）。存疑用文字 + 细描边，不铺色块。</p>
+    </div>
+
+    <!-- 2 专注批阅 -->
+    <div class="board">
+      <div class="phone">
+        <div class="sky sky-full"></div>
+        <div class="pbar"><span class="x">退出</span><span class="mid">采分点 2 / 4</span><span class="mid">— —</span></div>
+        <div class="pline"><i style="width:50%"></i><b style="left:50%"></b></div>
+        <div class="pbody">
+          <div class="qno">批阅台 · 第 3 题 · 评分细则 v2</div>
+          <div class="pt">
+            <h4>列出守恒式</h4>
+            <div class="score">2 分</div>
+            <p class="rule">写出 m₁v₁ + m₂v₂ = (m₁ + m₂)v 得 2 分；只写 mv = 常量不给分。</p>
+          </div>
+          <p class="sub">我的作答片段（识别自手写）</p>
+          <div class="clip">
+            <p>2 × 3 + 1 × 0 = (2 + 1) v</p>
+            <p>v = 2 m/s</p>
+            <div class="ai">AI 生成 · 待复核</div>
+          </div>
+        </div>
+        <div class="tri"><span class="on">命中</span><span>存疑</span><span>未命中</span></div>
+      </div>
+      <p class="cap"><b>手机 2 · 专注批阅（一屏一采分点）</b><br>金色只用在当前采分点左侧 2px 竖线。三个动作等宽描边，选中项描边转金。四点做完，底部动作换成「生成批阅笺」。</p>
+    </div>
+
+    <!-- 3 星卡翻卡 -->
+    <div class="board">
+      <div class="phone">
+        <div class="sky sky-full"></div>
+        <div class="pbar"><span class="x">退出</span><span class="mid">星卡 5 / 12</span><span class="mid">01:40</span></div>
+        <div class="pline"><i style="width:42%"></i><b style="left:42%"></b></div>
+        <div class="card-wrap">
+          <div class="flash">
+            <div class="side">正 面 · 问 题</div>
+            <p class="q">动量守恒的适用条件</p>
+            <div class="hint">先自己说一遍，再翻面</div>
+          </div>
+          <div class="flash" style="height:200px;margin-top:16px">
+            <div class="side">背 面 · 答 案</div>
+            <p class="a">系统所受合外力为零；或内力远大于外力、外力可忽略。</p>
+            <svg class="star" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="1.6" fill="#ffd98a"/></svg>
+          </div>
+        </div>
+        <div class="pact"><span>再翻一次</span><span class="on">记住了</span><span class="main">翻面</span></div>
+      </div>
+      <p class="cap"><b>手机 3 · 星卡翻卡</b><br>整屏一张卡，1px 描边、无投影。卡背角落一颗 3px 星点是唯一装饰（也是唯一金色）。</p>
+    </div>
+
+    <!-- 4 冒险沙漏 -->
+    <div class="board">
+      <div class="phone">
+        <div class="sky sky-full"></div>
+        <div class="pbar"><span class="x">退出</span><span class="mid">冒险沙漏</span><span class="mid">第 3 轮</span></div>
+        <div class="pline"><i style="width:18%"></i><b style="left:18%"></b></div>
+        <div class="hour">
+          <svg width="96" height="150" viewBox="0 0 96 150" fill="none" stroke="#aebbe0" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 10h60M18 140h60"/>
+            <path d="M24 10c0 26 48 32 48 65s-48 39-48 65"/>
+            <path d="M72 10c0 26-48 32-48 65s48 39 48 65"/>
+            <path d="M40 128h16l-8-16z" fill="rgba(174,187,224,.28)" stroke="none"/>
+            <path d="M48 76v26" stroke-dasharray="2 6"/>
+          </svg>
+          <p class="task">物理 · 回响原题</p>
+          <div class="time">24:59</div>
+          <p class="tip">结束后给一句小结，记入今日专注时长</p>
+        </div>
+        <div class="pact"><span>暂停</span><span class="on">结束</span><span>换任务</span></div>
+      </div>
+      <p class="cap"><b>手机 4 · 冒险沙漏计时</b><br>极细线稿沙漏（内联 SVG，线宽 1.3），倒计时用等宽字体避免数字抖动。专注外壳与做题页一致。</p>
+    </div>
+
+    <!-- 5 极简首页 -->
+    <div class="board">
+      <div class="phone">
+        <div class="sky sky-full"></div>
+        <div class="dust"></div>
+        <svg class="dust-line" viewBox="0 0 390 120" fill="none" stroke="rgba(124,196,255,.35)" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+          <path d="M31 26 L82 70 L139 17 L203 89 L328 22"/>
+          <path d="M203 89 L262 58"/>
+        </svg>
+        <div class="corner bl"></div><div class="corner br"></div>
+        <div class="home">
+          <h3>今日</h3>
+          <p class="today">12 月 29 日 · 物理 · 平面向量</p>
+          <div class="taskline">
+            <span class="t">回响 · 10 题<em>约 25 分钟</em></span>
+            <span class="btn">继续</span>
+          </div>
+          <div class="entries">
+            <div><span>继续做卷</span><span>第 3 题起</span></div>
+            <div><span>拍答卷</span><span>切题后逐点批阅</span></div>
+            <div><span>翻星卡</span><span>12 张待复习</span></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <span class="on">知识星图</span><span>万卷库</span>
+          <span class="cam"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#ffd98a" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="14" height="10" rx="2"/><circle cx="9" cy="10" r="2.6"/></svg></span>
+          <span>回响</span><span>我的行囊</span>
+        </div>
+      </div>
+      <p class="cap"><b>手机 5 · 极简首页（退出专注后的完整界面）</b><br>顶部一条极淡星尘带（4 层星点、不透明度 .22、2 条极细连线），四角各留几颗星。今日任务只有一行；三条入口无图标；底部导航 5 项 + 中央拍照主操作（全屏唯一金色）。</p>
+    </div>
+
+  </div>
+
+  <!-- ================= 电脑端 ================= -->
+  <div class="rowtitle">
+    <h2>Windows 控制中心 · 电脑端</h2>
+    <span>1440 × 900 · 侧栏 + 多栏 · 键盘优先 · 专注态全屏（等同 F11）</span>
+  </div>
+  <div class="row">
+
+    <!-- 6 全屏做题区 -->
+    <div class="board">
+      <div class="desk">
+        <div class="sky sky-full"></div>
+        <div class="wbar"><i></i><i></i><i></i><span>卷轴工坊 · 回响卷（空白）· 专注模式</span></div>
+        <div class="numbar">
+          <span class="n done">1</span><span class="n done">2</span><span class="n doubt">3</span><span class="n cur">4</span>
+          <span class="n">5</span><span class="n">6</span><span class="n">7</span><span class="n">8</span><span class="n">9</span><span class="n">10</span>
+          <span class="meta">已做 3 · 存疑 1 · 未做 6</span>
+        </div>
+        <div class="dwrap">
+          <div class="dmain">
+            <div class="qno">回响 · 原题 · 第 4 题　<span class="tag">存疑</span></div>
+            <p class="stem">已知向量 a = (2, −1)，b = (3, m)。若 a ∥ b，求 m 的值，并说明判断依据。</p>
+            <p class="sub">我的作答</p>
+            <div class="ruled">
+              <p>平面向量平行的充要条件：a₁b₂ − a₂b₁ = 0。</p>
+              <p>代入得 2m − (−1) × 3 = 0，即 2m + 3 = 0。</p>
+              <div class="ln"></div>
+              <div class="ln"></div>
+              <div class="ln"></div>
+            </div>
+          </div>
+          <div class="dside">
+            <h5>计 时</h5>
+            <div class="big">12:08</div>
+            <h5>本 卷 进 度</h5>
+            <p>3 / 10 已作答</p>
+            <p>1 题存疑：第 3 题</p>
+            <h5 style="margin-top:20px">折 叠</h5>
+            <p>按 Tab 收起本栏，做题区居中</p>
+          </div>
+        </div>
+        <div class="keys"><kbd>←</kbd><kbd>→</kbd>上一题 / 下一题　·　<kbd>M</kbd>标记存疑　·　<kbd>Enter</kbd>交卷　·　<kbd>Tab</kbd>折叠侧栏　·　<kbd>F11</kbd>退出全屏</div>
+      </div>
+      <p class="cap"><b>电脑 1 · 全屏做题区</b><br>没有侧栏导航与标题栏，只有一栏题干与作答区（760px）。顶部题号条：已做 `--ink`、未做 `--muted`、存疑加下划线、当前题金描边（全屏唯一金色）。右侧计时与进度可折叠。</p>
+    </div>
+
+    <!-- 7 批阅窄栏流 -->
+    <div class="board">
+      <div class="desk">
+        <div class="sky sky-full"></div>
+        <div class="wbar"><i></i><i></i><i></i><span>批阅台 · 答卷 03 · 专注模式（一屏一采分点）</span></div>
+        <div class="narrow">
+          <div class="qno">第 3 题 · 评分细则 v2 · 采分点 2 / 4</div>
+          <div class="pt">
+            <h4>列出守恒式</h4>
+            <div class="score">2 分</div>
+            <p class="rule">写出 m₁v₁ + m₂v₂ = (m₁ + m₂)v 得 2 分；只写 mv = 常量不给分。</p>
+          </div>
+          <p class="sub">我的作答片段（识别自手写）</p>
+          <div class="clip">
+            <p>取向右为正方向</p>
+            <p>2 × 3 + 1 × 0 = (2 + 1) v</p>
+            <p>v = 2 m/s</p>
+            <div class="ai">AI 生成 · 待复核　·　识别不确定处标「存疑」，不硬判</div>
+          </div>
+          <div class="tri"><span class="on">命中</span><span>存疑</span><span>未命中</span></div>
+          <div class="hintk"><span class="mono">1</span> 命中　<span class="mono">2</span> 存疑　<span class="mono">3</span> 未命中　·　<span class="mono">↑</span><span class="mono">↓</span> 切换采分点　·　<span class="mono">Esc</span> 退出专注</div>
+        </div>
+      </div>
+      <p class="cap"><b>电脑 2 · 批阅窄栏流</b><br>窄栏 520px 居中，一屏一采分点。键盘 1/2/3 给分、↑↓ 切点。AI 判过的点带「AI 生成 · 待复核」，人工覆盖后留痕；四点判完才生成批阅笺。</p>
+    </div>
+
+    <!-- 8 三栏总览对照 -->
+    <div class="board">
+      <div class="desk">
+        <div class="sky sky-full"></div>
+        <div class="dust" style="height:120px"></div>
+        <div class="wbar"><i></i><i></i><i></i><span>批阅台 · 总览（已退出专注模式）</span></div>
+        <div class="cols">
+          <div class="nav">
+            <div class="brand">派蒙的冒险笔记</div>
+            <div>知识星图</div><div>万卷库</div><div>卷轴工坊</div>
+            <div class="on">批阅台</div><div>问派蒙</div><div>回响</div><div>我的行囊</div>
+            <div>把关台</div><div>出处簿</div><div>设置</div>
+          </div>
+          <div class="list">
+            <h5>答 卷 列 表</h5>
+            <div class="it on">答卷 03 · 回响卷<em>待审 · 4 个采分点</em></div>
+            <div class="it">答卷 02 · 回响卷<em>通过 · 已收进回响</em></div>
+            <div class="it">答卷 01 · 热身小练<em>存疑 · 2 处待复核</em></div>
+            <div class="it">答卷 00 · 回响卷<em>草稿 · 未交卷</em></div>
+          </div>
+          <div class="mid">
+            <h5>批 阅 笺</h5>
+            <h4>第 3 题 · 碰撞与动量守恒</h4>
+            <div class="tot">得分 4 / 5　·　用时 04:12　·　存疑 1 处</div>
+            <div class="rowline"><span class="st">命中</span><span>标明正方向</span><span class="sc">1 / 1</span></div>
+            <div class="rowline cur"><span class="st">命中</span><span>列出守恒式</span><span class="sc">2 / 2</span></div>
+            <div class="rowline"><span class="st">未命中</span><span>写出结果与单位</span><span class="sc">0 / 1</span></div>
+            <div class="rowline"><span class="st">存疑</span><span>说明碰撞过程动量守恒</span><span class="sc">1 / 1</span></div>
+            <p class="note">不规范处：结论未写「碰后两车共速」。错因归类：表达不规范。建议写法：先写系统与过程，再列守恒式，最后给结果与单位。AI 判定的采分点带「AI 生成」标注，人工复核后留痕。</p>
+          </div>
+          <div class="right">
+            <h5>解 析 卡 · 评 分 细 则 v2</h5>
+            <p>标准答案：取向右为正，碰撞前总动量 6 kg·m/s；由动量守恒 (2+1)v = 6，得 v = 2 m/s，方向向右。</p>
+            <p>一题多解：可先求共同速度再判方向；也可对两车分别列动量变化量守恒。</p>
+            <p class="src">体现知识点：动量守恒定律 · 碰撞 · 正方向约定。<br>出处签：自编示例（概念稿虚构，非真实题库）。<br>无评分细则的题写「参考解析，非高考评分口径」。</p>
+          </div>
+        </div>
+      </div>
+      <p class="cap"><b>电脑 3 · 三栏总览对照（退出专注后）</b><br>左：答卷列表（状态词草稿 / 待审 / 通过 / 存疑）；中：批阅笺；右：解析卡与评分细则版本。窄栏流里给过的分在这里逐条复核、申诉修改，修改留痕。这是电脑端独有的并排对照，手机端批阅笺为单列全屏。</p>
+    </div>
+
+  </div>
+
+  <p class="note" style="margin-top:36px">本文件为自包含概念稿：无 CDN、无外链字体与图片、无外链脚本。全部样式与内联 SVG 写在本文件内；图标与插画只用 CSS 几何与内联 SVG 原创图形（稀疏星点、极细连线、沙漏、星卡、相机线稿），不含任何角色形象或官方素材。示例题目、采分点、分数、星卡内容均为自编虚构。</p>
+
+</div>
+</body>
+</html>

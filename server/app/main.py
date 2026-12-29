@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -44,6 +46,107 @@ _HTTP_ERRORS: dict[int, tuple[str, str]] = {
     503: ("SERVICE_UNAVAILABLE", "Service unavailable"),
 }
 _FALLBACK_ERROR: tuple[str, str] = ("HTTP_ERROR", "Request failed")
+
+#: OpenAPI 的路径项（Path Item）中可能出现的 HTTP 方法。
+_OPENAPI_METHODS: frozenset[str] = frozenset(
+    {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+)
+
+#: 统一错误响应体（与静态 ``shared/openapi/q1-server-v1.yaml`` 的 ErrorResponse 一致）。
+_ERROR_RESPONSE_SCHEMA: dict[str, Any] = {
+    "title": "ErrorResponse",
+    "description": '统一错误响应：{"error": {"code", "message", "details"}}。',
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["error"],
+    "properties": {
+        "error": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["code", "message", "details"],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "稳定错误码，如 NOT_FOUND、VALIDATION_ERROR。",
+                },
+                "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "人类可读错误说明；不得含密钥、堆栈或内部路径。",
+                },
+                "details": {
+                    "type": "object",
+                    "description": "附加细节，默认空对象。",
+                },
+            },
+        }
+    },
+}
+
+
+def _unify_error_responses(schema: dict[str, Any]) -> dict[str, Any]:
+    """把 OpenAPI 中 FastAPI 默认的 422 校验错误统一为契约 ``ErrorResponse``。
+
+    仅改 OpenAPI 文档，不改任何路由行为：注入 ``components.schemas.ErrorResponse``；
+    把每个 operation 的 422 响应（以及引用了 ``HTTPValidationError`` 的组件响应模板）
+    替换为 ``$ref: '#/components/schemas/ErrorResponse'``；最后移除不再被引用的
+    ``HTTPValidationError`` / ``ValidationError`` 组件。
+    """
+    components = schema.setdefault("components", {})
+    schemas = components.setdefault("schemas", {})
+    schemas["ErrorResponse"] = copy.deepcopy(_ERROR_RESPONSE_SCHEMA)
+    validation_refs = frozenset(
+        {
+            "#/components/schemas/HTTPValidationError",
+            "#/components/schemas/ValidationError",
+        }
+    )
+
+    def _replace_validation_response(response: object) -> None:
+        if not isinstance(response, dict):
+            return
+        content = response.get("content")
+        if not isinstance(content, dict):
+            content = {}
+            response["content"] = content
+        content["application/json"] = {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}
+        response["description"] = "请求参数校验失败（统一错误格式）"
+
+    def _references_validation_error(response: object) -> bool:
+        if not isinstance(response, dict):
+            return False
+        content = response.get("content")
+        if not isinstance(content, dict):
+            return False
+        json_content = content.get("application/json")
+        if not isinstance(json_content, dict):
+            return False
+        schema_ref = json_content.get("schema")
+        return isinstance(schema_ref, dict) and schema_ref.get("$ref") in validation_refs
+
+    for path_item in schema.get("paths", {}).values():
+        if not isinstance(path_item, dict):
+            continue
+        for method, operation in path_item.items():
+            if method.lower() not in _OPENAPI_METHODS or not isinstance(operation, dict):
+                continue
+            responses = operation.get("responses")
+            if not isinstance(responses, dict):
+                continue
+            for status_code, response in responses.items():
+                if str(status_code) == "422":
+                    _replace_validation_response(response)
+
+    component_responses = components.get("responses")
+    if isinstance(component_responses, dict):
+        for response in component_responses.values():
+            if _references_validation_error(response):
+                _replace_validation_response(response)
+
+    schemas.pop("HTTPValidationError", None)
+    schemas.pop("ValidationError", None)
+    return schema
 
 
 def _error_response(
@@ -119,6 +222,16 @@ def create_app() -> FastAPI:
     application.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     application.add_exception_handler(RequestValidationError, _validation_exception_handler)
     application.add_exception_handler(Exception, _unhandled_exception_handler)
+
+    def custom_openapi() -> dict[str, Any]:
+        """生成并缓存 OpenAPI；422 校验错误统一引用 ErrorResponse。"""
+        if application.openapi_schema is not None:
+            return application.openapi_schema
+        schema = _unify_error_responses(FastAPI.openapi(application))
+        application.openapi_schema = schema
+        return schema
+
+    application.openapi = custom_openapi  # type: ignore[method-assign]
     return application
 
 

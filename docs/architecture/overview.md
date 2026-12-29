@@ -165,4 +165,11 @@ S1 第一周（2026-12-25～2026-12-31）D1～D7 全部 done，已推送 `origin
 - 基础层：懒迁移/首次并发 WAL 竞争（`deps.get_db` 懒迁移无进程锁、`connect()` WAL PRAGMA 无重试）；外部 SQL 直插坏行经 API 读回 500（统一格式、无泄露，API 创建不会产生）；环/变式链深度上限 1000 的边界；测试中 `sleep(0.02)` 后严格 `updated_at >` 断言潜在 flaky。
 - 身份与状态：既有 `sources`/`knowledge_nodes`/`questions` PATCH 仍可直改 `status` 且不写审计，第二周账户/会话骨架落地时收紧；`X-Actor-Id` 为轻量明文头；`jobs.error` 脱敏有已知边界；`jobs` 无 `available_at`/租约/心跳，不保证 exactly-once。
 
-**下一步**：第二周（2027-01-01～2027-01-07）：录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）、手动录入与编辑接口、教学路径配置 API 与样板（数学平面向量、物理选必一；物理必修三跳过）、样板数据导入模板、账户/会话骨架（本地开发用户、密码哈希、Bearer 会话；收紧各实体 PATCH `status`、替换 `X-Actor-Id`）、周末全链路验收。第三周（2027-01-08～01-13）：备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐、S1 验收演练与验收报告、S2 准备清单。
+### 5.2 第二、三周收口（2026-12-29）
+
+- **第二周（W2-01，2026-12-27～28 提前完成）**：账户/会话（scrypt + Bearer，4 路由）；把关台 4 写路由换 Bearer、sources/knowledge_nodes/questions PATCH 收紧 `status`；录入管线（内容寻址资产 + 批次/页面/条目 + 可插拔 MockRecognizer + 校对/打标 + 提交审核，14 路由）；教学路径配置（6 路由 + 物理/数学样板）；导入模板（JSON 纯文本 + 题目图像）与通用导入器（`--rehash`）；迁移 `0004_week2_pipeline` 6 表（共 31 表）；全量 2813 passed；真实物理选必一第一、二章 264 题 + 5 图导入本地个人库（仅本地、gitignore）。
+- **第三周（W3-01，2026-12-29 提前完成）**：备份/恢复（`app/backup.py` + `tools/backup_restore.py`，`q1-backup-v1`；真实库只读演练通过，恢复库 264/141/139/645/264/5/5 + 5 blob 一致）；静态 OpenAPI 41 paths / 59 operations / 102 schemas + 1 response（NotFound） + 55 个 422 统一 `ErrorResponse`（`tools/gen_openapi.py --check` 幂等）；`manifest.schema.json` 纳入契约测试；`contracts-v3.md` 顶部实现状态注记；P1 评测骨架（`tools/eval_p1.py` + `shared/samples/eval-p1/`）；`S1-ACCEPTANCE-REPORT.md`、`S2-PREP.md`；全量 2894 passed。
+- **UI 概念稿**：`docs/design/ui-concepts/` 5 版（A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；每版 concept.md + prototype.html + preview.png + 共用 design-tokens.md），由 minimax-m4 子代理产出，**待用户审批**；审批前不写生产界面。
+- **组件实现状态（2026-12-29）**：账户/会话骨架、录入管线/手动录入/编辑、教学路径配置、导入模板、备份/恢复、P1 评测骨架、静态 OpenAPI 均已实现（S1 范围）；`android/`、`desktop/`、`firmware/` 仍占位 README（S3 起）；V3 数据包/导出导入/无账号本地/Agent/打印任务未实现；AI 配置/提示词/记忆/基线仅表骨架（S3 起）。详见 [S1 验收报告](../plans/S1-ACCEPTANCE-REPORT.md)。
+
+**第一周下一步（历史）**：第二周（2027-01-01～2027-01-07）：录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）、手动录入与编辑接口、教学路径配置 API 与样板（数学平面向量、物理选必一；物理必修三跳过）、样板数据导入模板、账户/会话骨架（本地开发用户、密码哈希、Bearer 会话；收紧各实体 PATCH `status`、替换 `X-Actor-Id`）、周末全链路验收。第三周（2027-01-08～01-13）：备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐、S1 验收演练与验收报告、S2 准备清单。

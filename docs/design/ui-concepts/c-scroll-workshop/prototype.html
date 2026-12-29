@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概念稿 C「卷轴工坊 / 任务台」· 派蒙的冒险笔记</title>
+<style>
+:root{
+  --bg-0:#050817; --bg-1:#081129; --bg-2:#0a1634;
+  --glow-a:rgba(48,84,190,.55); --glow-b:rgba(103,66,190,.42); --glow-c:rgba(26,92,160,.35);
+  --ink:#eef3ff; --ink-2:#c8d5f4; --muted:#aebbe0; --dim:#7f8fbd;
+  --gold:#ffd98a; --gold-deep:#ffb85c; --sky:#7cc4ff; --violet:#b79cff;
+  --line:rgba(124,196,255,.16);
+  --panel:rgba(15,27,62,.72); --panel-2:rgba(9,17,42,.82);
+  --ok:#8fe08a; --warn:#ffb85c; --danger:#ff8f8f;
+  --radius:22px; --radius-m:15px; --radius-s:10px; --radius-pill:999px;
+  --serif:"Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  color:var(--ink); font-family:var(--sans); line-height:1.75; font-size:14.5px;
+  background:
+    radial-gradient(1100px 700px at 12% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(900px 620px at 92% 2%, var(--glow-b), transparent 60%),
+    radial-gradient(800px 600px at 50% 108%, var(--glow-c), transparent 62%),
+    linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 42%,var(--bg-2) 100%);
+  background-attachment:fixed; overflow-x:auto;
+}
+.stars,.stars::after{
+  position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 28% 8%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 44% 26%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 63% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 78% 30%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 88% 16%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 8% 62%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 92% 66%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 52% 78%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 18% 88%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 72% 92%, #cfe6ff 50%, transparent 51%);
+  background-size:520px 520px,640px 640px,720px 720px,460px 460px,820px 820px,560px 560px,680px 680px,740px 740px,600px 600px,780px 780px,540px 540px;
+  animation:twinkle 7s ease-in-out infinite alternate;
+}
+.stars::after{content:"";position:absolute;inset:0;transform:translate(40px,30px) scale(1.08);opacity:.5;animation:none}
+@keyframes twinkle{from{opacity:.35}to{opacity:.7}}
+@media (prefers-reduced-motion:reduce){.stars{animation:none}*{transition:none!important}}
+
+.page{position:relative; z-index:1; width:2100px; padding:40px 48px 96px}
+
+/* ---------- 页头 ---------- */
+.head{padding-bottom:28px; border-bottom:1px solid var(--line); margin-bottom:40px}
+.eyebrow{display:inline-flex; align-items:center; gap:10px; font-size:12px; letter-spacing:.26em; color:var(--gold); margin:0 0 14px}
+.eyebrow::before{content:""; width:26px; height:1px; background:linear-gradient(90deg,transparent,var(--gold))}
+.head h1{margin:0 0 12px; font-family:var(--serif); font-weight:700; font-size:40px; line-height:1.25;
+  background:linear-gradient(105deg,#fff6e2 0%,#ffd98a 38%,#a9d8ff 78%,#d7c4ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent}
+.head .lead{margin:0 0 16px; max-width:900px; color:var(--ink-2); font-size:16px; line-height:1.9}
+.badge{display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:var(--radius-pill);
+  border:1px solid rgba(255,217,138,.55); color:var(--gold); background:rgba(255,217,138,.1); font-size:12.5px; letter-spacing:.06em}
+.badge::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--gold); box-shadow:0 0 10px var(--gold)}
+.disclaimer{margin:14px 0 0; max-width:980px; color:var(--dim); font-size:12.5px; line-height:1.8}
+.meta{display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:14px; color:var(--dim); font-size:12.5px}
+
+/* ---------- 画板 ---------- */
+.board{margin-bottom:72px}
+.board-title{display:flex; align-items:baseline; gap:14px; margin:0 0 14px}
+.board-title h2{margin:0; font-family:var(--serif); font-size:24px; line-height:1.25; color:#f3f7ff}
+.board-title .tag{padding:3px 10px; border-radius:var(--radius-pill); font-size:11px; letter-spacing:.06em;
+  color:#bfe1ff; background:rgba(124,196,255,.12); border:1px solid rgba(124,196,255,.28)}
+.board-title .note{color:var(--dim); font-size:12.5px}
+.caption{margin:14px 0 0; color:var(--muted); font-size:13px; line-height:1.8; max-width:1440px}
+
+.win{width:1440px; height:900px; border-radius:var(--radius); overflow:hidden; position:relative;
+  background:linear-gradient(180deg,rgba(8,15,38,.88),rgba(6,12,32,.9));
+  border:1px solid rgba(124,196,255,.22); box-shadow:0 30px 70px rgba(2,6,20,.6);
+  display:flex; flex-direction:column}
+.win-bar{height:44px; flex:0 0 44px; display:flex; align-items:center; gap:14px; padding:0 16px;
+  background:rgba(5,9,24,.72); border-bottom:1px solid var(--line); font-size:12.5px; color:var(--muted)}
+.win-dots{display:flex; gap:7px}
+.win-dots i{width:10px; height:10px; border-radius:50%; background:rgba(160,190,255,.28); display:block}
+.win-dots i:first-child{background:rgba(255,217,138,.5)}
+.win-title{color:var(--ink); font-weight:600}
+.crumb{color:var(--dim)}
+.win-right{margin-left:auto; display:flex; align-items:center; gap:14px; color:var(--dim)}
+.conn{display:inline-flex; align-items:center; gap:6px}
+.conn::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--ok); box-shadow:0 0 8px var(--ok)}
+.win-body{flex:1; display:flex; min-height:0}
+
+/* ---------- 左侧栏 ---------- */
+.side{flex:0 0 200px; border-right:1px solid var(--line); padding:14px 10px; background:rgba(6,12,30,.5); display:flex; flex-direction:column; gap:14px}
+.side .brand{display:flex; align-items:center; gap:8px; padding:4px 8px 10px; border-bottom:1px solid var(--line);
+  font-family:var(--serif); font-size:15px; letter-spacing:.04em}
+.grp{font-size:11px; letter-spacing:.14em; color:var(--dim); padding:0 8px; margin-bottom:4px}
+.nav-i{display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:var(--radius-m); font-size:13px; color:var(--muted); line-height:1.4}
+.nav-i .ic{width:14px; height:14px; flex:0 0 14px; opacity:.8}
+.nav-i .cnt{margin-left:auto; font-family:var(--mono); font-size:11px; color:var(--dim)}
+.nav-i.on{color:var(--ink); background:rgba(255,217,138,.09); border:1px solid rgba(255,217,138,.45)}
+.nav-i.on .ic{color:var(--gold)}
+.side .foot{margin-top:auto; padding:8px; border-top:1px solid var(--line); color:var(--dim); font-size:11.5px; line-height:1.6}
+
+/* ---------- 主工作区 ---------- */
+.main{flex:1; min-width:0; display:flex; flex-direction:column}
+.subbar{flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line)}
+.subbar h3{margin:0; font-family:var(--serif); font-size:17px; font-weight:600; color:#f2f6ff}
+.subbar .stat{color:var(--muted); font-size:12.5px}
+.subbar .stat b{color:var(--ink); font-family:var(--mono); font-weight:600}
+.spacer{flex:1}
+.btn{display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:var(--radius-pill); font-size:12.5px; font-weight:600;
+  border:1px solid rgba(160,190,255,.3); background:rgba(16,30,68,.45); color:var(--ink); white-space:nowrap}
+.btn.primary{color:#1a1408; border-color:transparent; background:linear-gradient(135deg,#ffe3a3,#ffbe63); box-shadow:0 10px 34px rgba(255,184,92,.28)}
+.btn.sm{padding:3px 10px; font-size:11.5px}
+.btn.ghost{background:transparent; border-color:var(--line); color:var(--muted)}
+.kbd{font-family:var(--mono); font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:6px; padding:1px 5px}
+
+.chips{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.chip{padding:3px 11px; border-radius:var(--radius-pill); font-size:12px; color:#dbe6ff;
+  border:1px solid rgba(124,196,255,.22); background:rgba(124,196,255,.09); white-space:nowrap}
+.chip.on{color:var(--gold); border-color:rgba(255,217,138,.55); background:rgba(255,217,138,.1)}
+.chip.ai{color:var(--violet); border-color:rgba(183,156,255,.4); background:rgba(183,156,255,.1)}
+.chip.hard{color:#ffe3ad; border:1px solid rgba(255,217,138,.3); background:rgba(255,217,138,.1)}
+
+.cols{flex:1; min-height:0; display:flex}
+.pane{min-width:0; display:flex; flex-direction:column; border-right:1px solid var(--line)}
+.pane:last-child{border-right:none}
+.pane-h{flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid var(--line);
+  font-size:12px; letter-spacing:.1em; color:var(--dim)}
+.pane-h .spacer{flex:1}
+.pane-b{flex:1; min-height:0; overflow:hidden; padding:10px 14px}
+
+/* ---------- 表格 ---------- */
+table.tbl{width:100%; border-collapse:collapse; font-size:13px}
+table.tbl th{height:30px; text-align:left; font-weight:500; color:var(--dim); font-size:11.5px; letter-spacing:.06em;
+  border-bottom:1px solid var(--line); padding:0 10px; white-space:nowrap}
+table.tbl td{height:34px; padding:6px 10px; border-bottom:1px solid var(--line); color:var(--ink); vertical-align:middle}
+table.tbl td.num,table.tbl th.num{font-family:var(--mono); text-align:right; width:56px}
+table.tbl td.mut{color:var(--muted)}
+table.tbl tr.sel td{background:rgba(255,217,138,.07)}
+table.tbl tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
+table.tbl tr.cur td{background:rgba(255,217,138,.1); box-shadow:inset 0 0 0 1px rgba(255,217,138,.55)}
+table.tbl tr.cur td:first-child{box-shadow:inset 2px 0 0 var(--gold), inset 0 0 0 1px rgba(255,217,138,.55)}
+table.tbl td.two{height:44px}
+.sub{color:var(--dim); font-size:11.5px; line-height:1.4; display:block}
+.grip{color:var(--dim); letter-spacing:2px; font-size:11px}
+.dot{display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:6px; vertical-align:middle}
+.dot.ok{background:var(--ok); box-shadow:0 0 6px var(--ok)}
+.dot.warn{background:var(--warn)}
+.dot.bad{background:var(--danger)}
+.dot.run{background:var(--sky); box-shadow:0 0 6px var(--sky)}
+.dot.idle{background:var(--dim)}
+.ck{display:inline-block; width:13px; height:13px; border-radius:3px; border:1px solid rgba(160,190,255,.45); vertical-align:middle}
+.ck.on{background:var(--sky); border-color:var(--sky); box-shadow:0 0 8px rgba(124,196,255,.5)}
+.ck.off{opacity:.35; border-style:dashed}
+.inp{display:inline-flex; align-items:center; min-width:44px; padding:2px 7px; border-radius:var(--radius-s);
+  border:1px solid var(--line); background:rgba(9,17,42,.6); font-family:var(--mono); font-size:12px; color:var(--ink)}
+
+/* ---------- A4 预览 ---------- */
+.a4wrap{flex:0 0 auto; padding:14px; display:flex; flex-direction:column; align-items:center; gap:10px; background:rgba(5,9,24,.35)}
+.a4{width:230px; height:325px; background:#f7f4ea; color:#22283c; border-radius:4px; padding:16px 16px 12px;
+  box-shadow:0 14px 30px rgba(2,6,20,.6); font-size:7.5px; line-height:1.5; position:relative; overflow:hidden}
+.a4 .t{font-family:var(--serif); font-size:9.5px; font-weight:700; text-align:center; letter-spacing:.04em}
+.a4 .m{display:flex; justify-content:space-between; font-size:6.5px; color:#5b6380; margin:3px 0 8px; border-bottom:1px solid #c9c3b2; padding-bottom:3px}
+.a4 .q{margin-bottom:7px}
+.a4 .q b{font-family:var(--mono); font-size:7px}
+.a4 .ln{height:1px; background:#d6d0c0; margin:4px 0}
+.a4 .ln.l2{width:78%}
+.a4 .ft{position:absolute; left:16px; right:16px; bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:6px; color:#6b7390; border-top:1px solid #c9c3b2; padding-top:3px}
+.a4 .qr{width:20px; height:20px; background:
+  linear-gradient(90deg,#22283c 50%,transparent 50%) 0 0/4px 4px,
+  linear-gradient(#22283c 50%,transparent 50%) 0 0/4px 4px; border:1px solid #22283c; opacity:.75}
+.a4 .seal{position:absolute; right:14px; top:14px; width:26px; height:26px; border:1.5px solid #b9573d; border-radius:50%; color:#b9573d; font-size:5.5px; display:flex; align-items:center; justify-content:center; transform:rotate(-12deg); opacity:.7}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:var(--radius-pill); overflow:hidden}
+.seg span{padding:3px 11px; font-size:11.5px; color:var(--muted)}
+.seg span.on{background:rgba(255,217,138,.14); color:var(--gold)}
+
+/* ---------- 问派蒙栏 ---------- */
+.ai-col{flex:0 0 300px; border-left:1px solid var(--line); background:rgba(9,17,42,.55); display:flex; flex-direction:column}
+.ai-h{flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; color:var(--violet)}
+.ai-b{flex:1; padding:12px 14px; display:flex; flex-direction:column; gap:10px; overflow:hidden}
+.msg{border-radius:var(--radius-m); padding:10px 12px; font-size:12.5px; line-height:1.7; border:1px solid var(--line); background:rgba(15,27,62,.6); color:var(--ink-2)}
+.msg.me{background:rgba(183,156,255,.1); border-color:rgba(183,156,255,.3); color:var(--ink)}
+.msg .who{display:block; font-size:11px; letter-spacing:.1em; color:var(--dim); margin-bottom:4px}
+.msg .aig{display:inline-block; margin-top:6px; padding:1px 8px; border-radius:var(--radius-pill); font-size:10.5px; color:var(--violet); border:1px solid rgba(183,156,255,.4)}
+.ctx{display:flex; flex-wrap:wrap; gap:6px}
+.ai-in{margin:10px 14px 12px; border:1px solid var(--line); border-radius:var(--radius-m); padding:8px 10px; font-size:12.5px; color:var(--dim); background:rgba(5,9,24,.5)}
+
+/* ---------- 矩阵 ---------- */
+table.mx{width:100%; border-collapse:separate; border-spacing:0; font-size:12px; table-layout:fixed}
+table.mx th{height:32px; text-align:left; font-weight:500; color:var(--dim); font-size:11.5px; padding:0 8px; border-bottom:1px solid var(--line)}
+table.mx td{padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top}
+table.mx td.rowh{width:210px; color:var(--ink)}
+.cell{border:1px solid var(--line); border-radius:var(--radius-s); padding:6px 7px; background:rgba(15,27,62,.5); min-height:76px; display:flex; flex-direction:column; gap:4px}
+.cell.picked{border-color:rgba(124,196,255,.55); background:rgba(124,196,255,.07)}
+.cell.cur{border-color:rgba(255,217,138,.6); background:rgba(255,217,138,.08)}
+.cell.fail{opacity:.75; border-style:dashed}
+.cell .top{display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted)}
+.cell .top .spacer{flex:1}
+.cell .desc{font-size:11.5px; color:var(--ink); line-height:1.45}
+.cell .checks{display:flex; gap:3px; align-items:center}
+.cell .checks i{width:5px; height:5px; border-radius:50%; background:var(--ok); display:block}
+.cell .checks i.no{background:var(--danger)}
+.cell .checks i.wait{background:var(--dim)}
+.mini{font-size:10.5px; color:var(--dim); letter-spacing:.04em}
+.tag-ai{font-size:10px; padding:0 6px; border-radius:var(--radius-pill); color:var(--violet); border:1px solid rgba(183,156,255,.4); background:rgba(183,156,255,.1); white-space:nowrap}
+.tag-hard{font-size:10px; padding:0 6px; border-radius:var(--radius-pill); color:#ffe3ad; border:1px solid rgba(255,217,138,.3); background:rgba(255,217,138,.1); white-space:nowrap}
+.bulkbar{display:flex; align-items:center; gap:10px; padding:8px 14px; border-top:1px solid var(--line); background:rgba(5,9,24,.55); font-size:12.5px; color:var(--muted)}
+
+/* ---------- 批阅台 ---------- */
+.paper{width:100%; aspect-ratio:1/1.32; background:#f4f1e6; border-radius:6px; padding:16px; color:#2b3148; font-size:9px; line-height:1.6; position:relative; overflow:hidden}
+.paper .h{font-family:var(--serif); font-size:10px; text-align:center; margin-bottom:8px; border-bottom:1px solid #c9c3b2; padding-bottom:4px}
+.hw{height:9px; border-radius:2px; background:repeating-linear-gradient(90deg,#3a4468 0 22px,transparent 22px 28px); opacity:.55; margin:5px 0}
+.hw.s{width:62%}
+.hw.m{width:84%}
+.cut{border:1.5px solid #b9573d; border-radius:4px; position:absolute; left:10px; right:10px; top:52px; height:96px; background:rgba(185,87,61,.06)}
+.cut2{border:1.5px solid rgba(124,196,255,.9); border-radius:4px; position:absolute; left:10px; right:10px; top:156px; height:74px; background:rgba(124,196,255,.08)}
+.cut b{position:absolute; left:-1px; top:-1px; background:#b9573d; color:#fff; font-family:var(--mono); font-size:8px; padding:0 4px; border-radius:3px 0 4px 0}
+.cut2 b{position:absolute; left:-1px; top:-1px; background:#3a7fb8; color:#fff; font-family:var(--mono); font-size:8px; padding:0 4px; border-radius:3px 0 4px 0}
+.ocr{border:1px solid var(--line); border-radius:var(--radius-s); background:rgba(5,9,24,.45); padding:8px 10px; font-size:12px; line-height:1.75; color:var(--ink-2)}
+.ocr .ln{display:flex; gap:8px; align-items:baseline}
+.ocr .ln .n{font-family:var(--mono); font-size:11px; color:var(--dim); width:22px; flex:0 0 22px}
+.ocr .ln.doubt{color:var(--warn); border-bottom:1px dashed rgba(255,184,92,.5)}
+.ocr .edited{color:var(--sky); font-size:11px}
+.point{display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid var(--line); border-radius:var(--radius-s); background:rgba(15,27,62,.5); margin-bottom:6px; font-size:12.5px}
+.point .sc{font-family:var(--mono); font-size:11.5px; color:var(--gold); width:34px; flex:0 0 34px; text-align:right}
+.point .tx{flex:1; min-width:0; color:var(--ink)}
+.point .tx .sub{color:var(--dim); font-size:11px}
+.point.doubt{border-color:rgba(255,184,92,.5); background:rgba(255,184,92,.07)}
+.note{border:1px solid rgba(255,217,138,.22); border-radius:var(--radius-m); background:rgba(10,21,52,.7); padding:10px 12px; font-size:12.5px; line-height:1.7; margin-bottom:8px}
+.note .k{display:block; font-size:10.5px; letter-spacing:.16em; color:var(--gold); margin-bottom:3px}
+.kv{display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:3px 0; border-bottom:1px dashed var(--line)}
+.kv b{color:var(--ink); font-weight:600}
+
+/* ---------- 万卷库详情 ---------- */
+.block{margin-bottom:12px}
+.block h4{margin:0 0 6px; font-family:var(--serif); font-size:14px; font-weight:600; color:#f2f6ff; display:flex; align-items:center; gap:8px}
+.block h4::after{content:""; flex:1; height:1px; background:var(--line)}
+.block ul{margin:0; padding-left:18px; color:var(--ink-2); font-size:13px; line-height:1.75}
+.step{border:1px solid var(--line); border-radius:var(--radius-s); background:rgba(15,27,62,.45); padding:7px 9px; margin-bottom:5px; font-size:12.5px; line-height:1.6}
+.step .n{font-family:var(--mono); color:var(--gold); font-size:11.5px; margin-right:6px}
+.step .why{color:var(--dim); font-size:11.5px; display:block}
+
+/* ---------- 手机 ---------- */
+.phones{display:flex; gap:24px; align-items:flex-start}
+.phone{width:390px; height:844px; flex:0 0 390px; border-radius:44px; padding:10px; position:relative;
+  background:linear-gradient(180deg,#0b1533,#060c20); border:1px solid rgba(124,196,255,.28); box-shadow:0 30px 70px rgba(2,6,20,.6)}
+.phone .scr{width:100%; height:100%; border-radius:34px; overflow:hidden; background:linear-gradient(180deg,var(--bg-0),var(--bg-1) 45%,var(--bg-2)); display:flex; flex-direction:column; position:relative}
+.ph-top{flex:0 0 auto; padding:18px 18px 10px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line)}
+.ph-top .ttl{font-family:var(--serif); font-size:17px; color:#f3f7ff}
+.ph-top .spacer{flex:1}
+.ph-body{flex:1; padding:14px 16px; overflow:hidden; display:flex; flex-direction:column; gap:10px}
+.ph-tab{flex:0 0 auto; height:62px; border-top:1px solid var(--line); background:rgba(5,9,24,.72); display:flex; align-items:center; justify-content:space-around; font-size:11.5px; color:var(--dim)}
+.ph-tab .t{display:flex; flex-direction:column; align-items:center; gap:3px}
+.ph-tab .t.on{color:var(--gold)}
+.ph-tab .shutter{width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#ffe3a3,#ffbe63); box-shadow:0 8px 26px rgba(255,184,92,.35); display:flex; align-items:center; justify-content:center}
+.ph-tab .shutter i{width:20px; height:20px; border-radius:50%; border:2px solid #1a1408; display:block}
+.card{border-radius:var(--radius-m); border:1px solid var(--line); background:linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8)); padding:14px 15px; font-size:13px; line-height:1.7}
+.card h5{margin:0 0 6px; font-size:15px; font-weight:600; color:#f2f6ff; font-family:var(--serif)}
+.card p{margin:0; color:var(--muted); font-size:12.5px}
+.viewfinder{flex:1; border-radius:var(--radius-m); border:1px solid rgba(255,217,138,.35); background:
+  radial-gradient(400px 260px at 50% 30%, rgba(124,196,255,.14), transparent 70%), rgba(5,9,24,.6);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; position:relative; overflow:hidden}
+.viewfinder .frame{width:230px; height:300px; border:1.5px dashed rgba(255,217,138,.6); border-radius:10px}
+.viewfinder .hint{font-size:12px; color:var(--muted)}
+.fab{position:absolute; right:14px; bottom:78px; width:46px; height:46px; border-radius:50%; background:rgba(183,156,255,.18); border:1px solid rgba(183,156,255,.5); display:flex; align-items:center; justify-content:center}
+.fab i{width:16px; height:16px; border-radius:50%; background:var(--violet); display:block; box-shadow:0 0 12px var(--violet)}
+.cta{flex:0 0 auto; margin:0 16px 12px; padding:11px 0; text-align:center; border-radius:var(--radius-pill); font-size:14px; font-weight:600; color:#1a1408; background:linear-gradient(135deg,#ffe3a3,#ffbe63); box-shadow:0 10px 34px rgba(255,184,92,.28)}
+.cta.ghost{color:var(--ink); background:rgba(16,30,68,.45); border:1px solid rgba(160,190,255,.3); box-shadow:none}
+.stepdots{display:flex; gap:6px; align-items:center; justify-content:center; font-size:11px; color:var(--dim)}
+.stepdots i{width:5px; height:5px; border-radius:50%; background:var(--dim); display:block}
+.stepdots i.on{background:var(--gold); box-shadow:0 0 8px var(--gold)}
+.sheet{border-radius:var(--radius-m); border:1px solid rgba(255,217,138,.22); background:rgba(9,17,42,.86); padding:12px 14px; font-size:12.5px; line-height:1.7}
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="page">
+
+<header class="head">
+  <p class="eyebrow">UI CONCEPT · C</p>
+  <h1>概念稿 C「卷轴工坊 / 任务台」</h1>
+  <p class="lead">以做题、组卷、批改的工作台为核心，信息密度高；适合 Windows 控制中心。星空感靠底色、细连线与金色当前行维持，不靠大面积插画。</p>
+  <span class="badge">概念稿，待用户审批</span>
+  <p class="disclaimer">本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方图片、Logo、角色立绘、音乐或其他官方素材。画板内所有图形为原创 CSS 几何与内联 SVG，示例题目、知识点、分数、姓名均为自编虚构，不代表真实题库数据。</p>
+  <div class="meta">
+    <span>电脑画板 4 个 · 1440×900</span>
+    <span>手机画板 5 个 · 390×844</span>
+    <span>token 沿用 shared/design-tokens.md v0.1</span>
+    <span>内容自编虚构</span>
+  </div>
+</header>
+
+<!-- ============ C-1 ============ -->
+<section class="board">
+  <div class="board-title">
+    <h2>C-1 卷轴工坊总览</h2><span class="tag">Windows 控制中心</span>
+    <span class="note">左侧栏 + 组卷主区（分类成套 + 选题单清单 + A4 预览）+ 右侧问派蒙栏</span>
+  </div>
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots"><i></i><i></i><i></i></div>
+      <span class="win-title">派蒙的冒险笔记 · 控制中心</span>
+      <span class="crumb">卷轴工坊 / 选题单</span>
+      <div class="win-right">
+        <span class="conn">已连接本机服务端</span><span>题库 v1.0.3</span><span>队列 2 运行中</span>
+      </div>
+    </div>
+    <div class="win-body">
+      <nav class="side">
+        <div class="brand">
+          <svg class="ic" viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 5.9l4.3-.4z" fill="none" stroke="#ffd98a" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          卷轴工坊
+        </div>
+        <div>
+          <div class="grp">内容底座</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>万卷库 · 题型卡<span class="cnt">128</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><circle cx="4" cy="5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="4" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="9" cy="12" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.4 5.2l5-.9M5 6.4l3.2 4.2M11.3 5.4L9.6 10.6" stroke="currentColor" stroke-width="1.2"/></svg>知识星图 · 星点<span class="cnt">141</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2.5h7l3 3V13.5H3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>新题型<span class="cnt">22</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 3h10v10H3zM5.5 6h5M5.5 8.5h5M5.5 11h3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>出处簿</div>
+        </div>
+        <div>
+          <div class="grp">组卷与打印</div>
+          <div class="nav-i on"><svg class="ic" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>选题单<span class="cnt">12</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6.5h11M6.5 6.5v7" stroke="currentColor" stroke-width="1.2"/></svg>分类成套</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M2 12l3.5-4 3 2.5L14 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>四阶重做矩阵<span class="cnt">9</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M4 6V2.5h8V6M4 11H2.5V7h11v4H12M4 9h8v4.5H4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>打印与任务队列<span class="cnt">2</span></div>
+        </div>
+        <div>
+          <div class="grp">批阅</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 3h10v10H3z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 8l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>批阅台<span class="cnt">5</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2.5h10v11H3zM5.5 6h5M5.5 9h5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>批阅笺 / 解析卡</div>
+        </div>
+        <div>
+          <div class="grp">回响</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>错题行<span class="cnt">37</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M4 2.5h8M4 13.5h8M5 2.5c0 3 6 3 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 3-6 5.5s6 2.5 6 5.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>四阶链</div>
+        </div>
+        <div>
+          <div class="grp">后台</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.800-1-5-3-5-6V4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>把关台<span class="cnt">4</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 8h10M8 3v10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>任务中心</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 11v2h7v-2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>设备与打印机</div>
+        </div>
+        <div class="foot">Ctrl+K 命令面板 · ? 快捷键<br>快捷键：Ctrl+↑/↓ 调序 · Del 移除 · Ctrl+P 生成空白卷</div>
+      </nav>
+
+      <div class="main">
+        <div class="subbar">
+          <h3>选题单 · 动量守恒周练（自编示例）</h3>
+          <span class="stat">题量 <b>12</b> · 总分 <b>100</b> · 限时 <b>45</b> 分钟</span>
+          <span class="spacer"></span>
+          <span class="btn ghost">保存草稿</span>
+          <span class="btn">生成答案卷</span>
+          <span class="btn">生成解析卷</span>
+          <span class="btn primary">生成空白卷</span>
+        </div>
+
+        <div class="subbar" style="border-bottom:1px solid var(--line)">
+          <span class="mini">分类成套</span>
+          <div class="chips">
+            <span class="chip on">回响卷</span><span class="chip">新题型卷</span><span class="chip">知识点章节卷</span><span class="chip">题型卡例题卷</span><span class="chip">真题卷</span>
+          </div>
+          <span class="spacer"></span>
+          <span class="mini">回响卷参数：</span>
+          <span class="chip">错题本 · 动量守恒</span><span class="chip on">阶段 · 改题 A/B</span><span class="chip">题量 6</span><span class="chip">难度上限 · 高考常规</span>
+          <span class="btn sm">一键成组</span>
+        </div>
+
+        <div class="subbar" style="border-bottom:1px solid var(--line)">
+          <span class="mini">版式</span>
+          <span class="inp" style="min-width:170px">动量守恒周练（自编示例）</span>
+          <span class="inp">2027-01-08</span>
+          <span class="inp">45 分钟</span>
+          <span class="chip on">答题留白 · 充足</span>
+          <span class="chip">页眉页脚</span>
+          <span class="chip on">题卡二维码</span>
+          <span class="chip">隐藏出处签</span>
+          <span class="spacer"></span>
+          <span class="kbd">Ctrl+↑/↓</span><span class="mini">调序</span>
+          <span class="kbd">Del</span><span class="mini">移除</span>
+        </div>
+
+        <div class="cols">
+          <div class="pane" style="flex:1">
+            <div class="pane-h">选题单清单 · 12 题<span class="spacer"></span><span class="mini">已选 2 行</span><span class="btn sm">批量移除</span><span class="btn sm">批量改分值</span></div>
+            <div class="pane-b">
+              <table class="tbl">
+                <thead><tr>
+                  <th style="width:26px"></th><th class="num">题号</th><th>题目（自编示例）</th><th style="width:96px">来源</th><th style="width:64px">难度</th><th style="width:56px">考频</th><th class="num">分值</th><th style="width:76px">操作</th>
+                </tr></thead>
+                <tbody>
+                  <tr class="cur"><td class="grip">⋮⋮</td><td class="num">01</td><td>两物块在光滑水平面上的碰撞（自编）<span class="sub">知识点：动量守恒 · 题型卡：连接体问题</span></td><td class="mut">回响 · 改题 A</td><td class="mut">中档</td><td class="mut">高</td><td class="num"><span class="inp">8</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr class="sel"><td class="grip">⋮⋮</td><td class="num">02</td><td>弹簧振子周期与振幅判断（自编）<span class="sub">知识点：机械振动 · 题型卡：图像法求极值</span></td><td class="mut">题型卡例题</td><td class="mut">基础</td><td class="mut">中</td><td class="num"><span class="inp">6</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">03</td><td>平面向量线性运算的系数取值范围（自编）<span class="sub">知识点：平面向量的线性运算</span></td><td class="mut">新题型</td><td class="mut">中档</td><td class="mut">中</td><td class="num"><span class="inp">8</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">04</td><td>子弹打木块过程中的能量损失（自编）<span class="sub">知识点：动量守恒 · 题型卡：连接体问题</span></td><td class="mut">回响 · 原题</td><td class="mut">中档</td><td class="mut">高</td><td class="num"><span class="inp">10</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">05</td><td>简谐运动位移—时间图像读取（自编）<span class="sub">知识点：机械振动</span></td><td class="mut">题型卡例题</td><td class="mut">基础</td><td class="mut">高</td><td class="num"><span class="inp">6</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">06</td><td>共线向量条件下的参数讨论（自编）<span class="sub">知识点：平面向量的线性运算 · 思考方式：分类讨论</span></td><td class="mut">回响 · 同类型题</td><td class="mut">中档</td><td class="mut">中</td><td class="num"><span class="inp">10</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">07</td><td>人船模型中的位移关系（自编）<span class="sub">知识点：动量守恒 · 思考方式：守恒思想</span></td><td class="mut">回响 · 改题 B</td><td class="mut">中档</td><td class="mut">中</td><td class="num"><span class="inp">10</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">08</td><td>单摆周期与重力加速度反推（自编）<span class="sub">知识点：机械振动</span></td><td class="mut">新题型</td><td class="mut">基础</td><td class="mut">低</td><td class="num"><span class="inp">8</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">09</td><td>向量基底表示下的面积比（自编）<span class="sub">知识点：平面向量的线性运算 · 思考方式：基底法</span></td><td class="mut">题型卡例题</td><td class="mut">中档</td><td class="mut">中</td><td class="num"><span class="inp">10</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">10</td><td>碰撞后速度方向的临界讨论（自编）<span class="sub">知识点：动量守恒 · 思考方式：分类讨论</span></td><td class="mut">回响 · 改题 C</td><td class="mut">压轴</td><td class="mut">低</td><td class="num"><span class="inp">12</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">11</td><td>多过程碰撞的动量与能量联立（自编）<span class="sub">知识点：动量守恒</span></td><td class="mut">回响 · 同方法难题</td><td class="mut">压轴</td><td class="mut">低</td><td class="num"><span class="inp">12</span></td><td class="mut">置顶 · 移除</td></tr>
+                  <tr><td class="grip">⋮⋮</td><td class="num">12</td><td>振动图像与受力分析综合（自编）<span class="sub">知识点：机械振动 · 动量守恒</span></td><td class="mut">手录</td><td class="mut">中档</td><td class="mut">中</td><td class="num"><span class="inp">10</span></td><td class="mut">置顶 · 移除</td></tr>
+                </tbody>
+              </table>
+              <p class="mini" style="margin:10px 0 0">合计 12 题 · 100 分 · 难度分布：基础 3 / 中档 6 / 压轴 3 · 考频加权已按题型卡更新</p>
+            </div>
+          </div>
+
+          <div class="pane" style="flex:0 0 262px">
+            <div class="pane-h">A4 预览<span class="spacer"></span>
+              <span class="seg"><span class="on">空白卷</span><span>答案卷</span><span>解析卷</span></span>
+            </div>
+            <div class="a4wrap">
+              <div class="a4">
+                <div class="seal">自编</div>
+                <div class="t">动量守恒周练（自编示例）</div>
+                <div class="m"><span>日期 2027-01-08</span><span>限时 45 分钟</span><span>满分 100</span></div>
+                <div class="q"><b>01.</b> 两物块在光滑水平面上的碰撞（自编）<div class="ln"></div><div class="ln"></div><div class="ln l2"></div></div>
+                <div class="q"><b>02.</b> 弹簧振子周期与振幅判断（自编）<div class="ln"></div><div class="ln"></div><div class="ln l2"></div></div>
+                <div class="q"><b>03.</b> 平面向量线性运算的系数取值范围（自编）<div class="ln"></div><div class="ln"></div><div class="ln l2"></div></div>
+                <div class="q"><b>04.</b> 子弹打木块过程中的能量损失（自编）<div class="ln"></div><div class="ln"></div></div>
+                <div class="q"><b>05.</b> 简谐运动位移—时间图像读取（自编）<div class="ln"></div><div class="ln l2"></div></div>
+                <div class="q"><b>06.</b> 共线向量条件下的参数讨论（自编）<div class="ln"></div><div class="ln"></div></div>
+                <div class="ft"><span>第 1 / 3 页 · 派蒙的冒险笔记</span><span class="qr"></span></div>
+              </div>
+              <div class="mini">A4 · 210×297 · 3 页 · 答题留白 充足 · 题卡二维码 开</div>
+              <div class="chips" style="justify-content:center">
+                <span class="chip">A4 PDF</span><span class="chip on">系统打印</span><span class="chip">折叠小册</span><span class="chip" style="opacity:.55">58mm 模板（占位）</span>
+              </div>
+              <div style="width:100%; border-top:1px solid var(--line); padding-top:10px">
+                <div class="kv"><span>打印队列</span><b>queued → rendering</b></div>
+                <div class="kv"><span>任务 #A-0213</span><b><span class="dot run"></span>渲染中 62%</b></div>
+                <div class="kv"><span>任务 #A-0212</span><b><span class="dot ok"></span>已送出 3 页</b></div>
+                <div class="kv"><span>任务 #A-0211</span><b><span class="dot bad"></span>缺纸 · 可重试</b></div>
+                <div class="mini" style="margin-top:6px">幂等键保证同一任务不重复打印</div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="ai-col">
+            <div class="ai-h">
+              <svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 5.9l4.3-.4z" fill="none" stroke="#b79cff" stroke-width="1.3" stroke-linejoin="round"/></svg>
+              问派蒙 · 常驻栏
+              <span class="spacer" style="flex:1"></span><span class="mini">收起 ▸</span>
+            </div>
+            <div class="ai-b">
+              <div class="mini">已带入上下文</div>
+              <div class="ctx"><span class="chip">选题单 · 12 题</span><span class="chip">题 01 · 连接体问题</span><span class="chip">题 02 · 图像法求极值</span></div>
+              <div class="msg me"><span class="who">我</span>这套卷子难度会不会太集中在中档？</div>
+              <div class="msg"><span class="who">问派蒙</span>按题型卡考频看，01、04 两题考频「高」但难度中档，10、11 是压轴且考频「低」。建议把 11 换成同方法的中档题，把压轴留在 10。
+                <span class="aig">AI 生成 · 依据：题型卡考频字段</span>
+              </div>
+              <div class="msg"><span class="who">问派蒙</span>分值合计 100，与限时 45 分钟匹配（按每分 0.45 分钟估）。<span class="aig">AI 生成 · 估算，仅供参考</span></div>
+              <div class="mini">快捷动作</div>
+              <div class="chips"><span class="chip">补两道同类型题</span><span class="chip">检查分值是否合理</span><span class="chip">按考频重排</span></div>
+            </div>
+            <div class="ai-in">就当前选题单提问…（Enter 发送 · Ctrl+→ 收放本栏）</div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">C-1 · 卷轴工坊总览。选题单是可排序清单（拖拽 / Ctrl+↑↓ 调序、行内改分值），版式参数一行收拢，右侧 A4 预览用 CSS 画纸页实时跟随；分类成套在同一行展开参数后一键成组落入清单。问派蒙栏带入当前选题单与选中题，AI 结论带「AI 生成」标注与依据。</p>
+</section>
+
+<!-- ============ C-2 ============ -->
+<section class="board">
+  <div class="board-title">
+    <h2>C-2 四阶重做矩阵</h2><span class="tag">Windows 控制中心</span>
+    <span class="note">行＝错题，列＝四阶 × 档位；一次生成整组，不强制逐阶解锁</span>
+  </div>
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots"><i></i><i></i><i></i></div>
+      <span class="win-title">派蒙的冒险笔记 · 控制中心</span>
+      <span class="crumb">卷轴工坊 / 四阶重做矩阵</span>
+      <div class="win-right"><span class="conn">已连接本机服务端</span><span>生成任务 1 运行中</span></div>
+    </div>
+    <div class="win-body">
+      <nav class="side">
+        <div class="brand">
+          <svg class="ic" viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 5.9l4.3-.4z" fill="none" stroke="#ffd98a" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          卷轴工坊
+        </div>
+        <div><div class="grp">组卷与打印</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>选题单<span class="cnt">12</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6.5h11M6.5 6.5v7" stroke="currentColor" stroke-width="1.2"/></svg>分类成套</div>
+          <div class="nav-i on"><svg class="ic" viewBox="0 0 16 16"><path d="M2 12l3.5-4 3 2.5L14 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>四阶重做矩阵<span class="cnt">9</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M4 6V2.5h8V6M4 11H2.5V7h11v4H12M4 9h8v4.5H4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>打印与任务队列<span class="cnt">2</span></div>
+        </div>
+        <div><div class="grp">回响</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>错题行<span class="cnt">37</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M4 2.5h8M4 13.5h8M5 2.5c0 3 6 3 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 3-6 5.5s6 2.5 6 5.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>四阶链</div>
+        </div>
+        <div><div class="grp">内容底座</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>万卷库 · 题型卡</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2.5h7l3 3V13.5H3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>新题型</div>
+        </div>
+        <div class="foot">快捷键：G 生成 · 空格 展开格 · Ctrl+A 全选已生成 · Ctrl+Enter 加入选题单</div>
+      </nav>
+
+      <div class="main">
+        <div class="subbar">
+          <h3>四阶重做 · 9 道错题</h3>
+          <span class="stat">一次生成整组 · 已生成 <b>41</b> / 54 格 · 校验通过 <b>36</b></span>
+          <span class="spacer"></span>
+          <span class="btn">展开选中题详情</span>
+          <span class="btn primary">生成选中阶段</span>
+        </div>
+        <div class="subbar">
+          <span class="mini">生成阶段</span>
+          <div class="chips">
+            <span class="chip on">① 原题空白版</span><span class="chip on">② 改题 A 换数据</span><span class="chip on">② 改题 B 换条件</span><span class="chip on">② 改题 C 换情境</span><span class="chip on">③ 同类型题</span><span class="chip on">④ 同方法难题</span>
+          </div>
+          <span class="spacer"></span>
+          <span class="mini">每格题量</span><span class="inp">1</span>
+          <span class="mini">难度上限</span><span class="chip on">强基·清北参考</span>
+          <span class="mini">可调低</span><span class="chip">高考常规</span>
+        </div>
+        <div class="subbar">
+          <span class="mini">校验</span>
+          <span class="dot ok"></span><span class="mini">答案验算</span>
+          <span class="dot ok"></span><span class="mini">唯一性</span>
+          <span class="dot ok"></span><span class="mini">LaTeX 编译</span>
+          <span class="dot ok"></span><span class="mini">去重</span>
+          <span class="dot ok"></span><span class="mini">超纲检查</span>
+          <span class="spacer"></span>
+          <span class="tag-ai">AI 生成</span><span class="mini">＝ 该格由 AI 生成，需人工确认</span>
+          <span class="tag-hard">强基·清北参考</span><span class="mini">＝ 难度上限标注，不冒充强基真题</span>
+        </div>
+
+        <div class="cols">
+          <div class="pane" style="flex:1">
+            <div class="pane-b" style="padding:8px 12px">
+              <table class="mx">
+                <thead><tr>
+                  <th style="width:210px">错题（回响）</th>
+                  <th>① 原题空白版</th><th>② 改题 A · 换数据</th><th>② 改题 B · 换条件</th><th>② 改题 C · 换情境</th><th>③ 同类型题</th><th>④ 同方法难题</th>
+                </tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="rowh"><span class="ck on"></span> 两物块碰撞（自编）
+                      <span class="sub">知识点：动量守恒 · 错因：计算错误 · 掌握度 0.4 · 复习排期 01-11</span></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">擦除作答与批改痕迹，保留原题干与图形</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 难度 原</span></div></div></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck on"></span></div><div class="desc">质量与初速度数值替换，方法不变</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 难度 中</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">正问改反问：求碰后速度改为判断碰后能否追上</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 难度 中</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot run"></span>生成中 70%<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck off"></span></div><div class="desc">换成小车与挡板情境，方法仍为动量守恒</div><div class="checks"><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><span class="mini">待校验</span></div></div></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">题库审核题 · 同题型同方法</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 难度 中</span></div></div></td>
+                    <td><div class="cell cur"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">三物块多次碰撞，方法仍为动量守恒</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 难度 压轴</span></div><div><span class="tag-hard">AI 生成·强基难度参考</span></div></div></td>
+                  </tr>
+                  <tr>
+                    <td class="rowh"><span class="ck on"></span> 弹簧振子周期判断（自编）
+                      <span class="sub">知识点：机械振动 · 错因：概念不清 · 掌握度 0.3 · 复习排期 01-10</span></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">原题空白版，保留原图</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck on"></span></div><div class="desc">劲度系数与振子质量替换</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">加临界条件：求振子不脱离的最大振幅</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell fail"><div class="top"><span class="dot bad"></span>校验未过<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck off"></span></div><div class="desc">换成竖直弹簧情境；唯一性未过（两解）</div><div class="checks"><i></i><i class="no"></i><i></i><i></i><i></i><span class="mini">4/5 · 不可勾选</span></div></div></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">题库审核题 · 同题型</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot warn"></span>排队中<span class="spacer"></span><span class="ck off"></span></div><div class="desc">待生成</div><div class="checks"><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><span class="mini">—</span></div></div></td>
+                  </tr>
+                  <tr>
+                    <td class="rowh"><span class="ck"></span> 共线向量参数讨论（自编）
+                      <span class="sub">知识点：平面向量的线性运算 · 错因：分类不全 · 掌握度 0.5 · 复习排期 01-14</span></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">原题空白版</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">系数替换，需补分类讨论</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">求值改为存在性判断</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot warn"></span>排队中<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck off"></span></div><div class="desc">待生成</div><div class="checks"><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><span class="mini">—</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck"></span></div><div class="desc">题库审核题 · 基础→中档梯度</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot bad"></span>生成失败<span class="spacer"></span><span class="ck off"></span></div><div class="desc">超纲检查未过：超出当前教学路径范围</div><div class="checks"><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="wait"></i><i class="no"></i><span class="mini">可重试或调低上限</span></div></div></td>
+                  </tr>
+                  <tr>
+                    <td class="rowh"><span class="ck"></span> 子弹打木块能量损失（自编）
+                      <span class="sub">知识点：动量守恒 · 错因：方法不当 · 掌握度 0.45 · 复习排期 01-12</span></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">原题空白版</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">子弹初速与木块质量替换</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">改为求木块获得的最大动能</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">组合知识点：加地面摩擦做功</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 难度 中</span></div></div></td>
+                    <td><div class="cell picked"><div class="top"><span class="dot ok"></span>已生成<span class="spacer"></span><span class="ck on"></span></div><div class="desc">题库审核题 · 同题型</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5</span></div></div></td>
+                    <td><div class="cell"><div class="top"><span class="dot ok"></span>已生成<span class="tag-ai">AI 生成</span><span class="spacer"></span><span class="ck"></span></div><div class="desc">多阶段碰撞 + 能量综合</div><div class="checks"><i></i><i></i><i></i><i></i><i></i><span class="mini">5/5 · 压轴</span></div><div><span class="tag-hard">AI 生成·强基难度参考</span></div></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="pane" style="flex:0 0 300px">
+            <div class="pane-h">单格详情 · 两物块碰撞 / ④ 同方法难题</div>
+            <div class="pane-b">
+              <div class="note"><span class="k">改动说明</span>把两物块碰撞改为三物块依次碰撞，碰撞次数由 1 次增到 2 次。方法仍是动量守恒 + 能量关系联立，新增一步需要判断第二次碰撞是否发生。</div>
+              <div class="note"><span class="k">难度</span>压轴 · <span class="tag-hard">AI 生成·强基难度参考</span><br><span class="mini">上限为强基参考难度，非强基真题；用户可调低上限。</span></div>
+              <div class="note"><span class="k">答案与校验</span>
+                <div class="kv"><span>答案验算</span><b><span class="dot ok"></span>通过</b></div>
+                <div class="kv"><span>唯一性</span><b><span class="dot ok"></span>通过</b></div>
+                <div class="kv"><span>LaTeX 编译</span><b><span class="dot ok"></span>通过</b></div>
+                <div class="kv"><span>去重</span><b><span class="dot ok"></span>与题库无重复</b></div>
+                <div class="kv"><span>超纲检查</span><b><span class="dot ok"></span>在上限内</b></div>
+              </div>
+              <div class="note"><span class="k">出处签</span>AI 生成 · 无真题出处；本题不标年份与卷别，不冒充强基真题。</div>
+              <div class="note"><span class="k">加入</span>
+                <div class="chips" style="margin-top:4px"><span class="chip on">加入选题单</span><span class="chip">加入回响</span><span class="chip">打印整链</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="bulkbar">
+          <span class="ck on"></span><span>已选 <b style="color:var(--ink)">11</b> 格 · 校验通过才可勾选</span>
+          <span class="spacer" style="flex:1"></span>
+          <span class="btn">加入回响</span>
+          <span class="btn">打印整链（空白版 + 答案版）</span>
+          <span class="btn primary">加入选题单</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">C-2 · 四阶重做矩阵。行是回响错题（带错因、掌握度、复习排期），列是原题 / 改题 A·B·C / 同类型题 / 同方法难题。每格显示生成状态、五项校验圆点、改动说明与难度；校验未过的格不可勾选并写明原因。AI 生成与强基难度参考分别标注，不冒充强基真题。底部批量条把勾选结果送进选题单、回响或整链打印。</p>
+</section>
+
+<!-- ============ C-3 ============ -->
+<section class="board">
+  <div class="board-title">
+    <h2>C-3 批阅台</h2><span class="tag">Windows 控制中心</span>
+    <span class="note">左：答卷照片 + 识别文本校对 · 中：评分细则逐采分点 · 右：批阅笺汇总与回写</span>
+  </div>
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots"><i></i><i></i><i></i></div>
+      <span class="win-title">派蒙的冒险笔记 · 控制中心</span>
+      <span class="crumb">批阅 / 批阅台 / 答卷 #R-0417</span>
+      <div class="win-right"><span class="conn">已连接本机服务端</span><span>识别 3 题 · 存疑 2 处</span></div>
+    </div>
+    <div class="win-body">
+      <nav class="side">
+        <div class="brand">
+          <svg class="ic" viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 5.9l4.3-.4z" fill="none" stroke="#ffd98a" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          批阅台
+        </div>
+        <div><div class="grp">批阅</div>
+          <div class="nav-i on"><svg class="ic" viewBox="0 0 16 16"><path d="M3 3h10v10H3z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 8l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>批阅台<span class="cnt">5</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2.5h10v11H3zM5.5 6h5M5.5 9h5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>批阅笺 / 解析卡</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.800-1-5-3-5-6V4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>评分细则版本</div>
+        </div>
+        <div><div class="grp">答卷队列</div>
+          <div class="nav-i on" style="border-color:rgba(255,217,138,.25)"><span class="dot warn"></span>#R-0417 · 3 题</div>
+          <div class="nav-i"><span class="dot idle"></span>#R-0416 · 5 题</div>
+          <div class="nav-i"><span class="dot idle"></span>#R-0415 · 2 题</div>
+          <div class="nav-i"><span class="dot ok"></span>#R-0414 · 已回写</div>
+        </div>
+        <div><div class="grp">回响</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>错题行<span class="cnt">37</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M4 2.5h8M4 13.5h8M5 2.5c0 3 6 3 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 3-6 5.5s6 2.5 6 5.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>四阶链</div>
+        </div>
+        <div class="foot">快捷键：J/K 下一/上一采分点 · S 标存疑 · Enter 确认给分 · Ctrl+Enter 回写回响</div>
+      </nav>
+
+      <div class="main">
+        <div class="subbar">
+          <h3>答卷 #R-0417 · 动量守恒周练（自编示例）</h3>
+          <span class="stat">第 <b>1</b> / 3 题 · 得分 <b>6</b> / 10 · 存疑 <b>1</b> 处</span>
+          <span class="spacer"></span>
+          <span class="btn ghost">上一题</span><span class="btn ghost">下一题</span>
+          <span class="btn">对照原图</span>
+          <span class="btn primary">生成批阅笺</span>
+        </div>
+
+        <div class="cols">
+          <!-- 左栏 -->
+          <div class="pane" style="flex:0 0 360px">
+            <div class="pane-h">答卷照片 · 切题 3 题<span class="spacer"></span><span class="mini">缩放 100%</span><span class="btn sm">重拍</span></div>
+            <div class="pane-b">
+              <div class="paper">
+                <div class="h">动量守恒周练（自编示例）· 答卷</div>
+                <div class="cut"><b>01</b>
+                  <div class="hw" style="margin-top:14px"></div><div class="hw m"></div><div class="hw"></div><div class="hw s"></div><div class="hw m"></div><div class="hw s"></div>
+                </div>
+                <div class="cut2"><b>02</b>
+                  <div class="hw" style="margin-top:14px"></div><div class="hw m"></div><div class="hw s"></div><div class="hw"></div>
+                </div>
+                <div class="hw" style="margin-top:86px"></div><div class="hw m"></div><div class="hw s"></div>
+                <div style="position:absolute;right:14px;bottom:12px;font-size:7px;color:#6b7390">第 1 / 3 页</div>
+              </div>
+              <div class="mini" style="margin:10px 0 6px">识别文本 · 第 1 题（可校对）</div>
+              <div class="ocr">
+                <div class="ln"><span class="n">01</span><span>取两物块组成的系统，水平方向不受外力</span></div>
+                <div class="ln"><span class="n">02</span><span>规定向右为正方向</span></div>
+                <div class="ln"><span class="n">03</span><span>m₁v₁ = m₁v₁′ + m₂v₂′</span></div>
+                <div class="ln doubt"><span class="n">04</span><span>1/2·m₁v₁² = 1/2·m₁v₁′² + 1/2·m₂v₂′²</span><span class="edited">存疑 · 识别置信度低</span></div>
+                <div class="ln"><span class="n">05</span><span>代入数据得 v₂′ = 4 m/s</span><span class="edited">已校对</span></div>
+                <div class="ln"><span class="n">06</span><span>答：碰后两物块速度分别为 …</span></div>
+              </div>
+              <div class="mini" style="margin-top:8px">只对置信度低的行标存疑，其余折叠为「已识别 6 行」</div>
+            </div>
+          </div>
+
+          <!-- 中栏 -->
+          <div class="pane" style="flex:1">
+            <div class="pane-h">评分细则 · 逐采分点<span class="spacer"></span>
+              <span class="chip">细则 v2 · 依据课标与教材推导 · 已人工审核</span><span class="btn sm">修订细则</span>
+            </div>
+            <div class="pane-b">
+              <div class="point"><span class="sc">2</span><span class="tx">判断系统合外力为零<span class="sub">依据：水平面光滑，竖直方向支持力与重力平衡</span></span><span class="dot ok"></span><span class="mini">命中</span><span class="inp">2</span></div>
+              <div class="point"><span class="sc">1</span><span class="tx">标明正方向<span class="sub">作答第 02 行已写「向右为正」</span></span><span class="dot ok"></span><span class="mini">命中</span><span class="inp">1</span></div>
+              <div class="point"><span class="sc">2</span><span class="tx">列出动量守恒表达式<span class="sub">m₁v₁ = m₁v₁′ + m₂v₂′</span></span><span class="dot ok"></span><span class="mini">命中</span><span class="inp">2</span></div>
+              <div class="point doubt"><span class="sc">2</span><span class="tx">列出机械能守恒表达式<span class="sub">作答第 04 行符号识别存疑；碰撞是否为弹性碰撞需确认</span></span><span class="dot warn"></span><span class="mini">存疑 · 需人工定夺</span><span class="btn sm">我来定</span></div>
+              <div class="point"><span class="sc">2</span><span class="tx">代入数据得结果<span class="sub">v₂′ = 4 m/s，与标准答案一致</span></span><span class="dot ok"></span><span class="mini">命中</span><span class="inp">2</span></div>
+              <div class="point"><span class="sc">1</span><span class="tx">单位与有效数字<span class="sub">结果写 m/s，有效数字两位；未写结论句</span></span><span class="dot bad"></span><span class="mini">部分</span><span class="inp">0</span></div>
+              <div class="note" style="margin-top:10px"><span class="k">不规范处</span>缺结论句（写了数值但未写「碰后速度分别为…」的完整表述）· 未标有效数字位数</div>
+              <div class="note"><span class="k">存疑处理</span>存疑项必须人工定夺后批阅笺才定稿；AI 不硬判。修改采分点、分值与给分均留痕。</div>
+              <div class="note"><span class="k">无细则时</span>该题整栏降级为「参考解析，非高考评分口径」，不给分。</div>
+            </div>
+          </div>
+
+          <!-- 右栏 -->
+          <div class="pane" style="flex:0 0 330px">
+            <div class="pane-h">批阅笺 · 汇总与回写<span class="spacer"></span><span class="chip">隐藏总分</span></div>
+            <div class="pane-b">
+              <div class="note"><span class="k">得分</span>
+                <div class="kv"><span>第 1 题</span><b>7 / 10（存疑 1 处待定）</b></div>
+                <div class="kv"><span>第 2 题</span><b>— / 8</b></div>
+                <div class="kv"><span>第 3 题</span><b>— / 12</b></div>
+              </div>
+              <div class="note"><span class="k">错因归类</span>
+                <div class="chips"><span class="chip on">表达不规范</span><span class="chip">概念不清</span><span class="chip">公式记错</span><span class="chip">审题失误</span><span class="chip">方法不当</span><span class="chip">计算错误</span><span class="chip">其他</span></div>
+              </div>
+              <div class="note"><span class="k">建议写法</span>结论句写成「碰后两物块速度分别为 v₁′ = …，v₂′ = 4 m/s，方向向右」，并补上有效数字两位。</div>
+              <div class="note"><span class="k">回写回响</span>
+                <div class="kv"><span>掌握度</span><b>0.40 → 0.55</b></div>
+                <div class="kv"><span>回响四阶链</span><b>生成 ② 改题 A + ③ 同类型题</b></div>
+                <div class="kv"><span>复习排期</span><b>2027-01-11</b></div>
+                <div class="kv"><span>错因标签</span><b>表达不规范 · 计算错误</b></div>
+                <div class="chips" style="margin-top:6px"><span class="chip on">回写回响</span><span class="chip">加入选题单</span><span class="chip">去四阶矩阵</span></div>
+              </div>
+              <div class="mini">回写为个人数据修改，不进总库；总库改动走把关台。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">C-3 · 批阅台。照片用 CSS 画纸与手写体块示意（不含真实照片），切题框高亮；识别文本行内可校对，置信度低的行用虚线标存疑。中栏逐采分点给分，存疑项必须人工定夺；右栏批阅笺汇总错因、不规范处与建议写法，并把掌握度、四阶链与复习排期回写回响。</p>
+</section>
+
+<!-- ============ C-4 ============ -->
+<section class="board">
+  <div class="board-title">
+    <h2>C-4 万卷库 · 题型卡详情</h2><span class="tag">Windows 控制中心</span>
+    <span class="note">左表格 + 右详情双栏；筛选按知识点 / 思考方式 / 难度 / 考频</span>
+  </div>
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots"><i></i><i></i><i></i></div>
+      <span class="win-title">派蒙的冒险笔记 · 控制中心</span>
+      <span class="crumb">内容底座 / 万卷库 · 题型卡</span>
+      <div class="win-right"><span class="conn">已连接本机服务端</span><span>题型卡 128 · 已筛选 6</span></div>
+    </div>
+    <div class="win-body">
+      <nav class="side">
+        <div class="brand">
+          <svg class="ic" viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 5.9l4.3-.4z" fill="none" stroke="#ffd98a" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          万卷库
+        </div>
+        <div><div class="grp">内容底座</div>
+          <div class="nav-i on"><svg class="ic" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>万卷库 · 题型卡<span class="cnt">128</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><circle cx="4" cy="5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="4" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="9" cy="12" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.4 5.2l5-.9M5 6.4l3.2 4.2M11.3 5.4L9.6 10.6" stroke="currentColor" stroke-width="1.2"/></svg>知识星图 · 星点<span class="cnt">141</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2.5h7l3 3V13.5H3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>新题型<span class="cnt">22</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 3h10v10H3zM5.5 6h5M5.5 8.5h5M5.5 11h3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>出处簿</div>
+        </div>
+        <div><div class="grp">索引方式</div>
+          <div class="nav-i on"><span class="dot ok"></span>按知识点</div>
+          <div class="nav-i"><span class="dot idle"></span>按思考方式</div>
+        </div>
+        <div><div class="grp">组卷与打印</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>选题单<span class="cnt">12</span></div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6.5h11M6.5 6.5v7" stroke="currentColor" stroke-width="1.2"/></svg>分类成套</div>
+        </div>
+        <div><div class="grp">后台</div>
+          <div class="nav-i"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.800-1-5-3-5-6V4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>把关台<span class="cnt">4</span></div>
+        </div>
+        <div class="foot">快捷键：/ 聚焦筛选 · ↑↓ 选行 · Enter 展开 · Ctrl+Enter 加入选题单</div>
+      </nav>
+
+      <div class="main">
+        <div class="subbar">
+          <h3>题型卡</h3>
+          <span class="stat">共 <b>128</b> 张 · 筛选后 <b>6</b> 张</span>
+          <span class="spacer"></span>
+          <span class="btn ghost">导出清单</span>
+          <span class="btn">把选中例题加入选题单</span>
+          <span class="btn primary">去组卷</span>
+        </div>
+        <div class="subbar">
+          <span class="mini">知识点</span>
+          <div class="chips"><span class="chip on">动量守恒</span><span class="chip on">机械振动</span><span class="chip">平面向量的线性运算</span><span class="chip">共线向量</span></div>
+          <span class="mini">思考方式</span>
+          <div class="chips"><span class="chip on">守恒思想</span><span class="chip">图像法</span><span class="chip">分类讨论</span><span class="chip">基底法</span></div>
+          <span class="mini">难度</span>
+          <div class="chips"><span class="chip">基础</span><span class="chip on">中档</span><span class="chip">压轴</span></div>
+          <span class="mini">考频</span>
+          <div class="chips"><span class="chip on">高</span><span class="chip">中</span><span class="chip">低</span></div>
+          <span class="spacer"></span>
+          <span class="inp" style="min-width:150px">搜索题型名 / 别名</span>
+        </div>
+
+        <div class="cols">
+          <div class="pane" style="flex:0 0 560px">
+            <div class="pane-h">题型卡列表<span class="spacer"></span><span class="mini">表头吸顶 · 行高 34px</span></div>
+            <div class="pane-b">
+              <table class="tbl">
+                <thead><tr><th style="width:24px"></th><th>题型名</th><th style="width:130px">知识点</th><th style="width:96px">思考方式</th><th style="width:56px">难度</th><th style="width:52px">考频</th><th style="width:76px">掌握度</th><th style="width:56px">状态</th></tr></thead>
+                <tbody>
+                  <tr class="cur"><td><span class="ck on"></span></td><td>连接体问题<span class="sub">别名：整体法与隔离法</span></td><td class="mut">动量守恒</td><td class="mut">守恒思想</td><td class="mut">中档</td><td class="mut">高</td><td class="mut">0.45</td><td><span class="dot ok"></span>通过</td></tr>
+                  <tr><td><span class="ck"></span></td><td>图像法求极值<span class="sub">别名：图像法处理极值</span></td><td class="mut">机械振动</td><td class="mut">图像法</td><td class="mut">中档</td><td class="mut">高</td><td class="mut">0.30</td><td><span class="dot ok"></span>通过</td></tr>
+                  <tr class="sel"><td><span class="ck on"></span></td><td>动量守恒与碰撞<span class="sub">别名：碰撞模型</span></td><td class="mut">动量守恒</td><td class="mut">守恒思想</td><td class="mut">中档</td><td class="mut">高</td><td class="mut">0.40</td><td><span class="dot ok"></span>通过</td></tr>
+                  <tr><td><span class="ck"></span></td><td>共线向量判定<span class="sub">别名：向量共线与系数</span></td><td class="mut">平面向量的线性运算</td><td class="mut">分类讨论</td><td class="mut">中档</td><td class="mut">中</td><td class="mut">0.50</td><td><span class="dot warn"></span>待审</td></tr>
+                  <tr><td><span class="ck"></span></td><td>简谐运动周期与相位<span class="sub">别名：振动图像读取</span></td><td class="mut">机械振动</td><td class="mut">图像法</td><td class="mut">中档</td><td class="mut">高</td><td class="mut">0.35</td><td><span class="dot ok"></span>通过</td></tr>
+                  <tr><td><span class="ck"></span></td><td>基底法求面积比<span class="sub">别名：向量坐标化</span></td><td class="mut">平面向量的线性运算</td><td class="mut">基底法</td><td class="mut">中档</td><td class="mut">中</td><td class="mut">0.60</td><td><span class="dot bad"></span>驳回</td></tr>
+                </tbody>
+              </table>
+              <p class="mini" style="margin:10px 0 0">状态点：通过 / 待审 / 驳回 / 下架；掌握度来自回响中该题型的题。</p>
+            </div>
+          </div>
+
+          <div class="pane" style="flex:1">
+            <div class="pane-h">题型卡详情 · 连接体问题<span class="spacer"></span><span class="chip">v1 · 通过</span><span class="chip">考频 高</span><span class="btn sm">建议修订</span></div>
+            <div class="pane-b" style="overflow:auto">
+              <div class="mini" style="margin-bottom:8px">详情区可纵向滚动；表格区不滚动，表头吸顶</div>
+              <div class="block">
+                <h4>基本信息</h4>
+                <div class="kv"><span>别名</span><b>整体法与隔离法</b></div>
+                <div class="kv"><span>知识点</span><b>动量守恒 · 机械振动（跨章关联）</b></div>
+                <div class="kv"><span>思考方式</span><b>守恒思想 · 模型建构</b></div>
+                <div class="kv"><span>适用题型</span><b>解答题 · 计算题</b></div>
+                <div class="kv"><span>难度区间</span><b>中档 → 压轴</b></div>
+                <div class="kv"><span>来源</span><b>自编示例 · 出处签 3 枚</b></div>
+              </div>
+              <div class="block">
+                <h4>题眼信号</h4>
+                <ul>
+                  <li>出现「光滑水平面」「光滑斜面」且问碰后速度</li>
+                  <li>两个或多个物体相互作用，问某物体位移或速度</li>
+                  <li>出现「子弹打木块」「人船模型」「弹簧连接」</li>
+                  <li>问「系统损失的机械能」而非单个物体动能</li>
+                </ul>
+              </div>
+              <div class="block">
+                <h4>相似点</h4>
+                <ul>
+                  <li>题干结构：两物体 + 相互作用过程 + 求碰后状态</li>
+                  <li>已知与所求：已知初速度与质量，求末速度或能量损失</li>
+                  <li>关键条件：系统合外力为零（或某一方向为零）</li>
+                  <li>常见陷阱：漏判碰撞是否发生、漏写正方向、混用机械能守恒</li>
+                </ul>
+              </div>
+              <div class="block">
+                <h4>做题流程</h4>
+                <div class="step"><span class="n">1</span>确定研究对象与系统<span class="why">做什么：选整体或隔离 · 依据：合外力是否为零 · 易错：把有外力的方向也纳入系统</span></div>
+                <div class="step"><span class="n">2</span>标明正方向<span class="why">做什么：统一正方向 · 依据：动量是矢量 · 易错：正方向中途改变</span></div>
+                <div class="step"><span class="n">3</span>写动量守恒式<span class="why">做什么：初动量 = 末动量 · 依据：系统合外力为零 · 易错：漏掉未参与碰撞的物体</span></div>
+                <div class="step"><span class="n">4</span>按碰撞类型补能量关系<span class="why">分支：弹性碰撞补机械能守恒；非弹性补共速或能量损失；完全非弹性补共速</span></div>
+                <div class="step"><span class="n">5</span>代入求解并写结论<span class="why">做什么：写单位与有效数字 · 易错：缺结论句、有效数字位数不对</span></div>
+              </div>
+              <div class="block">
+                <h4>易错与规范</h4>
+                <ul>
+                  <li>常见错误：未判碰撞是否发生就把两物体当成共速</li>
+                  <li>规范：正方向必须写在式子之前；速度带方向</li>
+                  <li>规范：结果写单位，有效数字与题干一致</li>
+                  <li>规范：结论句写清「碰后两物块速度分别为…」</li>
+                </ul>
+              </div>
+              <div class="block">
+                <h4>典型例题与变式</h4>
+                <div class="step"><span class="n">例1</span>两物块在光滑水平面上的碰撞（自编）<span class="why">难度 基础 · 出处签：自编示例 · <span class="chip" style="padding:0 8px">加入选题单</span></span></div>
+                <div class="step"><span class="n">例2</span>子弹打木块过程中的能量损失（自编）<span class="why">难度 中档 · 出处签：自编示例 · <span class="chip" style="padding:0 8px">加入选题单</span></span></div>
+                <div class="step"><span class="n">变式</span>三物块依次碰撞（自编）<span class="why">难度 压轴 · 变式梯度 基础→中档→压轴 · <span class="chip" style="padding:0 8px">加入选题单</span></span></div>
+              </div>
+              <div class="block">
+                <h4>我的关联</h4>
+                <div class="kv"><span>回响中属于该题型的题</span><b>6 道</b></div>
+                <div class="kv"><span>掌握度</span><b>0.45 · 薄弱</b></div>
+                <div class="kv"><span>最近一次做错</span><b>2027-01-05 · 计算错误</b></div>
+                <div class="chips" style="margin-top:6px"><span class="chip on">去组卷</span><span class="chip">去四阶矩阵</span><span class="chip">在知识星图中定位</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">C-4 · 万卷库题型卡详情。左侧表格负责「找与选」：多选筛选胶囊 + 关键词框，行高 34px，表头吸顶，状态只用小圆点。右侧详情负责「读与改」：题眼信号、相似点、做题流程（每步写做什么 + 依据 + 易错提醒，可分支）、易错与规范、典型例题与变式，每道例题都能直接加入选题单。这是本版唯一允许卡片出现的区域。</p>
+</section>
+
+<!-- ============ 手机画板 ============ -->
+<section class="board">
+  <div class="board-title">
+    <h2>M-1 拍照批阅主线</h2><span class="tag">Android</span>
+    <span class="note">拍答卷 → 切题结果 → 批阅笺（逐采分点）→ 订正入口</span>
+  </div>
+  <div class="phones">
+
+    <!-- M-1a -->
+    <div class="phone"><div class="scr">
+      <div class="ph-top"><span class="ttl">拍答卷</span><span class="spacer"></span><span class="mini">第 1 / 3 页</span></div>
+      <div class="ph-body">
+        <div class="stepdots"><i class="on"></i><i></i><i></i><i></i><span>拍答卷</span></div>
+        <div class="viewfinder">
+          <div class="frame"></div>
+          <span class="hint">对齐整页答卷，页面四角入框</span>
+          <span class="mini">自动切题 · 识别手写步骤与公式</span>
+        </div>
+        <div class="card">
+          <h5>拍完给两个选择</h5>
+          <p>重拍 / 用这张。整页上传后自动切题，识别结果可校对。</p>
+          <div class="chips" style="margin-top:8px"><span class="chip on">用这张</span><span class="chip">重拍</span><span class="chip">从相册选</span></div>
+        </div>
+      </div>
+      <div class="ph-tab">
+        <span class="t on">批阅</span>
+        <span class="shutter"><i></i></span>
+        <span class="t">选题单</span><span class="t">回响</span><span class="t">我的</span>
+      </div>
+      <div class="fab"><i></i></div>
+    </div></div>
+
+    <!-- M-1b -->
+    <div class="phone"><div class="scr">
+      <div class="ph-top"><span class="ttl">切题结果</span><span class="spacer"></span><span class="mini">识别 3 题</span></div>
+      <div class="ph-body">
+        <div class="stepdots"><i></i><i class="on"></i><i></i><i></i><span>切题结果</span></div>
+        <div class="paper" style="aspect-ratio:1/1.1">
+          <div class="h">动量守恒周练（自编示例）</div>
+          <div class="cut"><b>01</b><div class="hw" style="margin-top:14px"></div><div class="hw m"></div><div class="hw s"></div></div>
+          <div class="cut2"><b>02</b><div class="hw" style="margin-top:14px"></div><div class="hw m"></div></div>
+          <div class="cut2" style="top:236px;height:66px;border-color:rgba(124,196,255,.9)"><b>03</b><div class="hw" style="margin-top:14px"></div><div class="hw s"></div></div>
+        </div>
+        <div class="card">
+          <h5>拖框微调</h5>
+          <p>题号框可拖动改范围。识别存疑的题会标出来，先校对再批阅。</p>
+        </div>
+        <div class="sheet">
+          <div class="kv"><span>第 1 题</span><b>识别 6 行 · <span class="dot warn"></span>存疑 1 处</b></div>
+          <div class="kv"><span>第 2 题</span><b>识别 4 行</b></div>
+          <div class="kv"><span>第 3 题</span><b>识别 5 行 · <span class="dot warn"></span>存疑 1 处</b></div>
+        </div>
+      </div>
+      <div class="cta">开始批阅</div>
+      <div class="ph-tab"><span class="t on">批阅</span><span class="shutter"><i></i></span><span class="t">选题单</span><span class="t">回响</span><span class="t">我的</span></div>
+    </div></div>
+
+    <!-- M-1c -->
+    <div class="phone"><div class="scr">
+      <div class="ph-top"><span class="ttl">批阅笺 · 第 1 题</span><span class="spacer"></span><span class="chip">隐藏总分</span></div>
+      <div class="ph-body">
+        <div class="stepdots"><i></i><i></i><i class="on"></i><i></i><span>批阅笺</span></div>
+        <div class="card">
+          <h5>得分 7 / 10</h5>
+          <p>存疑 1 处待定 · 细则 v2 · 依据课标与教材推导 · 已人工审核</p>
+        </div>
+        <div class="sheet">
+          <div class="mini" style="margin-bottom:6px">逐采分点</div>
+          <div class="point"><span class="sc">2</span><span class="tx">判断系统合外力为零</span><span class="dot ok"></span><span class="mini">命中</span></div>
+          <div class="point"><span class="sc">1</span><span class="tx">标明正方向</span><span class="dot ok"></span><span class="mini">命中</span></div>
+          <div class="point"><span class="sc">2</span><span class="tx">列出动量守恒表达式</span><span class="dot ok"></span><span class="mini">命中</span></div>
+          <div class="point doubt"><span class="sc">2</span><span class="tx">列出机械能守恒表达式<span class="sub">识别存疑，符号待确认</span></span><span class="btn sm">我来定</span></div>
+          <div class="point"><span class="sc">2</span><span class="tx">代入数据得结果</span><span class="dot ok"></span><span class="mini">命中</span></div>
+          <div class="point"><span class="sc">1</span><span class="tx">单位与有效数字<span class="sub">未写结论句</span></span><span class="dot bad"></span><span class="mini">部分</span></div>
+        </div>
+        <div class="sheet">
+          <div class="mini" style="margin-bottom:4px">错因</div>
+          <div class="chips"><span class="chip on">表达不规范</span><span class="chip">计算错误</span><span class="chip">概念不清</span></div>
+          <div class="mini" style="margin:8px 0 4px">建议写法</div>
+          <div style="color:var(--ink-2)">结论句写成「碰后两物块速度分别为…，方向向右」，补有效数字两位。</div>
+        </div>
+      </div>
+      <div class="cta ghost">长按采分点「就这个问」</div>
+      <div class="cta">去订正</div>
+      <div class="ph-tab"><span class="t on">批阅</span><span class="shutter"><i></i></span><span class="t">选题单</span><span class="t">回响</span><span class="t">我的</span></div>
+      <div class="fab"><i></i></div>
+    </div></div>
+
+    <!-- M-1d -->
+    <div class="phone"><div class="scr">
+      <div class="ph-top"><span class="ttl">订正</span><span class="spacer"></span><span class="mini">第 1 题 · 第 2 次</span></div>
+      <div class="ph-body">
+        <div class="stepdots"><i></i><i></i><i></i><i class="on"></i><span>订正入口</span></div>
+        <div class="card">
+          <h5>重做一遍</h5>
+          <p>手写重做，写完拍照提交；或直接在下方文本框作答。提交后回写回响。</p>
+        </div>
+        <div class="viewfinder" style="flex:0 0 300px">
+          <div class="frame" style="width:200px;height:260px"></div>
+          <span class="hint">把手写订正拍进来</span>
+        </div>
+        <div class="sheet">
+          <div class="kv"><span>本题错因</span><b>表达不规范</b></div>
+          <div class="kv"><span>回写后掌握度</span><b>0.40 → 0.55</b></div>
+          <div class="kv"><span>复习排期</span><b>2027-01-11</b></div>
+        </div>
+      </div>
+      <div class="cta">提交订正</div>
+      <div class="ph-tab"><span class="t on">批阅</span><span class="shutter"><i></i></span><span class="t">选题单</span><span class="t">回响</span><span class="t">我的</span></div>
+    </div></div>
+
+  </div>
+  <p class="caption">M-1 · 手机端拍照批阅主线。四个界面连成一条线：拍答卷 → 切题结果 → 批阅笺（逐采分点）→ 订正入口。存疑采分点必须由用户「我来定」，AI 不硬判；订正提交后回写掌握度与复习排期。手机端不做批量、不做矩阵、不改评分细则。</p>
+</section>
+
+<section class="board">
+  <div class="board-title">
+    <h2>M-2 选题单只读与打印入口</h2><span class="tag">Android</span>
+    <span class="note">手机上不组卷：只读清单 + 一键打印</span>
+  </div>
+  <div class="phones">
+    <div class="phone"><div class="scr">
+      <div class="ph-top"><span class="ttl">选题单</span><span class="spacer"></span><span class="mini">只读</span></div>
+      <div class="ph-body">
+        <div class="card">
+          <h5>动量守恒周练（自编示例）</h5>
+          <p>12 题 · 100 分 · 限时 45 分钟 · 版式：A4 空白卷 + 答案卷</p>
+        </div>
+        <div class="sheet" style="flex:1">
+          <div class="mini" style="margin-bottom:6px">清单</div>
+          <div class="kv"><span>01 两物块碰撞（自编）</span><b>8 分 · 中档</b></div>
+          <div class="kv"><span>02 弹簧振子周期判断（自编）</span><b>6 分 · 基础</b></div>
+          <div class="kv"><span>03 向量系数取值范围（自编）</span><b>8 分 · 中档</b></div>
+          <div class="kv"><span>04 子弹打木块能量损失（自编）</span><b>10 分 · 中档</b></div>
+          <div class="kv"><span>05 简谐运动图像读取（自编）</span><b>6 分 · 基础</b></div>
+          <div class="kv"><span>06 共线向量参数讨论（自编）</span><b>10 分 · 中档</b></div>
+          <div class="kv"><span>07 人船模型位移关系（自编）</span><b>10 分 · 中档</b></div>
+          <div class="kv"><span>08 单摆周期反推（自编）</span><b>8 分 · 基础</b></div>
+          <div class="kv"><span>09 向量基底面积比（自编）</span><b>10 分 · 中档</b></div>
+          <div class="kv"><span>10 碰撞后速度方向临界（自编）</span><b>12 分 · 压轴</b></div>
+          <div class="kv"><span>11 多过程碰撞联立（自编）</span><b>12 分 · 压轴</b></div>
+          <div class="kv"><span>12 振动图像与受力综合（自编）</span><b>10 分 · 中档</b></div>
+          <div class="mini" style="margin-top:8px">调整顺序与版式请在电脑端</div>
+        </div>
+      </div>
+      <div class="cta">一键打印</div>
+      <div class="ph-tab"><span class="t">批阅</span><span class="shutter"><i></i></span><span class="t on">选题单</span><span class="t">回响</span><span class="t">我的</span></div>
+    </div></div>
+
+    <div class="phone"><div class="scr">
+      <div class="ph-top"><span class="ttl">打印</span><span class="spacer"></span><span class="mini">任务 #A-0214</span></div>
+      <div class="ph-body">
+        <div class="card">
+          <h5>发到哪里</h5>
+          <p>已配对的设备与队列。58mm 本轮只有模板占位。</p>
+        </div>
+        <div class="sheet">
+          <div class="kv"><span><span class="dot ok"></span>书房 A4 打印机</span><b>在线</b></div>
+          <div class="kv"><span><span class="dot ok"></span>电脑端打印队列</span><b>可用</b></div>
+          <div class="kv"><span><span class="dot idle"></span>58mm 模板（占位）</span><b>本轮不做</b></div>
+        </div>
+        <div class="sheet">
+          <div class="mini" style="margin-bottom:6px">卷种</div>
+          <div class="chips"><span class="chip on">空白卷</span><span class="chip on">答案卷</span><span class="chip">解析卷</span></div>
+          <div class="mini" style="margin:10px 0 6px">任务状态</div>
+          <div class="kv"><span>queued</span><b><span class="dot ok"></span>已完成</b></div>
+          <div class="kv"><span>rendering</span><b><span class="dot ok"></span>已完成</b></div>
+          <div class="kv"><span>sending</span><b><span class="dot ok"></span>已完成</b></div>
+          <div class="kv"><span>printing</span><b><span class="dot run"></span>进行中 62%</b></div>
+          <div class="kv"><span>done</span><b>—</b></div>
+          <div class="mini" style="margin-top:8px">失败时显示原因（如缺纸、离线）并可重试；同一任务不重复打印。</div>
+        </div>
+        <div class="sheet">
+          <div class="mini" style="margin-bottom:4px">上一任务</div>
+          <div class="kv"><span>#A-0213</span><b><span class="dot ok"></span>已送出 3 页</b></div>
+          <div class="kv"><span>#A-0211</span><b><span class="dot bad"></span>缺纸 · <span style="color:var(--sky)">重试</span></b></div>
+        </div>
+      </div>
+      <div class="cta">发送到书房 A4 打印机</div>
+      <div class="ph-tab"><span class="t">批阅</span><span class="shutter"><i></i></span><span class="t on">选题单</span><span class="t">回响</span><span class="t">我的</span></div>
+    </div></div>
+  </div>
+  <p class="caption">M-2 · 手机端选题单只读与打印入口。清单只读（不拖拽、不改分值），底部明确提示「调整顺序与版式请在电脑端」，不留空功能位。一键打印弹出目标选择，任务按 queued → rendering → sending → printing → done 显示进度，失败给原因与重试。58mm 本轮只有占位条目。</p>
+</section>
+
+<p class="disclaimer" style="margin-top:40px">概念稿，待用户审批。本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关；不使用官方图片、Logo、角色立绘、音乐或其他官方素材。画板内示例题目、知识点、分数、编号均为自编虚构。</p>
+
+</div>
+</body>
+</html>

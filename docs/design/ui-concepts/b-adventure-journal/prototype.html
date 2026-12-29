@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概念稿 B「冒险手账」· 派蒙的冒险笔记 · 待用户审批</title>
+<meta name="description" content="派蒙的冒险笔记 概念稿 B「冒险手账」原型画板。个人非商业开源项目，与原神、米哈游及其关联公司无关，不使用任何官方素材。">
+<style>
+:root{
+  --bg-0:#050817; --bg-1:#081129; --bg-2:#0a1634;
+  --glow-a:rgba(48,84,190,.55); --glow-b:rgba(103,66,190,.42); --glow-c:rgba(26,92,160,.35);
+  --ink:#eef3ff; --ink-2:#c8d5f4; --muted:#aebbe0; --dim:#7f8fbd;
+  --gold:#ffd98a; --gold-deep:#ffb85c; --sky:#7cc4ff; --violet:#b79cff;
+  --line:rgba(124,196,255,.16);
+  --panel:rgba(15,27,62,.72); --panel-2:rgba(9,17,42,.82);
+  --ok:#8fe08a; --warn:#ffb85c; --danger:#ff8f8f;
+  --radius:22px; --radius-m:15px; --radius-s:10px; --radius-pill:999px;
+  --serif:"Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);font-family:var(--sans);line-height:1.75;
+  background:
+    radial-gradient(1100px 700px at 12% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(900px 620px at 92% 2%, var(--glow-b), transparent 60%),
+    radial-gradient(800px 600px at 50% 108%, var(--glow-c), transparent 62%),
+    linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 42%,var(--bg-2) 100%);
+  background-attachment:fixed;overflow-x:hidden;
+}
+.stars,.stars::after{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 9% 14%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 24% 6%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.7px 1.7px at 39% 22%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 57% 10%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 73% 27%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 86% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 6% 58%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 91% 63%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 48% 74%, #ffe9b8 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 15% 86%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 68% 90%, #cfe6ff 50%, transparent 51%);
+  background-size:540px 540px,660px 660px,740px 740px,480px 480px,840px 840px,580px 580px,700px 700px,760px 760px,620px 620px,800px 800px,560px 560px;
+  opacity:.7;animation:twinkle 7s ease-in-out infinite alternate;
+}
+.stars::after{content:"";position:absolute;inset:0;transform:translate(44px,32px) scale(1.06);opacity:.5;animation:none}
+@keyframes twinkle{from{opacity:.45}to{opacity:.85}}
+@media (prefers-reduced-motion:reduce){.stars{animation:none}html{scroll-behavior:auto}*{transition:none!important}}
+
+.wrap{width:min(1640px,calc(100% - 48px));margin:0 auto;position:relative;z-index:1}
+
+/* ---------- 顶部说明 ---------- */
+.masthead{padding:56px 0 34px;border-bottom:1px solid var(--line)}
+.masthead .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.26em;color:var(--gold);margin:0 0 16px}
+.masthead .eyebrow::before{content:"";width:26px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.masthead h1{margin:0 0 16px;font-family:var(--serif);font-weight:700;font-size:clamp(30px,3.6vw,46px);line-height:1.25;
+  background:linear-gradient(105deg,#fff6e2 0%,#ffd98a 38%,#a9d8ff 78%,#d7c4ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.masthead p.lead{margin:0 0 20px;max-width:820px;color:var(--ink-2);font-size:16px;line-height:1.9}
+.badge-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:var(--radius-pill);font-size:12.5px;letter-spacing:.04em}
+.badge-wait{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);font-weight:700}
+.badge-ghost{color:#dbe6ff;border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.09)}
+.badge-ai{color:var(--violet);border:1px solid rgba(183,156,255,.4);background:rgba(183,156,255,.1)}
+.disclaimer{color:var(--dim);font-size:12.5px;line-height:1.85;max-width:960px;margin:0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.toc a{color:var(--muted);text-decoration:none;font-size:12.5px;padding:5px 12px;border-radius:var(--radius-pill);border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.09)}
+.toc a:hover{color:var(--gold);border-color:rgba(255,217,138,.55)}
+
+/* ---------- 画板 ---------- */
+.board{padding:52px 0 12px}
+.board-head{display:flex;align-items:baseline;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.board-head h2{margin:0;font-family:var(--serif);font-size:24px;line-height:1.25;color:#f3f7ff}
+.board-head .k{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--gold)}
+.board-head .s{color:var(--dim);font-size:13px}
+.cap{margin:14px 0 0;color:var(--muted);font-size:13.5px;line-height:1.85;max-width:1180px}
+.cap b{color:var(--ink);font-weight:600}
+.scroll-x{overflow-x:auto;padding-bottom:12px}
+
+.phone{width:390px;height:844px;flex:0 0 auto;border-radius:46px;padding:12px;background:#02050f;border:1px solid rgba(124,196,255,.24);
+  box-shadow:0 30px 80px rgba(2,6,20,.7);position:relative}
+.phone::before{content:"";position:absolute;top:22px;left:50%;transform:translateX(-50%);width:96px;height:6px;border-radius:99px;background:rgba(124,196,255,.14)}
+.screen{width:100%;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 46%,var(--bg-2) 100%);position:relative}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(300px 180px at 8% 0%,rgba(48,84,190,.32),transparent 70%),radial-gradient(280px 200px at 100% 100%,rgba(26,92,160,.28),transparent 70%)}
+.statusbar{height:34px;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;padding:0 22px 4px;font-size:11px;color:var(--dim);font-family:var(--mono);position:relative;z-index:1}
+
+.desk{width:1440px;height:900px;flex:0 0 auto;border-radius:18px;padding:10px;background:#02050f;border:1px solid rgba(124,196,255,.24);box-shadow:0 30px 80px rgba(2,6,20,.7)}
+.desk-inner{width:100%;height:100%;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;position:relative;
+  background:linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 46%,var(--bg-2) 100%)}
+.desk-inner::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(520px 300px at 6% 0%,rgba(48,84,190,.3),transparent 70%),radial-gradient(460px 320px at 100% 100%,rgba(26,92,160,.26),transparent 70%)}
+
+/* ---------- 纸页（深蓝纸感，纯 CSS） ---------- */
+.page{position:relative;border-radius:var(--radius);border:1px solid var(--line);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 25px, rgba(124,196,255,.10) 25px 26px),
+    linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8));
+  padding:16px 16px 14px}
+.page.ruled-none{background:linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8))}
+.page .margin-line{position:absolute;top:10px;bottom:10px;width:1px;background:rgba(255,217,138,.22)}
+.page.left .margin-line{right:12px}
+.page.right .margin-line{left:12px}
+.pageno{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.2em}
+.phead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.phead h3{margin:0;font-family:var(--serif);font-size:20px;line-height:1.25;color:#f3f7ff;letter-spacing:.01em}
+.phead .sub{font-size:12.5px;color:var(--dim)}
+.kicker{font-family:var(--serif);font-size:11px;letter-spacing:.18em;color:var(--gold);display:inline-flex;align-items:center;gap:8px;margin-bottom:6px}
+.kicker::after{content:"";width:18px;height:1px;background:rgba(255,217,138,.5)}
+.gutter{position:relative;height:14px;flex:0 0 auto}
+.gutter::before{content:"";position:absolute;left:14px;right:14px;top:50%;height:2px;background:rgba(124,196,255,.28);border-radius:2px}
+.gutter::after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(180deg,rgba(2,7,24,.45),transparent 12px,transparent calc(100% - 12px),rgba(2,7,24,.45))}
+.gutter-v{position:relative;width:14px;flex:0 0 auto}
+.gutter-v::before{content:"";position:absolute;top:14px;bottom:14px;left:50%;width:2px;background:rgba(124,196,255,.28);border-radius:2px}
+.gutter-v::after{content:"";position:absolute;top:0;bottom:0;left:0;right:0;background:linear-gradient(90deg,rgba(2,7,24,.45),transparent 12px,transparent calc(100% - 12px),rgba(2,7,24,.45))}
+
+/* ---------- 通用小组件 ---------- */
+.tag{display:inline-block;padding:2px 9px;border-radius:var(--radius-pill);font-size:11px;letter-spacing:.05em;color:#dbe6ff;border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.09)}
+.tag-gold{color:var(--gold);border-color:rgba(255,217,138,.55);background:rgba(255,217,138,.1)}
+.tag-warn{color:var(--warn);border-color:rgba(255,184,92,.45);background:rgba(255,184,92,.1)}
+.tag-ok{color:var(--ok);border-color:rgba(143,224,138,.4);background:rgba(143,224,138,.09)}
+.tag-violet{color:var(--violet);border-color:rgba(183,156,255,.45);background:rgba(183,156,255,.1)}
+.tag-dim{color:var(--dim);border-style:dashed;border-color:rgba(127,143,189,.45);background:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 14px;border-radius:var(--radius-pill);font-size:12.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.btn-primary{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);box-shadow:0 8px 22px rgba(255,184,92,.28)}
+.btn-ghost{color:var(--ink);border:1px solid rgba(160,190,255,.3);background:rgba(16,30,68,.45)}
+.btn-quiet{color:var(--muted);border:1px solid rgba(124,196,255,.18);background:transparent;font-weight:500}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.note{font-size:12.5px;color:var(--muted);line-height:1.7}
+.tiny{font-size:11px;color:var(--dim)}
+.mono{font-family:var(--mono)}
+.ink{font-family:var(--serif);font-style:italic;color:var(--violet)}
+.inkline{border-bottom:1.5px solid rgba(183,156,255,.45);padding-bottom:1px}
+.card-s{position:relative;padding:11px 13px;border-radius:var(--radius-s);border:1px solid var(--line);background:rgba(15,27,62,.72)}
+.soft{background:rgba(9,17,42,.82);border:1px solid rgba(255,217,138,.22);border-radius:var(--radius-m);padding:11px 13px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+/* 任务清单 */
+.task{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed rgba(124,196,255,.14)}
+.task:last-child{border-bottom:none}
+.task .box{width:15px;height:15px;border-radius:4px;border:1.4px solid rgba(124,196,255,.45)}
+.task .t{font-size:14px;color:var(--ink);line-height:1.4}
+.task .d{font-size:11.5px;color:var(--dim);line-height:1.5}
+.task.now .box{border-color:var(--gold);background:rgba(255,217,138,.18)}
+.task.now .t{color:var(--gold)}
+/* 笔记流 */
+.flowitem{padding:8px 0;border-bottom:1px dashed rgba(124,196,255,.14)}
+.flowitem:last-child{border-bottom:none}
+.flowitem .h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+.flowitem .h b{font-size:13.5px;color:var(--ink);font-weight:600}
+.flowitem p{margin:0;font-size:12.5px;line-height:1.7;color:var(--ink-2)}
+.flowitem .src{font-size:11px;color:var(--dim);margin-top:2px}
+
+/* 小功能入口条 */
+.mini-bar{display:flex;gap:6px;margin:8px 0 4px}
+.mini{flex:1;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:var(--radius-s);border:1px solid rgba(124,196,255,.2);background:rgba(124,196,255,.07);font-size:11.5px;color:#dbe6ff}
+.mini svg{flex:0 0 auto}
+.mini .n{color:var(--dim);font-size:10.5px;display:block;line-height:1.2}
+
+/* 底部导航 + 书签拍照 */
+.foot{flex:0 0 auto;position:relative;z-index:1;padding:8px 14px 12px;border-top:1px solid var(--line);background:rgba(5,9,24,.72)}
+.nav{display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:end;gap:4px}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--dim);text-decoration:none;padding-top:2px}
+.nav a.on{color:var(--gold)}
+.ribbon-cam{width:52px;height:62px;margin:0 auto;position:relative;justify-self:center;align-self:end}
+.ribbon-cam .rib{position:absolute;inset:0;background:linear-gradient(180deg,#ffe3a3,#ffbe63);clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);border-radius:8px 8px 0 0;box-shadow:0 8px 22px rgba(255,184,92,.3)}
+.ribbon-cam svg{position:absolute;top:11px;left:50%;transform:translateX(-50%)}
+
+/* 书签丝带（四阶） */
+.ribbons{display:flex;gap:6px;margin:2px 0 10px;align-items:flex-start}
+.ribbon{position:relative;flex:1;padding:7px 8px 13px;text-align:center;font-size:11.5px;border-radius:9px 9px 0 0;background:rgba(15,27,62,.72);border:1px solid rgba(124,196,255,.2);color:var(--muted)}
+.ribbon::after{content:"";position:absolute;left:-1px;right:-1px;bottom:-9px;height:10px;background:inherit;border:1px solid rgba(124,196,255,.2);border-top:none;clip-path:polygon(0 0,100% 0,100% 100%,50% 20%,0 100%)}
+.ribbon.on{background:linear-gradient(180deg,rgba(255,217,138,.2),rgba(255,184,92,.12));border-color:rgba(255,217,138,.55);color:var(--gold)}
+.ribbon.on::after{border-color:rgba(255,217,138,.55)}
+.ribbon.done{border-color:rgba(143,224,138,.4);color:var(--ok)}
+.ribbon.todo{border-style:dashed;border-color:rgba(127,143,189,.45);color:var(--dim)}
+.ribbon .no{font-family:var(--mono);font-size:10px;display:block;color:var(--dim);line-height:1.2}
+
+/* diff */
+.diff{border-radius:var(--radius-s);border:1px solid rgba(183,156,255,.35);background:rgba(9,17,42,.82);padding:10px 12px}
+.diff .dh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.diff .line{font-size:12.5px;line-height:1.7;padding:2px 0 2px 10px;margin:2px 0;position:relative}
+.diff .del{color:#f3c9c9;text-decoration:line-through;text-decoration-color:rgba(255,143,143,.75);border-left:2px solid var(--danger)}
+.diff .add{color:#d6f3d2;border-left:2px solid var(--ok);background:rgba(143,224,138,.07)}
+.diff .sign{font-family:var(--mono);font-size:11px;margin-right:6px;color:var(--dim)}
+
+/* 采分点 */
+.pt{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px dashed rgba(124,196,255,.14);font-size:12.5px}
+.pt:last-child{border-bottom:none}
+.pt .dot{width:8px;height:8px;border-radius:50%;margin-top:6px}
+.pt.hit .dot{background:var(--ok);box-shadow:0 0 8px rgba(143,224,138,.5)}
+.pt.miss .dot{background:var(--danger)}
+.pt.doubt .dot{background:var(--warn)}
+.pt.ref .dot{background:transparent;border:1.4px solid var(--sky)}
+.pt .sc{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.pt .why{grid-column:2 / 4;font-size:11.5px;color:var(--dim);line-height:1.6}
+
+/* 答卷照片（内容物，允许反相） */
+.paper-shot{border-radius:var(--radius-s);background:var(--ink-2);color:var(--bg-2);padding:12px 14px;position:relative;overflow:hidden}
+.paper-shot::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0 23px,rgba(10,22,52,.14) 23px 24px)}
+.paper-shot .hw{position:relative;font-family:var(--serif);font-style:italic;font-size:13.5px;line-height:24px;color:#0a1634}
+.paper-shot .cap{position:absolute;top:6px;right:8px;margin:0;font-size:10px;color:rgba(10,22,52,.62);font-family:var(--mono)}
+.paper-shot .cut{position:absolute;left:0;top:0;bottom:0;width:3px;background:rgba(255,184,92,.9)}
+
+/* 照片占位（CSS 几何自绘） */
+.shot{position:relative;height:132px;border-radius:var(--radius-s);border:1px solid var(--line);overflow:hidden;
+  background:linear-gradient(160deg,#1a2a5c,#0c1738)}
+.shot .sheet{position:absolute;left:16px;right:16px;top:12px;bottom:12px;background:var(--ink-2);border-radius:6px;transform:rotate(-1.2deg);box-shadow:0 8px 20px rgba(2,6,20,.5)}
+.shot .sheet::before{content:"";position:absolute;inset:10px;background:repeating-linear-gradient(to bottom,transparent 0 15px,rgba(10,22,52,.16) 15px 16px)}
+.shot .hand{position:absolute;left:26px;top:26px;right:26px;font-family:var(--serif);font-style:italic;font-size:12px;line-height:16px;color:#0a1634}
+.shot .crop{position:absolute;left:12px;right:12px;top:44px;bottom:16px;border:1.5px dashed var(--gold);border-radius:4px}
+.shot .lbl{position:absolute;left:12px;top:8px;font-size:10.5px;color:var(--gold);font-family:var(--mono);letter-spacing:.1em}
+.shot .lbl2{position:absolute;right:12px;bottom:8px;font-size:10.5px;color:var(--muted)}
+
+/* 工具条 / 页签栏 */
+.tabs{display:flex;align-items:flex-end;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--line);background:rgba(5,9,24,.72);position:relative;z-index:1}
+.tab{padding:8px 16px;font-size:13.5px;color:var(--muted);border:1px solid transparent;border-bottom:none;border-radius:12px 12px 0 0}
+.tab.on{color:var(--gold);border-color:rgba(255,217,138,.4);background:rgba(15,27,62,.72)}
+.tab .dotk{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);margin-right:6px}
+.tabs .right{margin-left:auto;display:flex;align-items:center;gap:8px;padding-bottom:8px;font-size:12px;color:var(--dim)}
+.toolbar{display:flex;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid var(--line);background:rgba(9,17,42,.6);position:relative;z-index:1;flex-wrap:wrap}
+.toolbar .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.pill{padding:4px 12px;border-radius:var(--radius-pill);font-size:12px;color:#dbe6ff;border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.09)}
+.pill.on{color:var(--gold);border-color:rgba(255,217,138,.55)}
+.statusline{display:flex;align-items:center;gap:14px;padding:7px 18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);background:rgba(5,9,24,.72);position:relative;z-index:1}
+.statusline .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);margin-right:6px}
+
+/* 桌面纸页区 */
+.spread{flex:1;display:grid;grid-template-columns:1fr 14px 1fr;gap:0;padding:18px;min-height:0;position:relative;z-index:1}
+.spread .page{overflow:hidden;display:flex;flex-direction:column}
+
+/* 答题区 */
+.answer{margin-top:6px;border-radius:var(--radius-s);border:1px dashed rgba(124,196,255,.25);padding:6px 10px;min-height:104px;
+  background:repeating-linear-gradient(to bottom,transparent 0 25px,rgba(124,196,255,.10) 25px 26px)}
+.answer .h{font-size:11px;color:var(--dim);letter-spacing:.08em}
+.stem{font-size:13.5px;line-height:1.9;color:var(--ink);margin:6px 0}
+.stem .q{font-family:var(--mono);font-size:12px;color:var(--gold);margin-right:6px}
+
+/* 迷你星图角标 */
+.corner-star{position:absolute;top:12px;right:14px}
+.footnote{margin:26px 0 60px;padding:18px 20px;border-radius:var(--radius-m);border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px;line-height:1.85}
+.footnote b{color:var(--ink)}
+.row-phone{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+
+<header class="wrap masthead">
+  <p class="eyebrow">UI CONCEPT · 概念稿 B</p>
+  <h1>冒险手账</h1>
+  <p class="lead">以手账 / 羽毛笔 / 纸感卡片为核心，任务与笔记流优先，适合 Android 与 Windows 双端。首页是一本打开的冒险笔记：左页「今日任务」，右页是笔记流；知识星图退到页角，每个星点对应一页可写的个人笔记。</p>
+  <div class="badge-row">
+    <span class="badge badge-wait">概念稿，待用户审批</span>
+    <span class="badge badge-ghost">版本 B · 冒险手账</span>
+    <span class="badge badge-ghost">Android + Windows 双端</span>
+    <span class="badge badge-ai">AI 生成内容均带标注</span>
+  </div>
+  <p class="disclaimer">声明：本项目「派蒙的冒险笔记」为个人非商业开源项目（发布者：提瓦特闪光，MIT），与原神、米哈游及其关联公司无关；本页不使用任何官方图片、Logo、角色立绘、音乐或其他官方素材，图标与插画全部为 CSS 几何与原创内联 SVG。稿内知识点、题目、分数、批注均为自编虚构示例，不代表真实题库数据。</p>
+  <nav class="toc">
+    <a href="#b1">B-1 手账首页（手机）</a>
+    <a href="#b2">B-2 星点笔记页（手机）</a>
+    <a href="#b3">B-3 回响四阶手账页（手机）</a>
+    <a href="#b4">B-4 批阅笺页（手机）</a>
+    <a href="#b5">B-5 对开工作台（电脑）</a>
+    <a href="#b6">B-6 批阅对开（电脑）</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<!-- ================= B-1 ================= -->
+<section class="board" id="b1">
+  <div class="board-head"><span class="k">B-1 · ANDROID 390×844</span><h2>手账首页</h2><span class="s">左页今日任务 · 右页笔记流 · 页脚书签式拍照入口</span></div>
+  <div class="scroll-x"><div class="row-phone">
+
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>21:40</span><span>本地档案 · 未连接</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;padding:8px 14px 0;position:relative;z-index:1;min-height:0">
+      <!-- 左页：今日任务 -->
+      <div class="page left" style="flex:0 0 auto">
+        <div class="margin-line"></div>
+        <div class="phead"><h3>今日任务</h3><span class="sub">周四 · 晚自习后</span></div>
+        <div class="kicker">今日委托 · 5 项</div>
+        <div class="mini-bar">
+          <div class="mini"><svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="#ffd98a" stroke-width="1.4" stroke-linecap="round"><path d="M2 1h10M2 15h10M3 1c0 3 4 4 4 7s-4 4-4 7M11 1c0 3-4 4-4 7s4 4 4 7"/></svg><span>冒险沙漏<span class="n">进行中 18′</span></span></div>
+          <div class="mini"><svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="#7cc4ff" stroke-width="1.4" stroke-linecap="round"><path d="M2 4h10v10H2zM2 4l3 3h4l3-3"/></svg><span>热身小练<span class="n">5 题 · 8′</span></span></div>
+          <div class="mini"><svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="#b79cff" stroke-width="1.4" stroke-linecap="round"><path d="M2 3h10v8H2z"/><path d="M4 6h6M4 8.5h4"/></svg><span>星卡<span class="n">待复习 6 张</span></span></div>
+        </div>
+        <div class="task now"><span class="box"></span><span><span class="t">待批阅答卷 · 1 份 · 3 题</span><span class="d">物理 · 机械振动 单元卷</span></span><span class="btn btn-primary">去批阅</span></div>
+        <div class="task"><span class="box"></span><span><span class="t">回响排期 · 动量守恒 2 题</span><span class="d">第二阶改题 · 明天到期</span></span><span class="btn btn-ghost">继续</span></div>
+        <div class="task"><span class="box"></span><span><span class="t">待复习星卡 · 6 张</span><span class="d">平面向量的线性运算 · 间隔重复</span></span><span class="btn btn-ghost">翻卡</span></div>
+        <div class="task"><span class="box"></span><span><span class="t">热身小练 · 5 题 · 8 分钟</span><span class="d">基础题随机抽 · 错题进回响</span></span><span class="btn btn-ghost">开练</span></div>
+        <div class="task"><span class="box"></span><span><span class="t">冒险沙漏 · 专注 18 分钟</span><span class="d">做卷轴 · 物理</span></span><span class="btn btn-quiet">暂停</span></div>
+        <span class="pageno">· 1 ·</span>
+        <svg class="corner-star" width="46" height="26" viewBox="0 0 46 26" fill="none" aria-hidden="true">
+          <g stroke="rgba(124,196,255,.55)" stroke-width="1.2" stroke-linecap="round"><path d="M6 18 L18 7 L30 15 L40 5"/></g>
+          <circle cx="6" cy="18" r="2.4" fill="#ffd98a"/><circle cx="18" cy="7" r="2" fill="#7cc4ff"/><circle cx="30" cy="15" r="1.8" fill="#b79cff"/><circle cx="40" cy="5" r="1.6" fill="#7f8fbd"/>
+        </svg>
+      </div>
+      <div class="gutter"></div>
+      <!-- 右页：笔记流 -->
+      <div class="page right" style="flex:1;min-height:0;overflow:hidden">
+        <div class="margin-line"></div>
+        <div class="phead"><h3>笔记流</h3><span class="sub">最近 3 条</span></div>
+        <div class="flowitem">
+          <div class="h"><b>我的批注 · 动量守恒</b><span class="tag tag-violet">个人</span></div>
+          <p class="ink">「系统动量守恒的三个条件要写全：合外力为零、内力远大于外力、碰撞前后同一过程。」</p>
+          <div class="src">今天 20:12 · 星点笔记页</div>
+        </div>
+        <div class="flowitem">
+          <div class="h"><b>AI 增补草稿 · 待确认</b><span class="tag tag-violet">AI 生成</span><span class="tag tag-warn">待确认</span></div>
+          <p>补一句「完全非弹性碰撞后共速」的条件说明与一个反例；依据：知识总结卡 v3、2 道题的出处签。</p>
+          <div class="src">依据 2 条 · 确认后写入个人笔记，可撤销</div>
+        </div>
+        <div class="flowitem">
+          <div class="h"><b>错题记录 · 连接体问题</b><span class="tag tag-warn">单位漏写</span></div>
+          <p>第 3 题 6/10 · 采分点 3 未命中：结果缺单位与有效数字。</p>
+          <div class="src">已进回响 · 第一阶原题待做</div>
+        </div>
+        <span class="pageno">· 2 ·</span>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="nav">
+        <a class="on" href="#b1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 3c2-1 4-1 6 0 2-1 4-1 6 0v9c-2-1-4-1-6 0-2-1-4-1-6 0z"/><path d="M8 3v9"/></svg>手账</a>
+        <a href="#b2"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12 L7 6 L12 9"/><circle cx="3" cy="12" r="1.4"/><circle cx="7" cy="6" r="1.4"/><circle cx="12" cy="9" r="1.4"/></svg>知识星图</a>
+        <span class="ribbon-cam" title="拍这张"><span class="rib"></span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l1.5-2h7L17 8h4v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
+        </span>
+        <a href="#b3"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 6c2-3 10-3 12 0-2 3-10 3-12 0z"/><circle cx="8" cy="6" r="1.6"/></svg>回响</a>
+        <a href="#b1" title="我的行囊（本轮未出画板）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 6h10l-1 8H4z"/><path d="M6 6V4a2 2 0 0 1 4 0v2"/></svg>我的行囊</a>
+      </div>
+    </div>
+  </div></div>
+
+  </div></div>
+  <p class="cap"><b>要点：</b>首页是一本摊开的笔记，上半是左页今日任务、下半是右页笔记流，中间一条横向装订线；页脚印页码与书签丝带形状的拍照入口（拍试卷 / 拍答卷 / 拍错题）；冒险沙漏、热身小练、星卡三枚胶囊贴在左页页眉下，不占独立页面；星图只是页角的星座角标，不做首页主动线。</p>
+</section>
+
+<!-- ================= B-2 ================= -->
+<section class="board" id="b2">
+  <div class="board-head"><span class="k">B-2 · ANDROID 390×844</span><h2>星点笔记页</h2><span class="s">知识总结卡 · 我的个人批注 · 问派蒙「改这段」diff 预览</span></div>
+  <div class="scroll-x"><div class="row-phone">
+
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>21:52</span><span>星点笔记页</span></div>
+    <div style="flex:1;min-height:0;overflow:hidden;padding:8px 14px 0;position:relative;z-index:1;display:flex;flex-direction:column">
+      <div class="page ruled-none" style="flex:0 0 auto;padding:14px 16px 12px">
+        <div class="phead"><h3>动量守恒</h3><span class="sub">物理 · 选必一</span></div>
+        <div class="row"><span class="tag tag-gold">在学</span><span class="tag">掌握度 60%</span><span class="tag tag-warn">回响错题 2</span><span class="tag tag-dim">待补 · 需先补修必修三</span></div>
+        <div class="tiny" style="margin-top:6px">关联星点：机械振动（易混） · 图像法求极值（方法关联）</div>
+      </div>
+      <div class="gutter"></div>
+      <div style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px">
+        <div class="page ruled-none" style="flex:0 0 auto">
+          <div class="phead"><h3 style="font-size:16px">知识总结卡</h3><span class="sub mono">总库 · 已审核 v3</span></div>
+          <div class="card-s" style="margin-bottom:6px"><b style="font-size:13.5px">概念定义</b><div class="note">一个系统所受合外力为零时，系统总动量保持不变；内力只改变系统内各物体的动量分配。</div></div>
+          <div class="card-s" style="margin-bottom:6px"><b style="font-size:13.5px">公式 / 适用条件</b><div class="note">p<sub>初</sub> = p<sub>末</sub>。三个条件任选其一即可：合外力为零、内力远大于外力、碰撞前后取同一过程。</div></div>
+          <div class="card-s"><b style="font-size:13.5px">常见误区</b><div class="note">把「某物体动量不变」当成「系统动量守恒」；漏写正方向约定。</div></div>
+          <div class="row" style="margin-top:6px"><span class="tag">出处签 · 教材与教辅</span><span class="btn btn-quiet">提交把关台建议</span></div>
+        </div>
+        <div class="page" style="flex:0 0 auto">
+          <div class="phead"><h3 style="font-size:16px">我的个人批注</h3><span class="sub">只写本地 · 可撤销</span></div>
+          <div class="ink" style="font-size:13px;line-height:26px">
+            <span class="inkline">系统动量守恒的三个条件要写全，别只写「光滑」。</span><br>
+            正方向先约定，否则一正一负全错。
+          </div>
+          <div class="row" style="margin-top:4px">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#ffd98a" stroke-width="1.4" stroke-linecap="round" aria-label="羽毛笔"><path d="M14 2C11 5 10 9 9 13c2-1 5-3 5-7 0-2 0-3 0-4z" fill="rgba(255,217,138,.12)"/><path d="M9 13 L6 16"/><path d="M12 6l2 1M11 9l2 .6"/></svg>
+            <span class="tiny">写笔记 · 羽毛笔只在书写与确认时出现</span>
+          </div>
+        </div>
+        <div class="diff" style="flex:0 0 auto">
+          <div class="dh"><b style="font-size:13px">问派蒙 · 改这段</b><span class="tag tag-violet">AI 生成</span><span class="tag">diff 预览</span></div>
+          <div class="tiny" style="margin-bottom:4px">依据：知识总结卡 v3、2 道题的出处签 · 只改个人笔记，总库不动</div>
+          <div class="line del"><span class="sign">−</span>系统动量守恒的三个条件要写全，别只写「光滑」。</div>
+          <div class="line add"><span class="sign">＋</span>系统动量守恒的三个条件要写全：合外力为零、内力远大于外力、碰撞前后同一过程；「光滑」只是其中一种情形。</div>
+          <div class="line add"><span class="sign">＋</span>完全非弹性碰撞后两物体共速，机械能损失最大，但动量仍守恒。</div>
+          <div class="row" style="margin-top:8px;justify-content:space-between">
+            <span class="btn btn-quiet">撤销</span>
+            <span class="btn btn-ghost">只留草稿</span>
+            <span class="btn btn-primary">确认应用</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="nav">
+        <a href="#b1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 3c2-1 4-1 6 0 2-1 4-1 6 0v9c-2-1-4-1-6 0-2-1-4-1-6 0z"/><path d="M8 3v9"/></svg>手账</a>
+        <a class="on" href="#b2"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12 L7 6 L12 9"/><circle cx="3" cy="12" r="1.4"/><circle cx="7" cy="6" r="1.4"/><circle cx="12" cy="9" r="1.4"/></svg>知识星图</a>
+        <span class="ribbon-cam"><span class="rib"></span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l1.5-2h7L17 8h4v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
+        </span>
+        <a href="#b3"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 6c2-3 10-3 12 0-2 3-10 3-12 0z"/><circle cx="8" cy="6" r="1.6"/></svg>回响</a>
+        <a href="#b1" title="我的行囊（本轮未出画板）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 6h10l-1 8H4z"/><path d="M6 6V4a2 2 0 0 1 4 0v2"/></svg>我的行囊</a>
+      </div>
+    </div>
+  </div></div>
+
+  </div></div>
+  <p class="cap"><b>要点：</b>每个星点对应一页可写的个人笔记。知识总结卡是总库只读内容（带版本与出处签），我的批注是个人数据；问派蒙「改这段」出 diff 预览，删除行与新增行除颜色外还带左边线与「− / ＋」前缀，确认后才写入，可撤销。教学路径标签（已学 / 在学 / 跳过 / 待补）落在页眉。</p>
+</section>
+
+<!-- ================= B-3 ================= -->
+<section class="board" id="b3">
+  <div class="board-head"><span class="k">B-3 · ANDROID 390×844</span><h2>回响四阶手账页</h2><span class="s">四阶像四枚书签 · 每阶留作答区与批阅笺贴纸</span></div>
+  <div class="scroll-x"><div class="row-phone">
+
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>22:05</span><span>回响 · 四阶重做</span></div>
+    <div style="flex:1;min-height:0;overflow:hidden;padding:8px 14px 0;position:relative;z-index:1;display:flex;flex-direction:column">
+      <div class="page ruled-none" style="flex:0 0 auto;padding:14px 16px 12px">
+        <div class="phead"><h3 style="font-size:18px">连接体问题 · 第 3 题</h3><span class="sub mono">回响 #A-0142</span></div>
+        <div class="row"><span class="tag tag-warn">错因 · 单位漏写</span><span class="tag">上次批阅 6 / 10</span><span class="tag">动量守恒</span></div>
+      </div>
+      <div class="gutter"></div>
+      <div class="page" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
+        <div class="ribbons">
+          <div class="ribbon done"><span class="no">1</span>原题</div>
+          <div class="ribbon on"><span class="no">2</span>改题</div>
+          <div class="ribbon todo"><span class="no">3</span>同类型题</div>
+          <div class="ribbon todo"><span class="no">4</span>同方法难题</div>
+        </div>
+        <div class="row" style="margin:14px 0 2px"><span class="tag tag-gold">当前阶 · 改题 B 档</span><span class="tag">换条件 / 设问方向</span><span class="tag tag-dim">第三、四阶待生成</span></div>
+        <div class="card-s" style="margin:4px 0">
+          <b style="font-size:13px">改了什么</b>
+          <div class="note">原题求「共同速度」，改为「判断碰撞后是否还能追上」；物体质量与初速度换成另一组数值，方法仍是动量守恒 + 能量判断。难度：中档。</div>
+        </div>
+        <div class="stem"><span class="q">例（自编）</span>光滑水平面上，质量 2 kg 的小车以 3 m/s 向右运动，与静止的 3 kg 小车正碰并粘在一起。判断碰后两车是否能追上右前方 4 m/s 匀速运动的小物块。</div>
+        <div class="answer"><div class="h">作答区 · 行高 1.9 留给推导</div></div>
+        <div class="soft" style="margin-top:8px">
+          <div class="row" style="justify-content:space-between"><b style="font-size:12.5px">批阅笺贴纸 · 第一阶原题</b><span class="tag tag-ok">6 / 10</span></div>
+          <div class="pt hit"><span class="dot"></span><span>取系统、判条件、写动量守恒式</span><span class="sc">+4</span></div>
+          <div class="pt hit"><span class="dot"></span><span>解出共同速度 1.2 m/s</span><span class="sc">+2</span></div>
+          <div class="pt miss"><span class="dot"></span><span>结果缺单位与有效数字</span><span class="sc">0 / 2</span><span class="why">建议写法：v = 1.2 m/s，方向向右。</span></div>
+          <div class="row" style="margin-top:4px"><span class="btn btn-quiet">看完整批阅笺</span><span class="tag tag-warn">错因 · 单位漏写</span></div>
+        </div>
+        <div class="row" style="margin-top:8px;justify-content:space-between">
+          <span class="btn btn-quiet">加入选题单</span>
+          <span class="btn btn-ghost">打印这一阶</span>
+          <span class="btn btn-primary">提交批阅</span>
+        </div>
+        <span class="pageno">· 回响 · 2 / 4 ·</span>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="nav">
+        <a href="#b1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 3c2-1 4-1 6 0 2-1 4-1 6 0v9c-2-1-4-1-6 0-2-1-4-1-6 0z"/><path d="M8 3v9"/></svg>手账</a>
+        <a href="#b2"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12 L7 6 L12 9"/><circle cx="3" cy="12" r="1.4"/><circle cx="7" cy="6" r="1.4"/><circle cx="12" cy="9" r="1.4"/></svg>知识星图</a>
+        <span class="ribbon-cam"><span class="rib"></span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l1.5-2h7L17 8h4v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
+        </span>
+        <a class="on" href="#b3"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 6c2-3 10-3 12 0-2 3-10 3-12 0z"/><circle cx="8" cy="6" r="1.6"/></svg>回响</a>
+        <a href="#b1" title="我的行囊（本轮未出画板）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 6h10l-1 8H4z"/><path d="M6 6V4a2 2 0 0 1 4 0v2"/></svg>我的行囊</a>
+      </div>
+    </div>
+  </div></div>
+
+  </div></div>
+  <p class="cap"><b>要点：</b>一道错题一页，四阶（原题 → 改题 → 同类型题 → 同方法难题）是四枚从页眉垂下的书签：当前阶金描边、已通过打勾、未开始虚线。每阶先说「改了什么 / 难度变化」，再给题干与留足推导空间的作答区，批阅后贴一张批阅笺小笺（得分 + 命中/未命中 + 错因），不重复整张批阅笺。</p>
+</section>
+
+<!-- ================= B-4 ================= -->
+<section class="board" id="b4">
+  <div class="board-head"><span class="k">B-4 · ANDROID 390×844</span><h2>批阅笺页</h2><span class="s">手写答卷照片 · 逐采分点 · 错因归类 · 建议写法</span></div>
+  <div class="scroll-x"><div class="row-phone">
+
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>22:18</span><span>批阅台 · 批阅笺</span></div>
+    <div style="flex:1;min-height:0;overflow:hidden;padding:8px 14px 0;position:relative;z-index:1;display:flex;flex-direction:column">
+      <div class="page ruled-none" style="flex:0 0 auto;padding:12px 16px 10px">
+        <div class="phead"><h3 style="font-size:18px">第 2 题 · 机械振动</h3><span class="sub">物理 · 单元卷</span></div>
+        <div class="card-s" style="border-color:rgba(255,184,92,.4);background:rgba(255,184,92,.08)">
+          <div class="note" style="color:var(--warn)"><b>参考解析，非高考评分口径</b> · 该题未绑定评分细则，只给参考解析，不给分、不显示总分。</div>
+        </div>
+      </div>
+      <div class="gutter"></div>
+      <div class="page ruled-none" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:6px">
+        <div class="shot">
+          <span class="lbl">切题 2 · 可双指缩放</span>
+          <div class="sheet"></div>
+          <div class="hand">设振子质量 m，平衡位置为 O<br>由简谐运动条件 a = −ω²x …</div>
+          <div class="crop"></div>
+          <span class="lbl2">手写答卷照片（内容物）</span>
+        </div>
+        <div>
+          <div class="kicker" style="margin-top:4px">逐采分点 · 参考</div>
+          <div class="pt ref"><span class="dot"></span><span>写出回复力与位移成正比、方向相反</span><span class="sc">参考</span><span class="why">你的作答只写了「F = −kx」，没写方向关系。</span></div>
+          <div class="pt ref"><span class="dot"></span><span>说明振幅与周期由初始条件决定</span><span class="sc">参考</span><span class="why">作答中缺少「初始位置决定振幅」这一句。</span></div>
+          <div class="pt doubt"><span class="dot"></span><span>第二段结论是否需注明「在阻尼忽略时成立」</span><span class="sc">存疑</span><span class="why">识别到的这行字迹较淡，标存疑，不硬判。</span></div>
+        </div>
+        <div>
+          <div class="kicker">错因归类</div>
+          <div class="row"><span class="tag">概念不清</span><span class="tag tag-gold">单位漏写</span><span class="tag">公式记错</span><span class="tag">审题失误</span><span class="tag">方法不当</span><span class="tag">计算错误</span><span class="tag">表达不规范</span><span class="tag">其他</span></div>
+        </div>
+        <div class="card-s">
+          <b style="font-size:13px">建议写法</b>
+          <div class="note">先写回复力表达式并注明正方向，再由 F = −kx 得 a = −(k/m)x，最后说明周期 T = 2π√(m/k) 与振幅无关。</div>
+          <div class="row" style="margin-top:4px"><span class="tag">标准答案 · 折叠</span><span class="tag">解析卡</span></div>
+        </div>
+        <div class="row" style="margin-top:2px;justify-content:space-between">
+          <span class="btn btn-quiet">申诉修改</span>
+          <span class="btn btn-ghost">加入选题单</span>
+          <span class="btn btn-primary">去回响四阶</span>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="nav">
+        <a href="#b1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 3c2-1 4-1 6 0 2-1 4-1 6 0v9c-2-1-4-1-6 0-2-1-4-1-6 0z"/><path d="M8 3v9"/></svg>手账</a>
+        <a href="#b2"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12 L7 6 L12 9"/><circle cx="3" cy="12" r="1.4"/><circle cx="7" cy="6" r="1.4"/><circle cx="12" cy="9" r="1.4"/></svg>知识星图</a>
+        <span class="ribbon-cam"><span class="rib"></span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l1.5-2h7L17 8h4v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
+        </span>
+        <a href="#b3"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 6c2-3 10-3 12 0-2 3-10 3-12 0z"/><circle cx="8" cy="6" r="1.6"/></svg>回响</a>
+        <a href="#b1" title="我的行囊（本轮未出画板）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 6h10l-1 8H4z"/><path d="M6 6V4a2 2 0 0 1 4 0v2"/></svg>我的行囊</a>
+      </div>
+    </div>
+  </div></div>
+
+  </div></div>
+  <p class="cap"><b>要点：</b>照片在上、批阅笺在下，竖向滚动。逐采分点一行一个，命中 / 未命中 / 存疑只用小圆点与文字区分，不铺色面；错因归类是单选胶囊；建议写法默认展开、标准答案默认折叠。这张画板演示<b>无评分细则</b>的情形：顶部固定显示「参考解析，非高考评分口径」，不给分、不显示总分。</p>
+</section>
+
+<!-- ================= B-5 ================= -->
+<section class="board" id="b5">
+  <div class="board-head"><span class="k">B-5 · WINDOWS 1440×900</span><h2>电脑端对开工作台</h2><span class="s">页签栏 · 工具条 · 左页知识总结卡 / 右页个人笔记</span></div>
+  <div class="scroll-x">
+  <div class="desk"><div class="desk-inner">
+    <div class="tabs">
+      <span class="tab on"><span class="dotk"></span>知识星图</span>
+      <span class="tab">万卷库</span>
+      <span class="tab">卷轴工坊</span>
+      <span class="tab">批阅台</span>
+      <span class="tab">问派蒙</span>
+      <span class="tab">把关台</span>
+      <span class="right"><span>摊开的手账 · 对开页</span><span class="pill on">本地档案</span></span>
+    </div>
+    <div class="toolbar">
+      <span class="btn btn-primary">加入选题单</span>
+      <span class="btn btn-ghost">去组卷</span>
+      <span class="btn btn-ghost">导出小抄</span>
+      <span class="btn btn-ghost">打印</span>
+      <span class="sep"></span>
+      <span class="pill on">全部</span><span class="pill">已学</span><span class="pill">在学</span><span class="pill">跳过</span><span class="pill">待补</span>
+      <span class="sep"></span>
+      <span class="btn btn-quiet">批量选择</span>
+      <span class="tiny">选题单 7 题 · 待组卷</span>
+    </div>
+    <div class="spread">
+      <!-- 左页 -->
+      <div class="page left">
+        <div class="margin-line"></div>
+        <div class="phead"><h3>平面向量的线性运算</h3><span class="sub mono">知识总结卡 · 总库已审核 v2</span></div>
+        <div class="row" style="margin-bottom:8px"><span class="tag tag-ok">已学</span><span class="tag">掌握度 80%</span><span class="tag">回响错题 1</span><span class="tag">出处签 · 教材与教辅</span></div>
+        <div class="card-s" style="margin-bottom:8px"><b style="font-size:14px">概念定义</b><div class="note">向量的线性运算指加法、减法与数乘；运算结果仍是向量，服从三角形 / 平行四边形法则与共线定理。</div></div>
+        <div class="card-s" style="margin-bottom:8px"><b style="font-size:14px">公式 / 定理</b><div class="note">a + b = b + a；(a + b) + c = a + (b + c)；λ(a + b) = λa + λb；a ∥ b ⟺ 存在唯一实数 λ 使 a = λb（b ≠ 0）。</div></div>
+        <div class="card-s" style="margin-bottom:8px"><b style="font-size:14px">适用条件</b><div class="note">共线定理中的 λ 唯一性依赖 b ≠ 0；基底表示要求两基底不共线。</div></div>
+        <div class="card-s" style="margin-bottom:8px"><b style="font-size:14px">常见误区</b><div class="note">把「a ∥ b」直接写成「a = λb」而漏掉 b ≠ 0；忘记零向量与任意向量共线。</div></div>
+        <div class="card-s"><b style="font-size:14px">关联星点与典型例题入口</b>
+          <div class="row" style="margin-top:6px"><span class="tag">基底法 / 坐标法</span><span class="tag">共线定理</span><span class="tag tag-violet">跨章同源 · 空间向量</span></div>
+          <div class="row" style="margin-top:6px"><span class="btn btn-quiet">典型例题 3 道</span><span class="btn btn-quiet">题型卡 · 图像法求极值</span><span class="btn btn-quiet">去卷轴工坊组题</span></div>
+        </div>
+        <span class="pageno">· 1 ·</span>
+      </div>
+      <div class="gutter-v"></div>
+      <!-- 右页 -->
+      <div class="page right">
+        <div class="margin-line"></div>
+        <div class="phead"><h3>我的个人笔记</h3><span class="sub">只写本地 · 30 天历史版本</span></div>
+        <div class="ink" style="font-size:13.5px;line-height:26px;margin-bottom:6px">
+          <span class="inkline">看到「中点」「三等分点」先想基底法，把图形条件翻译成向量式。</span><br>
+          共线定理写 λ 时一定顺手补一句 b ≠ 0。<br>
+          图像法求极值：先画可行域，再看目标函数的方向。
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#ffd98a" stroke-width="1.4" stroke-linecap="round"><path d="M14 2C11 5 10 9 9 13c2-1 5-3 5-7 0-2 0-3 0-4z" fill="rgba(255,217,138,.12)"/><path d="M9 13 L6 16"/><path d="M12 6l2 1M11 9l2 .6"/></svg>
+          <span class="tiny">写笔记 / 批注 / 确认 AI 草稿时出现</span>
+          <span class="btn btn-quiet">就这个问</span>
+        </div>
+        <div class="diff">
+          <div class="dh"><b style="font-size:13.5px">问派蒙 · 改这段</b><span class="tag tag-violet">AI 生成</span><span class="tag">diff 预览</span><span class="tag tag-ok">已应用 · 可撤销</span></div>
+          <div class="tiny" style="margin-bottom:6px">依据：知识总结卡 v2、共线定理条目、1 道题的出处签 · 只改个人笔记</div>
+          <div class="line del"><span class="sign">−</span>共线定理写 λ 时一定顺手补一句 b ≠ 0。</div>
+          <div class="line add"><span class="sign">＋</span>共线定理写 λ 时一定顺手补一句 b ≠ 0；反过来，由 a = λb 推共线也要先确认 b ≠ 0。</div>
+          <div class="line add"><span class="sign">＋</span>零向量与任意向量共线，做题时不要当例外单独讨论。</div>
+          <div class="row" style="margin-top:8px;justify-content:flex-end"><span class="btn btn-quiet">撤销</span><span class="btn btn-ghost">看历史版本</span><span class="btn btn-primary">确认应用</span></div>
+        </div>
+        <div class="card-s" style="margin-top:8px">
+          <b style="font-size:13.5px">我的关联</b>
+          <div class="note">回响中属于该星点的题 1 道（连接体问题 · 错因单位漏写）；掌握度 80%；最近练习 3 天前。</div>
+          <div class="row" style="margin-top:6px"><span class="btn btn-quiet">取出复测</span><span class="btn btn-quiet">加入选题单</span></div>
+        </div>
+        <span class="pageno">· 2 ·</span>
+      </div>
+    </div>
+    <div class="statusline">
+      <span><span class="dot"></span>本地档案</span><span>未连接服务端</span><span>问派蒙 · 本地 API 已配置</span><span>AI 修改仅存本地，可手动上传</span><span class="mono">概念稿 B · 待用户审批</span>
+    </div>
+  </div></div>
+  </div>
+  <p class="cap"><b>要点：</b>电脑端是摊开的手账：顶部页签（不做侧栏树）+ 工具条（加入选题单 / 去组卷 / 导出小抄 / 打印 + 教学路径筛选 + 批量选择），主体左右对开两页，装订线在中间。左页是总库只读的知识总结卡，右页是可写的个人笔记与内嵌 diff，两页可并排对照。</p>
+</section>
+
+<!-- ================= B-6 ================= -->
+<section class="board" id="b6">
+  <div class="board-head"><span class="k">B-6 · WINDOWS 1440×900</span><h2>电脑端批阅对开</h2><span class="s">左页答卷照片与识别文本校对 · 右页批阅笺</span></div>
+  <div class="scroll-x">
+  <div class="desk"><div class="desk-inner">
+    <div class="tabs">
+      <span class="tab">知识星图</span>
+      <span class="tab">万卷库</span>
+      <span class="tab">卷轴工坊</span>
+      <span class="tab on"><span class="dotk"></span>批阅台</span>
+      <span class="tab">问派蒙</span>
+      <span class="tab">把关台</span>
+      <span class="right"><span>批阅台 · 单元卷 · 3 题</span><span class="pill on">第 3 题 / 共 3 题</span></span>
+    </div>
+    <div class="toolbar">
+      <span class="btn btn-ghost">重新切题</span>
+      <span class="btn btn-ghost">逐点核对</span>
+      <span class="btn btn-primary">生成批阅笺</span>
+      <span class="btn btn-ghost">申诉修改</span>
+      <span class="btn btn-ghost">回写回响</span>
+      <span class="btn btn-quiet">下一题</span>
+      <span class="sep"></span>
+      <span class="pill on">评分细则 v2 · 已审核</span>
+      <span class="tiny">存疑 1 处 · 待人工复核</span>
+    </div>
+    <div class="spread">
+      <!-- 左页：照片 + 识别校对 -->
+      <div class="page left">
+        <div class="margin-line"></div>
+        <div class="phead"><h3>答卷照片与识别校对</h3><span class="sub mono">第 3 题 · 切题完成</span></div>
+        <div class="shot" style="height:186px">
+          <span class="lbl">整页答卷 · 切题框</span>
+          <div class="sheet"></div>
+          <div class="hand">取两车为系统，合外力为零<br>m₁v₁ = (m₁+m₂)v<br>v = 1.2 m/s</div>
+          <div class="crop"></div>
+          <span class="lbl2">照片（内容物，可缩放）</span>
+        </div>
+        <div style="margin-top:10px">
+          <div class="kicker">识别文本 · 可编辑</div>
+          <div class="page" style="padding:10px 12px">
+            <div class="note" style="line-height:26px;color:var(--ink)">取两车为系统，合外力为零。</div>
+            <div class="note" style="line-height:26px;color:var(--ink)">m₁v₁ = (m₁ + m₂)v</div>
+            <div class="note" style="line-height:26px;color:var(--ink)">v = 1.2 m/s，方向向右。</div>
+            <div class="note" style="line-height:26px;color:var(--warn)">「碰后两车共速，机械能守恒。」— 识别存疑，字迹与上一行重叠</div>
+            <div class="row" style="margin-top:6px"><span class="tag tag-warn">存疑 1 处</span><span class="btn btn-quiet">定位到照片</span><span class="btn btn-quiet">手动改字</span></div>
+          </div>
+        </div>
+        <div class="card-s" style="margin-top:8px"><b style="font-size:13.5px">切题与识别状态</b>
+          <div class="note">切题 3 / 3 完成；识别置信度中等；存疑片段不参与自动核对，需人工确认后再生成批阅笺。</div>
+        </div>
+        <span class="pageno">· 1 ·</span>
+      </div>
+      <div class="gutter-v"></div>
+      <!-- 右页：批阅笺 -->
+      <div class="page right">
+        <div class="margin-line"></div>
+        <div class="phead"><h3>批阅笺</h3><span class="sub mono">第 3 题 · 6 / 10</span></div>
+        <div class="row" style="margin-bottom:8px"><span class="tag tag-gold">评分细则 v2 · 已审核</span><span class="tag">动量守恒</span><span class="tag">连接体问题</span><span class="tag">显示总分：开</span></div>
+        <div>
+          <div class="kicker">逐采分点</div>
+          <div class="pt hit"><span class="dot"></span><span>取系统并说明合外力为零</span><span class="sc">+2</span></div>
+          <div class="pt hit"><span class="dot"></span><span>列出动量守恒式 m₁v₁ = (m₁+m₂)v</span><span class="sc">+3</span></div>
+          <div class="pt hit"><span class="dot"></span><span>解出共同速度 1.2 m/s</span><span class="sc">+1</span></div>
+          <div class="pt miss"><span class="dot"></span><span>结果缺单位与有效数字</span><span class="sc">0 / 2</span><span class="why">作答写成「v = 1.2」，未写 m/s；规范要求结果带单位并保留两位有效数字。</span></div>
+          <div class="pt doubt"><span class="dot"></span><span>是否误写「机械能守恒」</span><span class="sc">存疑</span><span class="why">识别存疑，待人工复核；不硬判，不自动扣分。</span></div>
+          <div class="pt miss"><span class="dot"></span><span>未写结论句「碰后两车共同运动」</span><span class="sc">0 / 2</span></div>
+        </div>
+        <div style="margin-top:8px">
+          <div class="kicker">错因归类</div>
+          <div class="row"><span class="tag">概念不清</span><span class="tag tag-gold">单位漏写</span><span class="tag">公式记错</span><span class="tag">审题失误</span><span class="tag">方法不当</span><span class="tag">计算错误</span><span class="tag">表达不规范</span><span class="tag">其他</span></div>
+        </div>
+        <div class="card-s" style="margin-top:8px"><b style="font-size:13.5px">建议写法</b>
+          <div class="note">先写「取两车为系统，水平方向合外力为零」，再列守恒式，解出 v = 1.2 m/s（方向向右），最后补结论句「碰后两车以 1.2 m/s 共同向右运动」。</div>
+        </div>
+        <div class="card-s" style="margin-top:8px"><b style="font-size:13.5px">标准答案 · 折叠</b>
+          <div class="row" style="margin-top:4px"><span class="tag">解析卡</span><span class="tag">一题多解</span><span class="tag">出处签</span><span class="btn btn-quiet">展开</span></div>
+        </div>
+        <div class="row" style="margin-top:8px;justify-content:space-between">
+          <span class="tiny">回写：错因 · 掌握度 · 回响四阶链 · 复习排期</span>
+          <span><span class="btn btn-quiet">申诉修改</span> <span class="btn btn-primary">回写回响并下一题</span></span>
+        </div>
+        <span class="pageno">· 2 ·</span>
+      </div>
+    </div>
+    <div class="statusline">
+      <span><span class="dot"></span>本地档案</span><span>未连接服务端</span><span>批阅笺改判留痕</span><span>无评分细则时只给参考解析</span><span class="mono">概念稿 B · 待用户审批</span>
+    </div>
+  </div></div>
+  </div>
+  <p class="cap"><b>要点：</b>左页是答卷照片与识别文本校对（存疑片段高亮并可定位到照片、可手动改字），右页是批阅笺（逐采分点命中 / 未命中 / 存疑、错因归类、建议写法、标准答案折叠）。这张画板演示<b>有评分细则</b>的情形；无细则时右页顶部固定显示「参考解析，非高考评分口径」且不显示总分。存疑点不硬判、不自动扣分。</p>
+</section>
+
+<div class="footnote">
+  <b>自检与边界：</b>本文件为单文件自包含 HTML，无外链资源、无外部字体、无图片文件、无脚本；图标与插画全部为 CSS 几何与原创内联 SVG，不出现任何角色形象或官方素材。示例内容（知识点「动量守恒」「机械振动」「平面向量的线性运算」，题型卡「连接体问题」「图像法求极值」，错因「概念不清」「单位漏写」等）全部自编虚构，不代表真实题库数据。设计 token 取自共用 token 文档，本版不新增主色。
+</div>
+
+</main>
+</body>
+</html>

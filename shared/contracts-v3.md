@@ -1,5 +1,10 @@
 # V3 契约草案（数据包、无账号、AI Agent、客户端 Agent、打印）
 
+> 实现状态（2026-12-29，S1 第三周）：本注记只记录实现进度，不改下文草案契约语义（正文 §0～§8 保持 2026-12-24 草案原文）。
+> - 已实现（S1，`/api/v1`，共 59 个 HTTP 操作；静态 `shared/openapi/q1-server-v1.yaml` 与运行时 `create_app().openapi()` 的 paths × methods 一致，422 统一引用 `ErrorResponse`）：health/capabilities（能力协商；自建实例 `self_hosted`、`upstream_publish=false`；`features` 当前为空数组，不声称未实现能力）、出处簿 `sources`（6）、知识节点/关系 `knowledge-nodes`/`knowledge-edges`（5+5）、题库 `questions`（5）、把关台 `reviews` 与审计日志查询（7）、后台任务队列 `jobs`（5）、本地账户/会话 `auth`（4）、录入管线/资产 `assets`/`figures`/`ingest`（14，含 mock 识别器与人工校对）、教学路径配置 `teaching-paths`（6，含物理/数学样板）。另有 S1 导入模板与离线导入器（`shared/import-templates/`、`tools/import_template/`），不是 V3 `ExportPackage`/`ImportJob` 接口。
+> - 未实现（V3 草案范围，S1 未落 HTTP 接口/运行时实现）：§1 数据包与同步（`LibraryManifest`、`SyncState`、签名校验）、§1.2 `ExportPackage`、§1.3 `ImportJob` 与 `/api/v1/admin/imports*`、§1.4 `BackupPackage` 与 `/api/v1/admin/backups*`；§2 无账号本地档案与合并（`LocalProfile`、`MergeRequest`、`/api/v1/me/merge-local-profile`）；§3 `PersonalOverride` 与 `/api/v1/personal-overrides/batch-upload|withdraw`；§4 `Share`/`Contribution` 与主库贡献；§5 问派蒙 `AIProviderConfig`（`client_local`）/`AssistantSession`/`AssistantToolCall`/`AssistantSuggestion` 与服务端 AI 配置/提示词/记忆/基线（S3 起）；§6 客户端 `Agent`/`AgentTask`（配对、注册、凭证轮换、WS/心跳、任务回执、管理）；§7 打印机 `Printer`/`PrintJob` 与 `/api/v1/printers*`、`/api/v1/print-jobs*`。`GET /api/v1/capabilities` 的 `features` 未列出 `sharing`、`library_sync`、`export_import`、`printers`、`agents`、`assistant_server_ai` 等 V3 能力。
+> - 草案语义未改：以上实现状态不影响下文接口路径、字段与语义；V3 接口仍以正文草案为准，后续阶段实现时再落对应 Schema/OpenAPI 与测试。
+
 - 状态：draft（2026-12-24 V3 规划定稿；S1 首日按 [TASK-S1-D1-04](../docs/plans/TASK-S1-D1.md) 落首批 JSON Schema/OpenAPI，按 `/api/v1` 版本化）
 - 负责人：Lead / 契约任务负责人
 - 关联：[需求 v1.5](../docs/product/requirements-v1.5.md)、[设计方案 v0.5](../docs/product/design-proposal-v0.5.md) 第 12 节、[架构总览 v0.6](../docs/architecture/overview.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md) 5.8、[AI 契约草案](contracts-ai-v3.md)、[规范 06](../docs/standards/06-session-startup-and-handoff.md)

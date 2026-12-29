@@ -1,27 +1,46 @@
 openapi: 3.1.0
 info:
-  title: 派蒙的冒险笔记 — 服务端 API（S1 骨架）
+  title: 派蒙的冒险笔记 服务端
   version: 0.1.0
-  description: |
-    S1 服务端最小 API 骨架（2026-12-25 开工），接口前缀 /api/v1。
-    统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", "details": {}}}。
+  description: |-
+    S1 服务端 API 契约（2026-12-29 契约补齐；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
+    覆盖 9 组路由共 59 个 HTTP 操作：health/capabilities、sources、knowledge-nodes/knowledge-edges、questions、reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths；接口前缀 /api/v1。
+    统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", "details": {}}}；请求参数校验失败（422）统一引用 ErrorResponse。
     自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）可在显式配置后允许推送主库。
     本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关。
 servers:
-  - url: http://127.0.0.1:8000
-    description: 本机默认开发地址
+- url: http://127.0.0.1:8000
+  description: 本机默认开发地址
 tags:
-  - name: system
-    description: 实例状态与能力协商
+- name: meta
+  description: 实例状态与能力协商（health / capabilities）
+- name: sources
+  description: 出处簿：出处条目 CRUD、核验记录追加与过滤分页
+- name: knowledge
+  description: 知识库：知识节点与知识关系（前置/后继/包含等）
+- name: questions
+  description: 题库：题目 CRUD、内容哈希去重与变式关系
+- name: reviews
+  description: 把关台：提交/审核/归档/撤回与审计日志查询
+- name: jobs
+  description: 任务队列：创建、查询、取消与重试
+- name: auth
+  description: 本地账户与会话：注册、登录、退出与当前用户
+- name: ingest
+  description: 录入管线：资产、题目图像、批次/页面/条目、识别、校对与提交
+- name: teaching-paths
+  description: 教学路径配置：CRUD 与应用到知识节点
 paths:
   /api/v1/health:
     get:
-      tags: [system]
-      operationId: getHealth
-      summary: 健康检查
+      tags:
+      - meta
+      summary: 服务健康检查
+      description: 返回服务存活状态与服务端版本号。
+      operationId: health_api_v1_health_get
       responses:
         '200':
-          description: 服务运行正常
+          description: Successful Response
           content:
             application/json:
               schema:
@@ -30,76 +49,5824 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/capabilities:
     get:
-      tags: [system]
-      operationId: getCapabilities
+      tags:
+      - meta
       summary: 实例能力协商
-      description: 返回实例角色、是否允许推送主库及已实现能力列表；自建实例恒返回 instance_role=self_hosted、upstream_publish=false。
+      description: |-
+        返回实例角色、上游推送许可与真实已实现的能力列表。
+
+        S1 只实现健康检查与能力协商，``features`` 保持空数组；后续只在能力真实
+        实现后追加，不提前声称 V3 功能。
+      operationId: capabilities_api_v1_capabilities_get
       responses:
         '200':
-          description: 实例能力
+          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CapabilitiesResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/sources:
+    post:
+      tags:
+      - sources
+      summary: 创建出处条目
+      description: |-
+        新建出处条目（201）。
+
+        新条目固定为 ``draft`` 状态，因此 ``usage_scope=global`` 在创建时总会被许可规则
+        拒绝（422 ``USAGE_SCOPE_NOT_ALLOWED``）；``local_only``/``personal`` 不限等级与类型。
+      operationId: create_source_api_v1_sources_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - sources
+      summary: 列出出处条目
+      description: 按可选过滤条件列出出处条目：``id`` 升序，游标分页（limit 默认 50，范围 1..200）。
+      operationId: list_sources_api_v1_sources_get
+      parameters:
+      - name: level
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SourceLevel'
+          - type: 'null'
+          description: 按来源等级过滤
+          title: Level
+        description: 按来源等级过滤
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SourceStatus'
+          - type: 'null'
+          description: 按审核状态过滤
+          title: Status
+        description: 按审核状态过滤
+      - name: source_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SourceType'
+          - type: 'null'
+          description: 按来源类型过滤
+          title: Source Type
+        description: 按来源类型过滤
+      - name: usage_scope
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/UsageScope'
+          - type: 'null'
+          description: 按使用范围过滤
+          title: Usage Scope
+        description: 按使用范围过滤
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/sources/{source_id}:
+    get:
+      tags:
+      - sources
+      summary: 获取出处条目
+      description: 按 ID 获取出处条目；不存在返回 404 ``SOURCE_NOT_FOUND``。
+      operationId: get_source_api_v1_sources__source_id__get
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - sources
+      summary: 部分更新出处条目
+      description: |-
+        部分更新出处条目（200）。
+
+        错误顺序：先查存在性（不存在 404 ``SOURCE_NOT_FOUND``）→ 空更新（400 ``EMPTY_UPDATE``）
+        → 调用仓储的 :func:`app.repositories.sources.update_source_checked`：在单个
+        ``BEGIN IMMEDIATE`` 事务内重新读取现有行、合并 patch、按合并后的完整状态校验许可
+        （不满足 422 ``USAGE_SCOPE_NOT_ALLOWED``，事务回滚、数据不变）、写入并回读。
+        校验与写入同处一个写事务，不基于调用方先前读到的旧快照判定许可。
+
+        ``status`` 是服务端管理的审核状态，不能通过 PATCH 修改（模型层 ``extra="forbid"``
+        → 422 ``VALIDATION_ERROR``，不落库）；它只能经把关台流转改变，因此合并结果里的
+        ``status`` 恒为当前行由把关台流转得到的值，``usage_scope=global`` 的许可校验仍以它为准。
+      operationId: update_source_api_v1_sources__source_id__patch
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - sources
+      summary: 删除出处条目
+      description: 删除出处条目：成功返回 204 且无响应体；不存在返回 404 ``SOURCE_NOT_FOUND``。
+      operationId: delete_source_api_v1_sources__source_id__delete
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/sources/{source_id}/verifications:
+    post:
+      tags:
+      - sources
+      summary: 追加正确性核验记录
+      description: |-
+        向出处条目追加一条核验记录并返回更新后的条目（201）；不存在返回 404。
+
+        ``verified_at`` 省略时由服务端填当前 UTC 时间；显式提供时要求带时区并统一转为
+        UTC ISO 8601 毫秒字符串后存储。
+      operationId: add_verification_api_v1_sources__source_id__verifications_post
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationRecordCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/knowledge-nodes:
+    post:
+      tags:
+      - knowledge
+      summary: 创建知识节点
+      description: |-
+        新建知识节点（201）。
+
+        新节点固定 ``status="draft"``、``version=1``；``parent_id`` 非空但父节点不存在时
+        返回 404 ``KNOWLEDGE_NODE_NOT_FOUND``（``details={"field": "parent_id"}``），不写入。
+      operationId: create_knowledge_node_api_v1_knowledge_nodes_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeNodeCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeNodeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - knowledge
+      summary: 列出知识节点
+      description: |-
+        按可选过滤条件列出知识节点：``id`` 升序，游标分页（limit 默认 50，范围 1..200）。
+
+        ``root_only=true`` 与 ``parent_id`` 同时给出时返回 422 ``INVALID_FILTER``
+        （``details={"field": "root_only"}``）。
+      operationId: list_knowledge_nodes_api_v1_knowledge_nodes_get
+      parameters:
+      - name: subject
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Subject'
+          - type: 'null'
+          description: 按学科过滤
+          title: Subject
+        description: 按学科过滤
+      - name: stage
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Stage'
+          - type: 'null'
+          description: 按学段过滤
+          title: Stage
+        description: 按学段过滤
+      - name: node_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/NodeType'
+          - type: 'null'
+          description: 按节点类型过滤
+          title: Node Type
+        description: 按节点类型过滤
+      - name: teaching_path
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/TeachingPath'
+          - type: 'null'
+          description: 按教学路径标记过滤
+          title: Teaching Path
+        description: 按教学路径标记过滤
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/NodeStatus'
+          - type: 'null'
+          description: 按审核状态过滤
+          title: Status
+        description: 按审核状态过滤
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按父节点 ID 过滤（直接子节点）
+          title: Parent Id
+        description: 按父节点 ID 过滤（直接子节点）
+      - name: root_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 只返回根节点（parent_id 为空）；不能与 parent_id 同时给出
+          default: false
+          title: Root Only
+        description: 只返回根节点（parent_id 为空）；不能与 parent_id 同时给出
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeNodeListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/knowledge-nodes/{node_id}:
+    get:
+      tags:
+      - knowledge
+      summary: 获取知识节点
+      description: 按 ID 获取知识节点；不存在返回 404 ``KNOWLEDGE_NODE_NOT_FOUND``。
+      operationId: get_knowledge_node_api_v1_knowledge_nodes__node_id__get
+      parameters:
+      - name: node_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Node Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeNodeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - knowledge
+      summary: 部分更新知识节点
+      description: |-
+        部分更新知识节点（200）：只有提供的字段被修改，``version`` 自增。
+
+        错误顺序：先查存在性（不存在 404 ``KNOWLEDGE_NODE_NOT_FOUND``）→ 空更新（400
+        ``EMPTY_UPDATE``）→ 在单个 ``BEGIN IMMEDIATE`` 事务内重新读取当前行、合并 patch、
+        仅当显式提供 ``parent_id`` 时校验新父节点（不存在 404、自父 422 ``SELF_PARENT``、
+        环 422 ``PARENT_CYCLE``）、写入并回读；校验失败整体回滚、数据不变。
+
+        ``status`` 是服务端管理的审核状态，不能通过 PATCH 修改（模型层 ``extra="forbid"``
+        → 422 ``VALIDATION_ERROR``，不落库），只能经把关台流转改变。
+      operationId: update_knowledge_node_api_v1_knowledge_nodes__node_id__patch
+      parameters:
+      - name: node_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Node Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeNodeUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeNodeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - knowledge
+      summary: 删除知识节点
+      description: |-
+        删除知识节点：成功返回 204 且无响应体；不存在 404；有直接子节点 409。
+
+        有子节点时返回 409 ``KNOWLEDGE_NODE_HAS_CHILDREN`` 且不删除任何数据；无子节点时
+        在同一写事务内删除，相关关系边由外键 ``ON DELETE CASCADE`` 自动删除。
+      operationId: delete_knowledge_node_api_v1_knowledge_nodes__node_id__delete
+      parameters:
+      - name: node_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Node Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/knowledge-edges:
+    post:
+      tags:
+      - knowledge
+      summary: 创建知识关系
+      description: |-
+        新建知识关系（201），``version=1``。
+
+        规则：``from_node_id == to_node_id`` → 422 ``SELF_LOOP_EDGE``；端点任一不存在 →
+        404 ``KNOWLEDGE_NODE_NOT_FOUND``（``details={"field": "from_node_id"}`` 或
+        ``{"field": "to_node_id"}``）；``(from, to, relation_type)`` 已存在 → 409
+        ``KNOWLEDGE_EDGE_EXISTS``。校验与写入在同一写事务内完成。
+      operationId: create_knowledge_edge_api_v1_knowledge_edges_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeEdgeCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEdgeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - knowledge
+      summary: 列出知识关系
+      description: 按可选过滤条件列出知识关系：``id`` 升序，游标分页（limit 默认 50，范围 1..200）。
+      operationId: list_knowledge_edges_api_v1_knowledge_edges_get
+      parameters:
+      - name: from_node_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按起点节点 ID 过滤
+          title: From Node Id
+        description: 按起点节点 ID 过滤
+      - name: to_node_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按终点节点 ID 过滤
+          title: To Node Id
+        description: 按终点节点 ID 过滤
+      - name: relation_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/RelationType'
+          - type: 'null'
+          description: 按关系类型过滤
+          title: Relation Type
+        description: 按关系类型过滤
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEdgeListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/knowledge-edges/{edge_id}:
+    get:
+      tags:
+      - knowledge
+      summary: 获取知识关系
+      description: 按 ID 获取知识关系；不存在返回 404 ``KNOWLEDGE_EDGE_NOT_FOUND``。
+      operationId: get_knowledge_edge_api_v1_knowledge_edges__edge_id__get
+      parameters:
+      - name: edge_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Edge Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEdgeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - knowledge
+      summary: 部分更新知识关系
+      description: |-
+        部分更新知识关系（200）：可改 ``relation_type``/``description``/``sources``。
+
+        错误顺序：不存在 404 ``KNOWLEDGE_EDGE_NOT_FOUND`` → 空更新 400 ``EMPTY_UPDATE`` →
+        在单个写事务内重新读取、合并 patch、校验新 ``relation_type`` 不与另一条边的
+        ``(from, to, relation_type)`` 重复（409 ``KNOWLEDGE_EDGE_EXISTS``）、写入并回读；
+        ``version`` 自增、``updated_at`` 刷新。端点不可修改（模型层 422）。
+      operationId: update_knowledge_edge_api_v1_knowledge_edges__edge_id__patch
+      parameters:
+      - name: edge_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Edge Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeEdgeUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEdgeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - knowledge
+      summary: 删除知识关系
+      description: 删除知识关系：成功返回 204 且无响应体；不存在返回 404 ``KNOWLEDGE_EDGE_NOT_FOUND``。
+      operationId: delete_knowledge_edge_api_v1_knowledge_edges__edge_id__delete
+      parameters:
+      - name: edge_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Edge Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/questions:
+    post:
+      tags:
+      - questions
+      summary: 创建题目
+      description: |-
+        新建题目（201）。
+
+        新题固定 ``status="draft"``、``version=1``、``created_at=updated_at=now``（UTC 毫秒）；
+        ``content_hash`` 由服务端按规范化口径计算。顺序：算哈希 → 查重（相同内容 409
+        ``QUESTION_DUPLICATE``，``details={"existing_id": 已有题目 id}``）→ 变式校验（``original``
+        带父题 422 ``INVALID_VARIATION``；父题不存在 404 ``QUESTION_NOT_FOUND``，``details=
+        {"field": "variation.parent_id"}``）→ 落库。校验与写入在同一写事务内完成，失败不落库。
+      operationId: create_question_api_v1_questions_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - questions
+      summary: 列出题目
+      description: |-
+        按可选过滤条件列出题目：``id`` 升序，游标分页（limit 默认 50，范围 1..200）。
+
+        非法枚举、非法 ``content_hash``（非 64 位小写十六进制）与越界 ``limit`` 由请求校验
+        返回 422 ``VALIDATION_ERROR``。``knowledge_point`` 对 ``knowledge_points`` 数组做精确
+        元素匹配（前缀/子串不命中）；``parent_id`` 匹配 ``variation.parent_id``；
+        ``variation_type`` 匹配 ``variation.variation_type``。
+      operationId: list_questions_api_v1_questions_get
+      parameters:
+      - name: subject
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionSubject'
+          - type: 'null'
+          description: 按学科过滤
+          title: Subject
+        description: 按学科过滤
+      - name: question_form
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionForm'
+          - type: 'null'
+          description: 按作答形式过滤
+          title: Question Form
+        description: 按作答形式过滤
+      - name: difficulty
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionDifficulty'
+          - type: 'null'
+          description: 按难度标签过滤
+          title: Difficulty
+        description: 按难度标签过滤
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionStatus'
+          - type: 'null'
+          description: 按审核状态过滤
+          title: Status
+        description: 按审核状态过滤
+      - name: ownership
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionOwnership'
+          - type: 'null'
+          description: 按归属过滤
+          title: Ownership
+        description: 按归属过滤
+      - name: knowledge_point
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按知识点 ID 过滤（knowledge_points 数组精确包含）
+          title: Knowledge Point
+        description: 按知识点 ID 过滤（knowledge_points 数组精确包含）
+      - name: content_hash
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
+          description: 按内容哈希精确过滤（64 位小写十六进制）
+          title: Content Hash
+        description: 按内容哈希精确过滤（64 位小写十六进制）
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按变式父题 ID 过滤（直接子题）
+          title: Parent Id
+        description: 按变式父题 ID 过滤（直接子题）
+      - name: variation_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/VariationType'
+          - type: 'null'
+          description: 按变式类型过滤
+          title: Variation Type
+        description: 按变式类型过滤
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/questions/{question_id}:
+    get:
+      tags:
+      - questions
+      summary: 获取题目
+      description: 按 ID 获取题目；不存在返回 404 ``QUESTION_NOT_FOUND``（``details={}``）。
+      operationId: get_question_api_v1_questions__question_id__get
+      parameters:
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Question Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - questions
+      summary: 部分更新题目
+      description: |-
+        部分更新题目（200）：只有提供的字段被修改，``version`` 自增、``updated_at`` 刷新。
+
+        错误顺序：先查存在性（不存在 404 ``QUESTION_NOT_FOUND``）→ 空更新（400 ``EMPTY_UPDATE``）
+        → 在单个 ``BEGIN IMMEDIATE`` 事务内重新读取当前行、合并 patch：若 patch 含任一哈希输入
+        字段（``subject``/``question_form``/``stem``/``options``/``answer``）则重算哈希并与
+        其他题目比对（重复 409 ``QUESTION_DUPLICATE``，``details={"existing_id": 对方 id}``，
+        整体回滚）；仅当 patch 显式包含 ``variation`` 时校验变式关系（``original`` 带父题 422
+        ``INVALID_VARIATION``、父题不存在 404、自引用 422 ``SELF_VARIATION``、多级环 422
+        ``VARIATION_CYCLE``）；``variation: null`` 清除变式关系，``owner_account_id: null``
+        清空归属账号。不可空字段显式 null、服务端管理字段（``id``/``content_hash``/``version``/
+        ``status``/``created_at``/``updated_at``）由模型层拒绝（422）；其中 ``status`` 只能
+        经把关台流转改变。显式提供 ``stem``/``analysis``/
+        ``rubric``/``variation``（非 null）/``ai_info`` 时须给全 Schema required 子字段
+        （缺任一由模型层 422，数据不变）；省略整个子对象表示不修改该字段。
+      operationId: update_question_api_v1_questions__question_id__patch
+      parameters:
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Question Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - questions
+      summary: 删除题目
+      description: |-
+        删除题目：成功返回 204 且无响应体；不存在 404；有变式子题引用时 409。
+
+        有子题引用时返回 409 ``QUESTION_HAS_VARIANTS``（``details={}``）且不删除任何数据；
+        无子题引用时在同一写事务内删除。子题需先删除或先以 ``PATCH {"variation": null}``
+        清除变式关系，父题才可删除。
+      operationId: delete_question_api_v1_questions__question_id__delete
+      parameters:
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Question Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/audit-logs:
+    get:
+      tags:
+      - reviews
+      summary: 查询审计记录
+      description: |-
+        按过滤条件列出审计记录：``id`` 升序、游标分页（``limit`` 默认 50，范围 1..200）。
+
+        ``target_type``（13 项）、``decision``（8 项）与越界 ``limit`` 非法时由请求校验返回
+        422 ``VALIDATION_ERROR``；``action`` 为自由字符串精确过滤；多个过滤条件同时给出时取
+        交集。``cursor`` 为上一页返回的 ``next_cursor``（上一页最后一条的 ``id``）。
+      operationId: list_audit_logs_api_v1_reviews_audit_logs_get
+      parameters:
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AuditTargetType'
+          - type: 'null'
+          description: 按对象类型过滤（13 项枚举）
+          title: Target Type
+        description: 按对象类型过滤（13 项枚举）
+      - name: target_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按对象 ID 精确过滤
+          title: Target Id
+        description: 按对象 ID 精确过滤
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按动作精确过滤（自由字符串）
+          title: Action
+        description: 按动作精确过滤（自由字符串）
+      - name: decision
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AuditDecision'
+          - type: 'null'
+          description: 按结论过滤（8 项枚举）
+          title: Decision
+        description: 按结论过滤（8 项枚举）
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/audit-logs/{log_id}:
+    get:
+      tags:
+      - reviews
+      summary: 获取单条审计记录
+      description: 按 ID 获取单条审计记录；不存在返回 404 ``AUDIT_LOG_NOT_FOUND``（``details={}``）。
+      operationId: get_audit_log_api_v1_reviews_audit_logs__log_id__get
+      parameters:
+      - name: log_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Log Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/pending:
+    get:
+      tags:
+      - reviews
+      summary: 待审列表
+      description: |-
+        列出待审（``pending_review``）目标；读路由不要求身份（不读取 ``Authorization``）。
+
+        - 给定 ``target_type``：只查该表，按 ``target_id`` 升序；``cursor``/``next_cursor``
+          为上一页最后一项的 ``target_id``。非法 ``target_type`` → 422
+          ``INVALID_REVIEW_TARGET_TYPE``（``details={"field": "target_type"}``）。
+        - 未给定 ``target_type``：合并 5 张可审核表，按 ``(target_type, target_id)`` 字典序
+          升序；``cursor``/``next_cursor`` 为不透明字符串（base64url(JSON)），非法游标 → 422
+          ``VALIDATION_ERROR``。
+        - 越界 ``limit`` → 422 ``VALIDATION_ERROR``。
+      operationId: list_pending_api_v1_reviews_pending_get
+      parameters:
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按对象类型过滤（可选 5 类可审核对象，见路由说明）
+          title: Target Type
+        description: 按对象类型过滤（可选 5 类可审核对象，见路由说明）
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/{target_type}/{target_id}/submit:
+    post:
+      tags:
+      - reviews
+      summary: 提交审核
+      description: |-
+        提交审核（200）：``draft``/``rejected``/``archived`` → ``pending_review``。
+
+        写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；``member`` 与 ``admin``
+        均可提交，审计 ``submitted_by`` 记当前登录用户的 ``users.id``；未知 ``target_type``
+        → 422 ``INVALID_REVIEW_TARGET_TYPE``；目标不存在 → 404 ``REVIEW_TARGET_NOT_FOUND``；
+        其余状态 → 409 ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to":
+        "pending_review"}``）。成功时 ``version`` 自增并写入一条 ``action="submit_review"``、
+        ``decision="pending"`` 的审计记录。
+      operationId: submit_review_api_v1_reviews__target_type___target_id__submit_post
+      parameters:
+      - name: target_type
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Type
+      - name: target_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewActionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/{target_type}/{target_id}/decide:
+    post:
+      tags:
+      - reviews
+      summary: 审核决定
+      description: |-
+        审核决定（200）：仅 ``admin``；仅 ``pending_review`` → ``decision`` 三选一。
+
+        写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；``member`` → 403
+        ``FORBIDDEN``；审核人等于最近一次提交人 → 403
+        ``SELF_REVIEW_FORBIDDEN``（admin 也不能审自己提交的条目；无提交记录时不判自审）；
+        目标不存在 → 404 ``REVIEW_TARGET_NOT_FOUND``；非 ``pending_review`` → 409
+        ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": decision}``）。请求体
+        ``decision`` 非法 → 422 ``VALIDATION_ERROR``；``comment`` 可为 null/省略/空串（最长
+        2000 字符），仅写入审计记录。
+      operationId: decide_review_api_v1_reviews__target_type___target_id__decide_post
+      parameters:
+      - name: target_type
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Type
+      - name: target_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecideRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewActionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/{target_type}/{target_id}/archive:
+    post:
+      tags:
+      - reviews
+      summary: 下架
+      description: |-
+        下架（200）：仅 ``admin``；``approved``/``approved_with_changes`` → ``archived``。
+
+        写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；``archive`` 不要求
+        审核人与提交人不同（下架可由任意 admin 执行）；``member`` → 403
+        ``FORBIDDEN``；非 ``approved``/``approved_with_changes`` → 409
+        ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": "archived"}``）。审计
+        ``action="archive"``、``decision="archived"``、``reviewed_by`` 为 actor。
+      operationId: archive_review_api_v1_reviews__target_type___target_id__archive_post
+      parameters:
+      - name: target_type
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Type
+      - name: target_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewActionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/reviews/{target_type}/{target_id}/withdraw:
+    post:
+      tags:
+      - reviews
+      summary: 撤回审核
+      description: |-
+        撤回（200）：仅 ``pending_review`` → ``draft``；提交者本人或 ``admin`` 可撤回。
+
+        写路由需 Bearer 会话（缺失/无效 → 401 ``UNAUTHENTICATED``）；非提交人且非 admin →
+        403 ``FORBIDDEN``；目标不存在 → 404；非 ``pending_review`` → 409
+        ``INVALID_STATUS_TRANSITION``（``details={"from": 当前, "to": "draft"}``）。审计
+        ``action="withdraw"``、``decision="not_applicable"``、``submitted_by`` 为当前登录
+        用户的 ``users.id``、``reviewed_by=null``。
+      operationId: withdraw_review_api_v1_reviews__target_type___target_id__withdraw_post
+      parameters:
+      - name: target_type
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Type
+      - name: target_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Target Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewActionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/jobs:
+    post:
+      tags:
+      - jobs
+      summary: 创建任务（支持幂等键）
+      description: |-
+        创建任务：新建返回 201 ``JobOut``；``idempotency_key`` 已存在返回 200 已有任务。
+
+        新任务固定 ``status="queued"``、``attempts=0``、``tokens=0``、``created_at==updated_at``
+        （UTC 毫秒），其余服务端字段为 null。同一 ``idempotency_key`` 再次 POST 不新建、不重置
+        已有任务状态，直接返回已有 ``JobOut`` 并置状态码 200；不带 ``idempotency_key``（或为
+        null）时每次新建 201。请求体含未知字段、超长或缺失 ``type`` 等由模型层返回 422
+        ``VALIDATION_ERROR``。
+      operationId: create_job_api_v1_jobs_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - jobs
+      summary: 列出任务
+      description: |-
+        按可选过滤条件列出任务：``id`` 升序、游标分页（``limit`` 默认 50，范围 1..200）。
+
+        ``status`` 为 5 项枚举（非法值 422 ``VALIDATION_ERROR``）；``type`` 为自由字符串精确
+        过滤；多个过滤条件同时给出时取交集。``cursor`` 为上一页返回的 ``next_cursor``
+        （上一页最后一项的 ``id``），下一页取 ``id > cursor``；末页 ``next_cursor`` 为 null。
+      operationId: list_jobs_api_v1_jobs_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/JobStatus'
+          - type: 'null'
+          description: 按状态过滤（5 项枚举）
+          title: Status
+        description: 按状态过滤（5 项枚举）
+      - name: type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按任务类型精确过滤（自由字符串）
+          title: Type
+        description: 按任务类型精确过滤（自由字符串）
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/jobs/{job_id}:
+    get:
+      tags:
+      - jobs
+      summary: 获取任务
+      description: 按 ID 获取任务；不存在返回 404 ``JOB_NOT_FOUND``（``details={}``）。
+      operationId: get_job_api_v1_jobs__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/jobs/{job_id}/cancel:
+    post:
+      tags:
+      - jobs
+      summary: 取消任务
+      description: |-
+        取消任务（200）：``queued``/``running`` → ``cancelled``，``finished_at``/``updated_at``
+        刷新为当前 UTC 毫秒，``attempts``/``started_at`` 等保持原值。
+
+        不存在返回 404 ``JOB_NOT_FOUND``；已处于终态（``done``/``failed``/``cancelled``）返回
+        409 ``JOB_NOT_CANCELLABLE``（``details={}``），数据不变。
+      operationId: cancel_job_api_v1_jobs__job_id__cancel_post
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/jobs/{job_id}/retry:
+    post:
+      tags:
+      - jobs
+      summary: 重试失败任务
+      description: |-
+        重试任务（200）：仅 ``failed`` → ``queued``，重置 ``attempts=0``、``error``/
+        ``started_at``/``finished_at`` 为 null，``updated_at`` 刷新为当前 UTC 毫秒。
+
+        不存在返回 404 ``JOB_NOT_FOUND``；``queued``/``running``/``done``/``cancelled`` 返回
+        409 ``JOB_NOT_RETRYABLE``（``details={}``），数据不变。重试后任务可被 worker 再次认领
+        （``attempts`` 从 1 重新计数）。
+      operationId: retry_job_api_v1_jobs__job_id__retry_post
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/auth/register:
+    post:
+      tags:
+      - auth
+      summary: 注册本地用户
+      description: |-
+        注册本地用户（201 ``UserOut``）。
+
+        请求体：``username``（3..64，正则 ``^[A-Za-z0-9_.-]+$``）、``password``（8..128）、
+        可选 ``display_name``（≤100）。首个注册用户获得 ``role="admin"``，其后为
+        ``role="member"``；用户名重复返回 409 ``USERNAME_TAKEN``；非法请求体返回 422
+        ``VALIDATION_ERROR``。响应只含 ``UserOut`` 五字段，绝不返回密码或哈希。
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - auth
+      summary: 登录并签发 Bearer 会话
+      description: |-
+        校验用户名与密码并签发会话（200 ``SessionOut``）。
+
+        成功时明文 ``token`` 只在本次响应中出现一次，数据库只保存其 SHA-256 摘要；
+        ``expires_at = now + settings.session_ttl_hours``（UTC 毫秒字符串）。用户名不存在
+        或密码错误统一返回 401 ``INVALID_CREDENTIALS``（相同文案，不区分原因，也不创建会话）。
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth
+      summary: 退出登录（撤销当前会话）
+      description: |-
+        撤销当前 Bearer 令牌对应的会话（204，无响应体）。
+
+        需要有效的 ``Authorization: Bearer <token>``（由 :func:`app.deps.get_current_user`
+        校验，失败 401 ``UNAUTHENTICATED``）。只撤销当前这一个令牌，同一用户的其他会话
+        不受影响；撤销后该令牌访问任何需要认证的路由都会 401。``user`` 依赖仅用于强制
+        认证，本身不参与撤销逻辑。
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - auth
+      summary: 获取当前登录用户
+      description: 返回当前 Bearer 令牌对应的用户（200 ``UserOut``）；无效凭证 401 ``UNAUTHENTICATED``。
+      operationId: me_api_v1_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/assets:
+    post:
+      tags:
+      - ingest
+      summary: 上传资产（raw body，内容寻址）
+      description: |-
+        上传资产（Bearer）：raw body → 内容寻址落盘 → 登记 ``assets``。
+
+        校验顺序：``Content-Type`` 白名单（否则 415 ``UNSUPPORTED_MEDIA_TYPE``）→
+        ``Content-Length`` 声明值是否超限（超限直接 413，不读 body）→ 读 raw body →
+        空 body 422 ``EMPTY_UPLOAD`` → 实际长度超过 ``settings.max_upload_bytes`` 时 413
+        ``PAYLOAD_TOO_LARGE``。随后 ``ContentAddressedStore.put_bytes`` 原子落盘（文件名只来自
+        SHA-256），``create_asset`` 按 SHA-256 幂等登记：新建返回 201，已存在返回 200 与同一
+        资产。``filename`` 只记录 basename（截断 200 字符），不参与路径。
+
+        说明：本路由为读取 raw body 使用 ``async def``；``get_db`` 的连接由同步依赖线程持有，
+        不能跨线程用于 SQLite，因此落盘与登记放到工作线程内自建连接完成（阻塞 I/O 不占用事件
+        循环）。
+      operationId: upload_asset_api_v1_assets_post
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/AssetKind'
+          description: 资产类型（original/crop/export/other，默认 original）
+          default: original
+        description: 资产类型（original/crop/export/other，默认 original）
+      - name: filename
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 原始文件名（仅记录 basename，截断 200 字符）
+          title: Filename
+        description: 原始文件名（仅记录 basename，截断 200 字符）
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/assets/{asset_id}:
+    get:
+      tags:
+      - ingest
+      summary: 获取资产元数据
+      description: 按 ID 获取资产元数据（公开）；不存在 404 ``ASSET_NOT_FOUND``。
+      operationId: get_asset_api_v1_assets__asset_id__get
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Asset Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/assets/{asset_id}/content:
+    get:
+      tags:
+      - ingest
+      summary: 读取资产原始字节
+      description: |-
+        读取资产原始字节（公开，``Content-Type`` 为登记的 ``media_type``）。
+
+        资产不存在 404 ``ASSET_NOT_FOUND``；blob 缺失、不可读或重算 SHA-256 与登记值不一致
+        返回 500 ``ASSET_CORRUPTED``（统一错误格式，不泄露路径）。
+      operationId: get_asset_content_api_v1_assets__asset_id__content_get
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Asset Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/figures/{figure_id}:
+    get:
+      tags:
+      - ingest
+      summary: 获取题目图像
+      description: |-
+        按 ID 获取题目图像（公开）；不存在 404 ``FIGURE_NOT_FOUND``。
+
+        响应的 ``content_url`` 为 ``/api/v1/assets/{asset_id}/content``。
+      operationId: get_figure_api_v1_figures__figure_id__get
+      parameters:
+      - name: figure_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Figure Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FigureOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/batches:
+    post:
+      tags:
+      - ingest
+      summary: 创建录入批次
+      description: 创建录入批次（Bearer，201）：``status='open'``、``version=1``、``created_by=当前用户``。
+      operationId: create_batch_api_v1_ingest_batches_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - ingest
+      summary: 列出录入批次
+      description: 列出录入批次（公开）：``id`` 升序、游标分页；可按 ``status``/``subject`` 过滤。
+      operationId: list_batches_api_v1_ingest_batches_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/BatchStatus'
+          - type: 'null'
+          description: 按状态过滤
+          title: Status
+        description: 按状态过滤
+      - name: subject
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionSubject'
+          - type: 'null'
+          description: 按学科过滤
+          title: Subject
+        description: 按学科过滤
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/batches/{batch_id}:
+    get:
+      tags:
+      - ingest
+      summary: 获取批次详情
+      description: |-
+        获取批次详情（公开）：批次字段 + ``pages``（``page_no`` 升序）+ ``items``。
+
+        条目按 ``item_no`` 升序；不存在 404 ``INGEST_BATCH_NOT_FOUND``。
+      operationId: get_batch_detail_api_v1_ingest_batches__batch_id__get
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchDetailOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/batches/{batch_id}/pages:
+    post:
+      tags:
+      - ingest
+      summary: 为批次新增页面
+      description: |-
+        为批次新增页面（Bearer，201）：``status='uploaded'``、``version=1``。
+
+        批次不存在 404 ``INGEST_BATCH_NOT_FOUND``；资产不存在 404 ``ASSET_NOT_FOUND``；
+        ``page_no`` 省略时取批次内 ``max+1``；同批次页码重复 409 ``INGEST_PAGE_DUPLICATE``；
+        创建后批次若为 ``open`` 则置 ``processing``。
+      operationId: create_page_api_v1_ingest_batches__batch_id__pages_post
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/pages/{page_id}:
+    get:
+      tags:
+      - ingest
+      summary: 获取页面详情
+      description: 按 ID 获取页面（公开）；不存在 404 ``INGEST_PAGE_NOT_FOUND``。
+      operationId: get_page_api_v1_ingest_pages__page_id__get
+      parameters:
+      - name: page_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Page Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/pages/{page_id}/recognize:
+    post:
+      tags:
+      - ingest
+      summary: 同步识别页面（可插拔识别器）
+      description: |-
+        同步识别一页（Bearer，200）：请求体可省略或为 ``RecognizeRequest{recognizer?}``。
+
+        识别器默认用页面已记录的 ``recognizer``，否则 ``mock``。成功返回
+        ``RecognizeOut{page, job_id, items}``；页面不存在 404 ``INGEST_PAGE_NOT_FOUND``；
+        页面状态不是 ``uploaded``/``failed`` 返回 409 ``INGEST_PAGE_NOT_RECOGNIZABLE``；
+        未知识别器 422 ``UNKNOWN_RECOGNIZER``；识别器异常 500 ``RECOGNITION_FAILED``
+        （页面/任务失败状态已落库）。
+      operationId: recognize_page_api_v1_ingest_pages__page_id__recognize_post
+      parameters:
+      - name: page_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Page Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/RecognizeRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecognizeOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/batches/{batch_id}/items:
+    post:
+      tags:
+      - ingest
+      summary: 手动录入草稿条目
+      description: |-
+        手动录入草稿条目（Bearer，201）：``origin='manual'``、``status='draft'``。
+
+        请求体可省略或为 ``ItemCreate{payload?}``（默认空对象 ``{}``）；``item_no`` 取批次内
+        ``max+1``；批次不存在 404 ``INGEST_BATCH_NOT_FOUND``；批次若为 ``open`` 则置
+        ``processing``。草稿可暂不完整，提交审核时再严格校验。
+      operationId: create_item_api_v1_ingest_batches__batch_id__items_post
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/ItemCreate'
+              - type: 'null'
+              title: Body
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/items/{item_id}:
+    get:
+      tags:
+      - ingest
+      summary: 获取条目详情
+      description: 按 ID 获取条目（公开）；不存在 404 ``INGEST_ITEM_NOT_FOUND``。
+      operationId: get_item_api_v1_ingest_items__item_id__get
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - ingest
+      summary: 人工校对/打标条目
+      description: |-
+        人工校对/打标（Bearer，200）：按 ``model_fields_set`` 取显式顶层字段合并进 payload。
+
+        空请求体 ``{}`` → 400 ``EMPTY_UPDATE``；条目不存在 404 ``INGEST_ITEM_NOT_FOUND``；
+        ``submitted`` → 409 ``INGEST_ITEM_LOCKED``；``discarded`` → 409
+        ``INGEST_ITEM_DISCARDED``；非法字段/显式 null（不可空字段）/子对象不完整 → 422
+        ``VALIDATION_ERROR``（由 :class:`app.schemas.ingest.ItemUpdate` 校验，数据不变）。
+        合并后 ``status='edited'``、``version+1``、``updated_at`` 刷新。
+      operationId: update_item_api_v1_ingest_items__item_id__patch
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/items/{item_id}/submit:
+    post:
+      tags:
+      - ingest
+      summary: 提交条目审核（建题并置 pending_review）
+      description: |-
+        提交审核（Bearer，200）：单事务建题（``draft``/``version=1``）→ 置 ``pending_review``/
+        ``version=2`` → 写审计（``action='submit_review'``、``decision='pending'``）→ 条目置
+        ``submitted`` 并记录 ``question_id``。
+
+        条目不存在 404 ``INGEST_ITEM_NOT_FOUND``；重复提交 409 ``INGEST_ITEM_LOCKED``；
+        ``discarded`` 409 ``INGEST_ITEM_DISCARDED``；载荷不全 422 ``INGEST_PAYLOAD_INCOMPLETE``
+        （``details={"fields": [...]}` 仅字段名）；内容哈希重复 409 ``QUESTION_DUPLICATE``
+        （``details={"existing_id": 已有题目 id}``，条目不变）。
+      operationId: submit_item_api_v1_ingest_items__item_id__submit_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemSubmitOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/teaching-paths:
+    post:
+      tags:
+      - teaching-paths
+      summary: 创建教学路径配置
+      description: |-
+        新建教学路径配置（201）：需 Bearer 登录。
+
+        新配置固定 ``status="draft"``、``version=1``，``created_by`` 为当前用户 ID；
+        ``is_default=true`` 时同 ``subject`` + ``stage`` 的其他配置被置为非默认（互斥）。
+        未知字段（如 ``status``/``version``/``id``）由模型层拒绝（422 ``VALIDATION_ERROR``）。
+      operationId: create_teaching_path_api_v1_teaching_paths_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeachingPathCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingPathOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags:
+      - teaching-paths
+      summary: 列出教学路径配置
+      description: |-
+        按可选过滤条件列出教学路径配置：``id`` 升序、游标分页（公开，无需登录）。
+
+        ``subject``/``stage``/``status`` 为枚举过滤（非法值 422 ``VALIDATION_ERROR``）；
+        ``limit`` 范围 1..200（默认 50）；``cursor`` 为上一页返回的 ``next_cursor``
+        （上一页最后一项的 ``id``），下一页取 ``id > cursor``；末页 ``next_cursor`` 为 null。
+      operationId: list_teaching_paths_api_v1_teaching_paths_get
+      parameters:
+      - name: subject
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Subject'
+          - type: 'null'
+          description: 按学科过滤
+          title: Subject
+        description: 按学科过滤
+      - name: stage
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Stage'
+          - type: 'null'
+          description: 按学段过滤
+          title: Stage
+        description: 按学段过滤
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/TeachingPathStatus'
+          - type: 'null'
+          description: 按配置状态过滤
+          title: Status
+        description: 按配置状态过滤
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingPathListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/teaching-paths/{path_id}:
+    get:
+      tags:
+      - teaching-paths
+      summary: 获取教学路径配置
+      description: 按 ID 获取教学路径配置（公开）；不存在返回 404 ``TEACHING_PATH_NOT_FOUND``。
+      operationId: get_teaching_path_api_v1_teaching_paths__path_id__get
+      parameters:
+      - name: path_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Path Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingPathOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - teaching-paths
+      summary: 部分更新教学路径配置
+      description: |-
+        部分更新教学路径配置（200）：需 Bearer 登录；只有显式提供的字段被修改，``version`` 自增。
+
+        错误顺序：先查存在性（不存在 404 ``TEACHING_PATH_NOT_FOUND``）→ 空更新（400
+        ``EMPTY_UPDATE``）→ 在单个写事务内重新读取当前行、合并 patch、互斥处理、写入并回读。
+        显式 null 仅 ``description`` 允许（清空）；其余字段显式 null、未知字段（含 ``status``/
+        ``version``）由模型层拒绝（422 ``VALIDATION_ERROR``）。``is_default=true`` 时同
+        ``subject`` + ``stage`` 的其他配置被置为非默认。
+      operationId: update_teaching_path_api_v1_teaching_paths__path_id__patch
+      parameters:
+      - name: path_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Path Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeachingPathUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingPathOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - teaching-paths
+      summary: 删除教学路径配置
+      description: |-
+        删除教学路径配置（204，无响应体）：需 Bearer 登录；不存在返回 404。
+
+        删除只移除配置本身，不会回滚或修改已经应用到知识节点上的教学路径标记。
+      operationId: delete_teaching_path_api_v1_teaching_paths__path_id__delete
+      parameters:
+      - name: path_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Path Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/teaching-paths/{path_id}/apply:
+    post:
+      tags:
+      - teaching-paths
+      summary: 应用教学路径配置到知识节点
+      description: |-
+        把配置应用到同 ``subject`` + ``stage`` 的全部知识节点（200）：需 Bearer 登录。
+
+        规则计算：先 ``volume_rules``（``volume`` 精确匹配，后出现覆盖先出现），再
+        ``node_overrides``（``node_id`` 精确匹配、优先于册次规则，未匹配本次查询节点的覆盖忽略）。
+        只改写目标标记或目标备注与当前值不同的节点（``version+1``、``updated_at`` 刷新）；
+        写一条 ``audit_logs``（``target_type="other"``、``action="apply_teaching_path"``、
+        ``decision="not_applicable"``），配置行 ``version+1``。配置不存在返回 404
+        ``TEACHING_PATH_NOT_FOUND``；重复 apply 幂等（``applied=0``、``unchanged`` 为全部匹配节点数）。
+      operationId: apply_teaching_path_api_v1_teaching_paths__path_id__apply_post
+      parameters:
+      - name: path_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Path Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyResultOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   schemas:
-    HealthResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - status
-        - version
+    AiInfo-Input:
       properties:
-        status:
-          type: string
-          enum:
-            - ok
-        version:
+        generated:
+          type: boolean
+          title: Generated
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        generated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Generated At
+        validated:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Validated
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - generated
+      - model
+      - prompt_version
+      - generated_at
+      - validated
+      - notes
+      title: AiInfo
+      description: |-
+        AI 信息：六个子字段都必须出现，``generated`` 为布尔，其余可为 null。
+
+        省略整个 ``ai_info`` 时由 :func:`default_ai_info` 产生 ``generated=false`` 且其余
+        全为 null 的默认值；显式提供时必须给全六个子字段，否则 422。
+    AiInfo-Output:
+      properties:
+        generated:
+          type: boolean
+          title: Generated
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        generated_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Generated At
+        validated:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Validated
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - generated
+      - model
+      - prompt_version
+      - generated_at
+      - validated
+      - notes
+      title: AiInfo
+      description: |-
+        AI 信息：六个子字段都必须出现，``generated`` 为布尔，其余可为 null。
+
+        省略整个 ``ai_info`` 时由 :func:`default_ai_info` 产生 ``generated=false`` 且其余
+        全为 null 的默认值；显式提供时必须给全六个子字段，否则 422。
+    Analysis:
+      properties:
+        steps:
+          items:
+            $ref: '#/components/schemas/AnalysisStep'
+          type: array
+          title: Steps
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - steps
+      - note
+      title: Analysis
+      description: |-
+        分步解析：``steps`` 与 ``note`` 两个子字段全部必填（``note`` 可为 null）。
+
+        省略整个 ``analysis`` 时由 :func:`default_analysis` 补出 ``steps=[]``、``note=None``。
+    AnalysisStep:
+      properties:
+        index:
+          type: integer
+          minimum: 1.0
+          title: Index
+        content:
           type: string
           minLength: 1
-          examples:
-            - 0.1.0
-    CapabilitiesResponse:
-      type: object
+          title: Content
+        basis:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Basis
       additionalProperties: false
+      type: object
       required:
-        - instance_role
-        - upstream_publish
-        - features
+      - index
+      - content
+      - basis
+      title: AnalysisStep
+      description: |-
+        分步解析的一步：``index``（>=1）、``content``、``basis`` 三个子字段全部必填。
+
+        ``basis`` 可为 null，但必须显式出现。
+    ApplyNodeChange:
+      properties:
+        node_id:
+          type: string
+          title: Node Id
+        name:
+          type: string
+          title: Name
+        volume:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volume
+        from_path:
+          $ref: '#/components/schemas/TeachingPath'
+        to_path:
+          $ref: '#/components/schemas/TeachingPath'
+        changed:
+          type: boolean
+          title: Changed
+      additionalProperties: false
+      type: object
+      required:
+      - node_id
+      - name
+      - volume
+      - from_path
+      - to_path
+      - changed
+      title: ApplyNodeChange
+      description: |-
+        单个知识节点在应用配置后的变更记录。
+
+        ``from_path`` 为应用前的教学路径标记，``to_path`` 为按配置计算出的目标标记；
+        ``changed=False`` 表示目标与当前值（标记与备注）一致、未写入节点。
+    ApplyResultOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        applied:
+          type: integer
+          title: Applied
+        unchanged:
+          type: integer
+          title: Unchanged
+        version:
+          type: integer
+          title: Version
+        nodes:
+          items:
+            $ref: '#/components/schemas/ApplyNodeChange'
+          type: array
+          title: Nodes
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - applied
+      - unchanged
+      - version
+      - nodes
+      title: ApplyResultOut
+      description: |-
+        应用教学路径配置的结果。
+
+        ``applied`` 为实际改写的节点数，``unchanged`` 为未变节点数，``version`` 为配置行
+        应用后的新版本号，``nodes`` 为本次配置 ``subject`` + ``stage`` 范围内全部匹配节点
+        （按 id 升序）的逐项变更记录。
+    AssetKind:
+      type: string
+      enum:
+      - original
+      - crop
+      - export
+      - other
+      title: AssetKind
+      description: 资产类型（4 项，与 ``assets.kind`` 的 CHECK 一致）。
+    AssetOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        sha256:
+          type: string
+          title: Sha256
+        media_type:
+          type: string
+          title: Media Type
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        kind:
+          $ref: '#/components/schemas/AssetKind'
+        width:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Width
+        height:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Height
+        original_filename:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Original Filename
+        created_at:
+          type: string
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - sha256
+      - media_type
+      - size_bytes
+      - kind
+      - width
+      - height
+      - original_filename
+      - created_at
+      title: AssetOut
+      description: 内容寻址资产（``assets`` 行，不含任何文件系统路径）。
+    AuditDecision:
+      type: string
+      enum:
+      - pending
+      - approved
+      - approved_with_changes
+      - rejected
+      - published
+      - rolled_back
+      - archived
+      - not_applicable
+      title: AuditDecision
+      description: 审计记录可过滤的结论（8 项，与 ``audit_log.schema.json`` 一致）。
+    AuditLogListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditLogOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: AuditLogListOut
+      description: 审计记录列表（``id`` 升序游标分页）。
+    AuditLogOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        target_type:
+          type: string
+          title: Target Type
+        target_id:
+          type: string
+          title: Target Id
+        action:
+          type: string
+          title: Action
+        submitted_by:
+          type: string
+          title: Submitted By
+        reviewed_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewed By
+        decision:
+          type: string
+          title: Decision
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+        target_version:
+          type: integer
+          title: Target Version
+        created_at:
+          type: string
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - target_type
+      - target_id
+      - action
+      - submitted_by
+      - reviewed_by
+      - decision
+      - comment
+      - details
+      - target_version
+      - created_at
+      title: AuditLogOut
+      description: |-
+        审计记录响应模型：11 个字段与 ``audit_log.schema.json`` 一一对应。
+
+        ``target_type``/``action``/``decision`` 以字符串承载（契约枚举由数据库 CHECK 与写入
+        路径保证）；这样审计查询可读回 13 类对象类型与 8 项结论中的任意历史记录。
+    AuditTargetType:
+      type: string
+      enum:
+      - source
+      - knowledge_node
+      - knowledge_edge
+      - question
+      - question_type
+      - rubric
+      - ai_provider_config
+      - model_route
+      - prompt_template
+      - prompt_version
+      - memory_item
+      - ai_baseline_package
+      - other
+      title: AuditTargetType
+      description: 审计记录可过滤的对象类型（13 项，与 ``audit_log.schema.json`` 一致）。
+    BatchCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        subject:
+          $ref: '#/components/schemas/QuestionSubject'
+        source_id:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Source Id
+        note:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - subject
+      title: BatchCreate
+      description: 创建录入批次的请求体（201）。
+    BatchDetailOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        subject:
+          $ref: '#/components/schemas/QuestionSubject'
+        source_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Id
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        status:
+          $ref: '#/components/schemas/BatchStatus'
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+        pages:
+          items:
+            $ref: '#/components/schemas/PageOut'
+          type: array
+          title: Pages
+        items:
+          items:
+            $ref: '#/components/schemas/ItemOut'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - title
+      - subject
+      - source_id
+      - note
+      - status
+      - created_by
+      - created_at
+      - updated_at
+      - version
+      - pages
+      - items
+      title: BatchDetailOut
+      description: 批次详情：批次字段 + 页面（``page_no`` 升序）+ 条目（``item_no`` 升序）。
+    BatchListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/BatchOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: BatchListOut
+      description: 批次列表：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    BatchOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        subject:
+          $ref: '#/components/schemas/QuestionSubject'
+        source_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Id
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        status:
+          $ref: '#/components/schemas/BatchStatus'
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - title
+      - subject
+      - source_id
+      - note
+      - status
+      - created_by
+      - created_at
+      - updated_at
+      - version
+      title: BatchOut
+      description: 录入批次（``ingest_batches`` 行）。
+    BatchStatus:
+      type: string
+      enum:
+      - open
+      - processing
+      - ready
+      - closed
+      - archived
+      title: BatchStatus
+      description: 录入批次状态（5 项，与 ``ingest_batches.status`` 的 CHECK 一致）。
+    CapabilitiesResponse:
       properties:
         instance_role:
           type: string
-          enum:
-            - official
-            - self_hosted
+          title: Instance Role
         upstream_publish:
           type: boolean
-          description: 仅官方实例可为 true；自建实例恒为 false，自建实例的推送请求返回 403 UPSTREAM_PUBLISH_FORBIDDEN。
+          title: Upstream Publish
         features:
-          type: array
           items:
             type: string
-          description: 只列真实已实现的能力；S1 默认空数组。
+          type: array
+          title: Features
+      type: object
+      required:
+      - instance_role
+      - upstream_publish
+      - features
+      title: CapabilitiesResponse
+      description: '``GET /api/v1/capabilities`` 的响应模型。'
+    ExamFrequency:
+      type: string
+      enum:
+      - high
+      - medium
+      - low
+      - unknown
+      title: ExamFrequency
+      description: 考频：高/中/低/未知。
+    FigureOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        asset_id:
+          type: string
+          title: Asset Id
+        book_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Book Id
+        pdf_page:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Pdf Page
+        printed_page:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Printed Page
+        label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Label
+        caption:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Caption
+        kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+        description_md:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description Md
+        image_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Type
+        image_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Image Bytes
+        image_px:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Px
+        original_bbox_px:
+          anyOf:
+          - items: {}
+            type: array
+          - type: 'null'
+          title: Original Bbox Px
+        question_refs:
+          items: {}
+          type: array
+          title: Question Refs
+        source_refs:
+          items: {}
+          type: array
+          title: Source Refs
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+        created_at:
+          type: string
+          title: Created At
+        content_url:
+          type: string
+          title: Content Url
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - asset_id
+      - book_id
+      - pdf_page
+      - printed_page
+      - label
+      - caption
+      - kind
+      - description_md
+      - image_type
+      - image_bytes
+      - image_px
+      - original_bbox_px
+      - question_refs
+      - source_refs
+      - status
+      - created_at
+      - content_url
+      title: FigureOut
+      description: 题目图像（``figures`` 行）及其内容读取地址。
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      type: object
+      required:
+      - status
+      - version
+      title: HealthResponse
+      description: '``GET /api/v1/health`` 的响应模型。'
+    InlineRubric:
+      properties:
+        rubric_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rubric Id
+        total_points:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Total Points
+        scoring_points:
+          items:
+            $ref: '#/components/schemas/ScoringPoint'
+          type: array
+          title: Scoring Points
+      additionalProperties: false
+      type: object
+      required:
+      - rubric_id
+      - total_points
+      - scoring_points
+      title: InlineRubric
+      description: |-
+        内联评分细则：``rubric_id``/``total_points``/``scoring_points`` 三个子字段全部必填。
+
+        ``rubric_id``/``total_points`` 可为 null；``total_points`` 非 null 时为非负有限数值；
+        非主观题允许 ``scoring_points=[]``，但必须显式出现。省略整个 ``rubric`` 时由
+        :func:`default_inline_rubric` 补出完整默认对象。
+    ItemCreate:
+      properties:
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      additionalProperties: false
+      type: object
+      title: ItemCreate
+      description: 手动录入草稿条目的请求体；``payload`` 省略时为空对象 ``{}``。
+    ItemOrigin:
+      type: string
+      enum:
+      - recognized
+      - manual
+      title: ItemOrigin
+      description: 条目来源（2 项）：识别生成 / 手动录入。
+    ItemOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        batch_id:
+          type: string
+          title: Batch Id
+        page_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Page Id
+        item_no:
+          type: integer
+          title: Item No
+        origin:
+          $ref: '#/components/schemas/ItemOrigin'
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+        bbox:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Bbox
+        confidence:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Confidence
+        question_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Question Id
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - batch_id
+      - page_id
+      - item_no
+      - origin
+      - status
+      - payload
+      - bbox
+      - confidence
+      - question_id
+      - created_at
+      - updated_at
+      - version
+      title: ItemOut
+      description: 录入条目（``ingest_items`` 行）；``payload`` 为题目草稿 JSON 对象。
+    ItemStatus:
+      type: string
+      enum:
+      - draft
+      - recognized
+      - edited
+      - submitted
+      - discarded
+      title: ItemStatus
+      description: 条目状态（5 项）：草稿 / 已识别 / 已校对 / 已提交 / 已丢弃。
+    ItemSubmitOut:
+      properties:
+        item:
+          $ref: '#/components/schemas/ItemOut'
+        question_id:
+          type: string
+          title: Question Id
+        question_status:
+          $ref: '#/components/schemas/QuestionStatus'
+      additionalProperties: false
+      type: object
+      required:
+      - item
+      - question_id
+      - question_status
+      title: ItemSubmitOut
+      description: 提交审核结果：更新后的条目、新建题目 ID 与其审核状态。
+    ItemUpdate:
+      properties:
+        subject:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionSubject'
+          - type: 'null'
+        question_form:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionForm'
+          - type: 'null'
+        stem:
+          anyOf:
+          - $ref: '#/components/schemas/Stem'
+          - type: 'null'
+        options:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/QuestionOption'
+            type: array
+          - type: 'null'
+          title: Options
+        answer:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Answer
+        analysis:
+          anyOf:
+          - $ref: '#/components/schemas/Analysis'
+          - type: 'null'
+        rubric:
+          anyOf:
+          - $ref: '#/components/schemas/InlineRubric'
+          - type: 'null'
+        knowledge_points:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Knowledge Points
+        question_types:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Question Types
+        thinking_methods:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Thinking Methods
+        literacies:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Literacies
+        difficulty:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionDifficulty'
+          - type: 'null'
+        sources:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Sources
+        variation:
+          anyOf:
+          - $ref: '#/components/schemas/Variation'
+          - type: 'null'
+        ai_info:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionAiInfo-Input'
+          - type: 'null'
+        ownership:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionOwnership'
+          - type: 'null'
+        owner_account_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Owner Account Id
+        original_image_refs:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Original Image Refs
+      additionalProperties: false
+      type: object
+      title: ItemUpdate
+      description: |-
+        ``PATCH /ingest/items/{item_id}`` 请求体：只更新显式提供的顶层字段（合并写入）。
+
+        全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。服务端管理字段（``id``/
+        ``status``/``version``/``question_id`` 等）不在白名单内，传入即 422 ``VALIDATION_ERROR``。
+    JobCreate:
+      properties:
+        type:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Type
+        payload_ref:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Payload Ref
+        idempotency_key:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Idempotency Key
+        model:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Prompt Version
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: JobCreate
+      description: |-
+        创建任务请求体：只有 ``type`` 必填，其余可选；服务端管理字段不可由客户端指定。
+
+        字段约束（超限或未知字段由模型层拒绝，统一 422 ``VALIDATION_ERROR``）：
+
+        - ``type``：1..100 字符，原样保存（不做 strip/归一化）；
+        - ``payload_ref``：可为 null，最长 500 字符；
+        - ``idempotency_key``：可为 null，非空时 1..200 字符；
+        - ``model`` / ``prompt_version``：可为 null，最长 100 字符。
+    JobListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/JobOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: JobListOut
+      description: 任务列表（``id`` 升序游标分页）：``next_cursor`` 为末页时是 ``None``。
+    JobOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        type:
+          type: string
+          title: Type
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        attempts:
+          type: integer
+          title: Attempts
+        payload_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payload Ref
+        result_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Result Ref
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        tokens:
+          type: integer
+          title: Tokens
+        idempotency_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency Key
+        created_at:
+          type: string
+          title: Created At
+        started_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finished At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - type
+      - status
+      - attempts
+      - payload_ref
+      - result_ref
+      - error
+      - model
+      - prompt_version
+      - tokens
+      - idempotency_key
+      - created_at
+      - started_at
+      - finished_at
+      - updated_at
+      title: JobOut
+      description: |-
+        任务响应模型：15 个字段与 ``jobs`` 表一一对应。
+
+        时间字段为 ``str``：原样保留存库的 UTC ISO 8601 毫秒字符串（``+00:00`` 结尾），
+        不在响应模型层做时区转换或重新格式化。
+    JobStatus:
+      type: string
+      enum:
+      - queued
+      - running
+      - done
+      - failed
+      - cancelled
+      title: JobStatus
+      description: 任务状态（5 项，与 ``jobs.status`` 的 CHECK 约束一致）。
+    KnowledgeEdgeCreate:
+      properties:
+        from_node_id:
+          type: string
+          minLength: 1
+          title: From Node Id
+        to_node_id:
+          type: string
+          minLength: 1
+          title: To Node Id
+        relation_type:
+          $ref: '#/components/schemas/RelationType'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        sources:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Sources
+      additionalProperties: false
+      type: object
+      required:
+      - from_node_id
+      - to_node_id
+      - relation_type
+      title: KnowledgeEdgeCreate
+      description: |-
+        创建知识节点关系的请求体（201）。
+
+        不接受服务端管理的 ``id``/``version``/``created_at``/``updated_at``
+        （``extra="forbid"`` → 422）。创建后 ``version`` 为 1。
+    KnowledgeEdgeListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/KnowledgeEdgeOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: KnowledgeEdgeListOut
+      description: 知识节点关系列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    KnowledgeEdgeOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        from_node_id:
+          type: string
+          title: From Node Id
+        to_node_id:
+          type: string
+          title: To Node Id
+        relation_type:
+          $ref: '#/components/schemas/RelationType'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        version:
+          type: integer
+          title: Version
+        sources:
+          items:
+            type: string
+          type: array
+          title: Sources
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - from_node_id
+      - to_node_id
+      - relation_type
+      - description
+      - version
+      - sources
+      - created_at
+      - updated_at
+      title: KnowledgeEdgeOut
+      description: 知识节点关系的完整响应表示：与 ``knowledge_edge.schema.json`` 的 9 个字段一一对应。
+    KnowledgeEdgeUpdate:
+      properties:
+        relation_type:
+          anyOf:
+          - $ref: '#/components/schemas/RelationType'
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        sources:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Sources
+      additionalProperties: false
+      type: object
+      title: KnowledgeEdgeUpdate
+      description: |-
+        PATCH 知识节点关系的请求体：只有提供的字段会被更新。
+
+        ``relation_type`` 与 ``sources`` 不可为 null；``description`` 显式 null 表示清空。
+        端点 ``from_node_id``/``to_node_id`` 不可修改，传入即 422（``extra="forbid"``）；
+        同样不允许 ``id``/``version``/``created_at``/``updated_at``。空 ``{}`` → 400
+        ``EMPTY_UPDATE``。
+    KnowledgeNodeCreate:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        aliases:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Aliases
+        subject:
+          $ref: '#/components/schemas/Subject'
+        stage:
+          $ref: '#/components/schemas/Stage'
+          default: senior
+        module:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Module
+        volume:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volume
+        node_type:
+          $ref: '#/components/schemas/NodeType'
+        parent_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Id
+        curriculum_basis:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Curriculum Basis
+        textbook_mapping:
+          items:
+            $ref: '#/components/schemas/TextbookMapping'
+          type: array
+          title: Textbook Mapping
+        supplementary_mapping:
+          items:
+            $ref: '#/components/schemas/SupplementaryMapping'
+          type: array
+          title: Supplementary Mapping
+        key_point:
+          type: boolean
+          title: Key Point
+          default: false
+        difficult_point:
+          type: boolean
+          title: Difficult Point
+          default: false
+        literacy_tags:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Literacy Tags
+        exam_frequency:
+          $ref: '#/components/schemas/ExamFrequency'
+          default: unknown
+        difficulty:
+          type: integer
+          maximum: 5.0
+          minimum: 1.0
+          title: Difficulty
+          default: 1
+        description:
+          $ref: '#/components/schemas/NodeDescription'
+        teaching_path:
+          $ref: '#/components/schemas/TeachingPath'
+          default: normal
+        teaching_path_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Teaching Path Note
+        sources:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Sources
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - subject
+      - node_type
+      title: KnowledgeNodeCreate
+      description: |-
+        创建知识节点的请求体（201）。
+
+        默认值：``aliases=[]``、``stage=senior``、``module=None``、``volume=None``、
+        ``parent_id=None``、``curriculum_basis=[]``、``textbook_mapping=[]``、
+        ``supplementary_mapping=[]``、``key_point=False``、``difficult_point=False``、
+        ``literacy_tags=[]``、``exam_frequency=unknown``、``difficulty=1``、
+        ``description`` 为完整默认对象、``teaching_path=normal``、
+        ``teaching_path_note=None``、``sources=[]``。
+
+        不接受服务端管理的 ``id``/``status``/``version``/``created_at``/``updated_at``
+        （``extra="forbid"`` → 422）。创建后 ``status`` 固定 ``draft``、``version`` 为 1。
+    KnowledgeNodeListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/KnowledgeNodeOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: KnowledgeNodeListOut
+      description: 知识节点列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    KnowledgeNodeOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        aliases:
+          items:
+            type: string
+          type: array
+          title: Aliases
+        subject:
+          $ref: '#/components/schemas/Subject'
+        stage:
+          $ref: '#/components/schemas/Stage'
+        module:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Module
+        volume:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volume
+        node_type:
+          $ref: '#/components/schemas/NodeType'
+        parent_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Id
+        curriculum_basis:
+          items:
+            type: string
+          type: array
+          title: Curriculum Basis
+        textbook_mapping:
+          items:
+            $ref: '#/components/schemas/TextbookMapping'
+          type: array
+          title: Textbook Mapping
+        supplementary_mapping:
+          items:
+            $ref: '#/components/schemas/SupplementaryMapping'
+          type: array
+          title: Supplementary Mapping
+        key_point:
+          type: boolean
+          title: Key Point
+        difficult_point:
+          type: boolean
+          title: Difficult Point
+        literacy_tags:
+          items:
+            type: string
+          type: array
+          title: Literacy Tags
+        exam_frequency:
+          $ref: '#/components/schemas/ExamFrequency'
+        difficulty:
+          type: integer
+          title: Difficulty
+        description:
+          $ref: '#/components/schemas/NodeDescription'
+        teaching_path:
+          $ref: '#/components/schemas/TeachingPath'
+        teaching_path_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Teaching Path Note
+        status:
+          $ref: '#/components/schemas/NodeStatus'
+        version:
+          type: integer
+          title: Version
+        sources:
+          items:
+            type: string
+          type: array
+          title: Sources
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - aliases
+      - subject
+      - stage
+      - module
+      - volume
+      - node_type
+      - parent_id
+      - curriculum_basis
+      - textbook_mapping
+      - supplementary_mapping
+      - key_point
+      - difficult_point
+      - literacy_tags
+      - exam_frequency
+      - difficulty
+      - description
+      - teaching_path
+      - teaching_path_note
+      - status
+      - version
+      - sources
+      - created_at
+      - updated_at
+      title: KnowledgeNodeOut
+      description: 知识节点的完整响应表示：与 ``knowledge_node.schema.json`` 的 25 个字段一一对应。
+    KnowledgeNodeUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Name
+        aliases:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Aliases
+        subject:
+          anyOf:
+          - $ref: '#/components/schemas/Subject'
+          - type: 'null'
+        stage:
+          anyOf:
+          - $ref: '#/components/schemas/Stage'
+          - type: 'null'
+        module:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Module
+        volume:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volume
+        node_type:
+          anyOf:
+          - $ref: '#/components/schemas/NodeType'
+          - type: 'null'
+        parent_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Id
+        curriculum_basis:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Curriculum Basis
+        textbook_mapping:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/TextbookMapping'
+            type: array
+          - type: 'null'
+          title: Textbook Mapping
+        supplementary_mapping:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/SupplementaryMapping'
+            type: array
+          - type: 'null'
+          title: Supplementary Mapping
+        key_point:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Key Point
+        difficult_point:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Difficult Point
+        literacy_tags:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Literacy Tags
+        exam_frequency:
+          anyOf:
+          - $ref: '#/components/schemas/ExamFrequency'
+          - type: 'null'
+        difficulty:
+          anyOf:
+          - type: integer
+            maximum: 5.0
+            minimum: 1.0
+          - type: 'null'
+          title: Difficulty
+        description:
+          anyOf:
+          - $ref: '#/components/schemas/NodeDescription'
+          - type: 'null'
+        teaching_path:
+          anyOf:
+          - $ref: '#/components/schemas/TeachingPath'
+          - type: 'null'
+        teaching_path_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Teaching Path Note
+        sources:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Sources
+      additionalProperties: false
+      type: object
+      title: KnowledgeNodeUpdate
+      description: |-
+        PATCH 知识节点的请求体：只有提供的字段会被更新。
+
+        所有字段可省略（默认 None）；用 ``model_fields_set`` 区分“未提供”与“显式 null”。
+        可空字段 ``module``/``volume``/``parent_id``/``teaching_path_note`` 显式 null 表示
+        清空（``parent_id: null`` 把节点变为根）；其余 16 个不可空字段显式 null 被拒绝（422）。
+        不允许 ``id``/``version``/``created_at``/``updated_at``（``extra="forbid"`` → 422）。
+        ``status`` 是服务端管理的审核状态，只能经把关台（``/reviews/{target_type}/{target_id}/...``）
+        流转，PATCH 传入 ``status`` 即 422。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
+    LoginRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Username
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      additionalProperties: false
+      type: object
+      required:
+      - username
+      - password
+      title: LoginRequest
+      description: 登录请求体：用户名与密码都必须是 1..上限 的非空字符串。
+    NodeDescription:
+      properties:
+        concept:
+          type: string
+          title: Concept
+        formula:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Formula
+        applicable_conditions:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Applicable Conditions
+        common_mistakes:
+          items:
+            type: string
+          type: array
+          title: Common Mistakes
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - concept
+      - formula
+      - applicable_conditions
+      - common_mistakes
+      - note
+      title: NodeDescription
+      description: |-
+        节点描述：概念、公式定理、适用条件、常见误区与备注。
+
+        五个子字段全部必填（与 Schema 的 ``required`` 一致）；``concept`` 允许空串，
+        ``formula``/``applicable_conditions``/``note`` 可为 null，``common_mistakes``
+        的每一项只要求是字符串（Schema 的 ``items`` 无 ``minLength``）。
+        省略整个 ``description`` 时由 :func:`default_node_description` 补出完整默认对象。
+    NodeOverride:
+      properties:
+        node_id:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Node Id
+        teaching_path:
+          $ref: '#/components/schemas/TeachingPath'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - node_id
+      - teaching_path
+      title: NodeOverride
+      description: |-
+        节点覆盖：``node_id`` 与知识节点 ID 精确匹配时生效，优先级高于册次规则。
+
+        ``node_id`` 非空且不超过 200 字符；``teaching_path`` 为 normal/skip/pending；
+        ``note`` 可选（不超过 500 字符）。未匹配到本次应用范围内节点的覆盖被忽略。
+    NodeStatus:
+      type: string
+      enum:
+      - draft
+      - pending_review
+      - approved
+      - approved_with_changes
+      - rejected
+      - archived
+      title: NodeStatus
+      description: 审核状态（6 项，与 source.schema.json 同套枚举）。
+    NodeType:
+      type: string
+      enum:
+      - theme
+      - chapter
+      - knowledge_point
+      - method
+      - experiment
+      - question_type_anchor
+      title: NodeType
+      description: 节点类型（6 项）：主题/章节/知识点/方法/实验/题型挂载点。
+    PageCreate:
+      properties:
+        asset_id:
+          type: string
+          minLength: 1
+          title: Asset Id
+        page_no:
+          anyOf:
+          - type: integer
+            maximum: 1000000000.0
+            minimum: 1.0
+          - type: 'null'
+          title: Page No
+      additionalProperties: false
+      type: object
+      required:
+      - asset_id
+      title: PageCreate
+      description: 为批次新增页面的请求体；``page_no`` 省略时由服务端取批次内 max+1。
+    PageOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        batch_id:
+          type: string
+          title: Batch Id
+        asset_id:
+          type: string
+          title: Asset Id
+        page_no:
+          type: integer
+          title: Page No
+        status:
+          $ref: '#/components/schemas/PageStatus'
+        recognizer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recognizer
+        job_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Id
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - batch_id
+      - asset_id
+      - page_no
+      - status
+      - recognizer
+      - job_id
+      - error
+      - created_at
+      - updated_at
+      - version
+      title: PageOut
+      description: 录入页面（``ingest_pages`` 行）。
+    PageStatus:
+      type: string
+      enum:
+      - uploaded
+      - queued
+      - recognizing
+      - recognized
+      - failed
+      title: PageStatus
+      description: 录入页面状态（5 项，与 ``ingest_pages.status`` 的 CHECK 一致）。
+    PendingItemOut:
+      properties:
+        target_type:
+          $ref: '#/components/schemas/ReviewTargetType'
+        target_id:
+          type: string
+          title: Target Id
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+        version:
+          type: integer
+          title: Version
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - target_type
+      - target_id
+      - status
+      - version
+      - updated_at
+      title: PendingItemOut
+      description: 待审列表中的一项（各可审核实体的精简视图）。
+    PendingListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PendingItemOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: PendingListOut
+      description: 待审列表（游标分页；合并查询时按 ``(target_type, target_id)`` 升序）。
+    QuestionAiInfo-Input:
+      properties:
+        generated:
+          type: boolean
+          title: Generated
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        generated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Generated At
+        validated:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Validated
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - generated
+      - model
+      - prompt_version
+      - generated_at
+      - validated
+      - notes
+      title: QuestionAiInfo
+      description: |-
+        AI 信息：六个子字段全部必填（省略整个 ``ai_info`` 时由默认工厂补全）。
+
+        ``generated`` 为布尔；其余五个子字段可为 null。``generated_at`` 要求带时区（拒绝
+        naive 时间），验证后转 UTC，JSON 序列化输出 UTC 毫秒字符串。
+    QuestionAiInfo-Output:
+      properties:
+        generated:
+          type: boolean
+          title: Generated
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        generated_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Generated At
+        validated:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Validated
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - generated
+      - model
+      - prompt_version
+      - generated_at
+      - validated
+      - notes
+      title: QuestionAiInfo
+      description: |-
+        AI 信息：六个子字段全部必填（省略整个 ``ai_info`` 时由默认工厂补全）。
+
+        ``generated`` 为布尔；其余五个子字段可为 null。``generated_at`` 要求带时区（拒绝
+        naive 时间），验证后转 UTC，JSON 序列化输出 UTC 毫秒字符串。
+    QuestionCreate:
+      properties:
+        subject:
+          $ref: '#/components/schemas/QuestionSubject'
+        question_form:
+          $ref: '#/components/schemas/QuestionForm'
+        stem:
+          $ref: '#/components/schemas/Stem'
+        options:
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+          type: array
+          title: Options
+        answer:
+          type: string
+          minLength: 1
+          title: Answer
+        analysis:
+          $ref: '#/components/schemas/Analysis'
+        rubric:
+          $ref: '#/components/schemas/InlineRubric'
+        knowledge_points:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Knowledge Points
+        question_types:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Question Types
+        thinking_methods:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Thinking Methods
+        literacies:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Literacies
+        difficulty:
+          $ref: '#/components/schemas/QuestionDifficulty'
+          default: basic
+        sources:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Sources
+        variation:
+          anyOf:
+          - $ref: '#/components/schemas/Variation'
+          - type: 'null'
+        ai_info:
+          $ref: '#/components/schemas/QuestionAiInfo-Input'
+        ownership:
+          $ref: '#/components/schemas/QuestionOwnership'
+          default: local
+        owner_account_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Owner Account Id
+        original_image_refs:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Original Image Refs
+      additionalProperties: false
+      type: object
+      required:
+      - subject
+      - question_form
+      - stem
+      - answer
+      title: QuestionCreate
+      description: |-
+        创建题目的请求体（201）。
+
+        必填：``subject``、``question_form``、``stem``（``text``/``latex``/``figure_refs``
+        三个子字段齐全）、``answer``（至少 1 字符）。
+        默认：``options=[]``、``analysis`` 默认对象（``steps=[]``/``note=None``）、``rubric``
+        默认对象、各标签列表为空数组、``difficulty=basic``、``variation=None``、``ai_info``
+        默认对象、``ownership=local``、``owner_account_id=None``、``original_image_refs=[]``。
+        默认值只在“省略整个子对象”时生效；显式提供 ``analysis``/``rubric``/``variation``/
+        ``ai_info`` 时必须给全对应子字段（缺任一 422）。
+
+        不接受服务端管理的 ``id``/``content_hash``/``status``/``version``/``created_at``/
+        ``updated_at``（``extra="forbid"`` → 422）。创建后 ``status`` 固定 ``draft``、
+        ``version`` 为 1、``content_hash`` 由服务端按规范化口径计算。
+    QuestionDifficulty:
+      type: string
+      enum:
+      - basic
+      - medium
+      - gaokao_final
+      - qiangji_reference
+      - extension
+      title: QuestionDifficulty
+      description: 难度标签（5 项）：基础/中档/高考压轴/强基·清北参考/拓展。
+    QuestionForm:
+      type: string
+      enum:
+      - choice
+      - fill_blank
+      - solution
+      - experiment
+      title: QuestionForm
+      description: 作答形式（FR-10）：选择/填空/解答/实验。
+    QuestionListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/QuestionOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: QuestionListOut
+      description: 题目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    QuestionOption:
+      properties:
+        key:
+          type: string
+          minLength: 1
+          title: Key
+        content:
+          type: string
+          minLength: 1
+          title: Content
+      additionalProperties: false
+      type: object
+      required:
+      - key
+      - content
+      title: QuestionOption
+      description: 选项：标号与内容都必填且至少 1 个字符。
+    QuestionOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        subject:
+          $ref: '#/components/schemas/QuestionSubject'
+        question_form:
+          $ref: '#/components/schemas/QuestionForm'
+        stem:
+          $ref: '#/components/schemas/Stem'
+        options:
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+          type: array
+          title: Options
+        answer:
+          type: string
+          title: Answer
+        analysis:
+          $ref: '#/components/schemas/Analysis'
+        rubric:
+          $ref: '#/components/schemas/InlineRubric'
+        knowledge_points:
+          items:
+            type: string
+          type: array
+          title: Knowledge Points
+        question_types:
+          items:
+            type: string
+          type: array
+          title: Question Types
+        thinking_methods:
+          items:
+            type: string
+          type: array
+          title: Thinking Methods
+        literacies:
+          items:
+            type: string
+          type: array
+          title: Literacies
+        difficulty:
+          $ref: '#/components/schemas/QuestionDifficulty'
+        sources:
+          items:
+            type: string
+          type: array
+          title: Sources
+        variation:
+          anyOf:
+          - $ref: '#/components/schemas/Variation'
+          - type: 'null'
+        ai_info:
+          $ref: '#/components/schemas/QuestionAiInfo-Output'
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        ownership:
+          $ref: '#/components/schemas/QuestionOwnership'
+        owner_account_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Account Id
+        content_hash:
+          type: string
+          title: Content Hash
+        original_image_refs:
+          items:
+            type: string
+          type: array
+          title: Original Image Refs
+        version:
+          type: integer
+          title: Version
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - subject
+      - question_form
+      - stem
+      - options
+      - answer
+      - analysis
+      - rubric
+      - knowledge_points
+      - question_types
+      - thinking_methods
+      - literacies
+      - difficulty
+      - sources
+      - variation
+      - ai_info
+      - status
+      - ownership
+      - owner_account_id
+      - content_hash
+      - original_image_refs
+      - version
+      - created_at
+      - updated_at
+      title: QuestionOut
+      description: 题目的完整响应表示：与 ``question.schema.json`` 的 24 个字段一一对应。
+    QuestionOwnership:
+      type: string
+      enum:
+      - local
+      - personal
+      - global
+      title: QuestionOwnership
+      description: 归属（FR-12）：仅本地 / 个人库 / 总库。
+    QuestionStatus:
+      type: string
+      enum:
+      - draft
+      - pending_review
+      - approved
+      - approved_with_changes
+      - rejected
+      - archived
+      title: QuestionStatus
+      description: 审核状态（6 项）：草稿/待审/通过/修改后通过/驳回/下架。
+    QuestionSubject:
+      type: string
+      enum:
+      - chinese
+      - math
+      - english
+      - physics
+      - chemistry
+      - biology
+      - politics
+      - history
+      - geography
+      - other
+      title: QuestionSubject
+      description: 学科（10 项，与 knowledge_node.subject 同值）。
+    QuestionUpdate:
+      properties:
+        subject:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionSubject'
+          - type: 'null'
+        question_form:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionForm'
+          - type: 'null'
+        stem:
+          anyOf:
+          - $ref: '#/components/schemas/Stem'
+          - type: 'null'
+        options:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/QuestionOption'
+            type: array
+          - type: 'null'
+          title: Options
+        answer:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Answer
+        analysis:
+          anyOf:
+          - $ref: '#/components/schemas/Analysis'
+          - type: 'null'
+        rubric:
+          anyOf:
+          - $ref: '#/components/schemas/InlineRubric'
+          - type: 'null'
+        knowledge_points:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Knowledge Points
+        question_types:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Question Types
+        thinking_methods:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Thinking Methods
+        literacies:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Literacies
+        difficulty:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionDifficulty'
+          - type: 'null'
+        sources:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Sources
+        variation:
+          anyOf:
+          - $ref: '#/components/schemas/Variation'
+          - type: 'null'
+        ai_info:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionAiInfo-Input'
+          - type: 'null'
+        ownership:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionOwnership'
+          - type: 'null'
+        owner_account_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Owner Account Id
+        original_image_refs:
+          anyOf:
+          - items:
+              type: string
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Original Image Refs
+      additionalProperties: false
+      type: object
+      title: QuestionUpdate
+      description: |-
+        PATCH 题目的请求体：只有提供的字段会被更新。
+
+        所有字段可省略（默认 None）；用 ``model_fields_set`` 区分“未提供”与“显式 null”。
+        可空字段 ``variation`` 与 ``owner_account_id`` 显式 null 表示清空（``variation: null``
+        清除变式关系；``owner_account_id: null`` 清空归属账号）；其余 16 个不可空字段显式
+        null 被拒绝（422）。``content_hash`` 由服务端在改动哈希输入字段时重算，不可直接提交；
+        ``status`` 是服务端管理的审核状态，只能经把关台流转，传入即 422；不允许
+        ``id``/``content_hash``/``status``/``version``/``created_at``/``updated_at``
+        （``extra="forbid"`` → 422）。显式提供 ``stem``/``analysis``/``rubric``/``variation``
+        （非 null）/``ai_info`` 时同样要求对应子字段齐全（缺任一 422）；省略整个子对象表示
+        不修改该字段。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
+    RecognizeOut:
+      properties:
+        page:
+          $ref: '#/components/schemas/PageOut'
+        job_id:
+          type: string
+          title: Job Id
+        items:
+          items:
+            $ref: '#/components/schemas/ItemOut'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - page
+      - job_id
+      - items
+      title: RecognizeOut
+      description: 识别结果：更新后的页面、任务 ID 与生成的条目列表。
+    RecognizeRequest:
+      properties:
+        recognizer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recognizer
+      additionalProperties: false
+      type: object
+      title: RecognizeRequest
+      description: 识别请求体（可省略）；``recognizer`` 省略时用页面已记录的识别器或默认 ``mock``。
+    RegisterRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 3
+          pattern: ^[A-Za-z0-9_.-]+$
+          title: Username
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Display Name
+      additionalProperties: false
+      type: object
+      required:
+      - username
+      - password
+      title: RegisterRequest
+      description: |-
+        注册请求体：只接受 ``username``/``password``/可选 ``display_name``。
+
+        出现 ``role``/``id``/``password_hash`` 等任何其他字段（含服务端管理字段）一律 422。
+    RelationType:
+      type: string
+      enum:
+      - contains
+      - prerequisite
+      - successor
+      - easily_confused
+      - cross_chapter_same_origin
+      - method_related
+      title: RelationType
+      description: 关系类型（6 项）：包含/前置/后继/易混/跨章同源/方法关联。
+    ReviewActionOut:
+      properties:
+        target_type:
+          $ref: '#/components/schemas/ReviewTargetType'
+        target_id:
+          type: string
+          title: Target Id
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+        version:
+          type: integer
+          title: Version
+        audit_log:
+          $ref: '#/components/schemas/AuditLogOut'
+      additionalProperties: false
+      type: object
+      required:
+      - target_type
+      - target_id
+      - status
+      - version
+      - audit_log
+      title: ReviewActionOut
+      description: 一次成功流转的结果：目标最新状态/版本 + 对应审计记录。
+    ReviewDecideRequest:
+      properties:
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Comment
+      additionalProperties: false
+      type: object
+      required:
+      - decision
+      title: ReviewDecideRequest
+      description: |-
+        审核决定请求体：``decision`` 必填；``comment`` 可为 null（最长 2000 字符）。
+
+        ``comment`` 省略或显式 ``null`` 时审计记录写 NULL；空串 ``""`` 允许并原样存入审计
+        ``comment``（不视为 null，也不做 strip）；超过 2000 字符由模型层拒绝（422）。
+    ReviewDecision:
+      type: string
+      enum:
+      - approved
+      - approved_with_changes
+      - rejected
+      title: ReviewDecision
+      description: 审核决定（3 项）：通过 / 修改后通过 / 驳回。
+    ReviewStatus:
+      type: string
+      enum:
+      - draft
+      - pending_review
+      - approved
+      - approved_with_changes
+      - rejected
+      - archived
+      title: ReviewStatus
+      description: 审核状态（6 项）：草稿/待审/通过/修改后通过/驳回/下架。
+    ReviewTargetType:
+      type: string
+      enum:
+      - source
+      - knowledge_node
+      - question
+      - question_type
+      - rubric
+      title: ReviewTargetType
+      description: 可审核目标类型（5 项，白名单；其余目标类型由把关台拒绝为 422）。
+    ScoringPoint:
+      properties:
+        id:
+          type: string
+          minLength: 1
+          title: Id
+        description:
+          type: string
+          minLength: 1
+          title: Description
+        points:
+          type: number
+          minimum: 0.0
+          title: Points
+        award_conditions:
+          type: string
+          minLength: 1
+          title: Award Conditions
+        deduction_conditions:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deduction Conditions
+        norm_requirements:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Norm Requirements
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - description
+      - points
+      - award_conditions
+      - deduction_conditions
+      - norm_requirements
+      title: ScoringPoint
+      description: |-
+        采分点：六个子字段全部必填（与 Schema 的 ``required`` 一致，可空字段也要显式写出）。
+
+        ``points`` 为非负有限数值；``deduction_conditions``/``norm_requirements`` 可为 null。
+    SessionOut:
+      properties:
+        token:
+          type: string
+          title: Token
+        token_type:
+          type: string
+          const: bearer
+          title: Token Type
+          default: bearer
+        expires_at:
+          type: string
+          title: Expires At
+        user:
+          $ref: '#/components/schemas/UserOut'
+      additionalProperties: false
+      type: object
+      required:
+      - token
+      - expires_at
+      - user
+      title: SessionOut
+      description: 登录成功响应：明文令牌只在此处出现一次；``token_type`` 恒为 ``"bearer"``。
+    SourceCreate:
+      properties:
+        level:
+          $ref: '#/components/schemas/SourceLevel'
+        source_type:
+          $ref: '#/components/schemas/SourceType'
+        name:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Name
+        version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version
+        locator:
+          $ref: '#/components/schemas/SourceLocator'
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        retrieved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Retrieved At
+        entered_by:
+          type: string
+          minLength: 1
+          title: Entered By
+        license_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: License Note
+        usage_scope:
+          $ref: '#/components/schemas/UsageScope'
+          default: local_only
+        ai_info:
+          $ref: '#/components/schemas/AiInfo-Input'
+      additionalProperties: false
+      type: object
+      required:
+      - level
+      - source_type
+      - name
+      - entered_by
+      title: SourceCreate
+      description: |-
+        创建出处条目的请求体。
+
+        不接受服务端管理的 ``id``/``status``/``reviewed_by``/``verification_records``/
+        ``created_at``/``updated_at``；出现即 422（``extra="forbid"``）。新条目的
+        ``status`` 固定为 ``draft``、``usage_scope`` 默认 ``local_only``。
+    SourceLevel:
+      type: string
+      enum:
+      - A
+      - B
+      - C
+      title: SourceLevel
+      description: 来源等级：A=权威来源，B=正规教育机构/出版资源，C=一般网络内容。
+    SourceListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SourceOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: SourceListOut
+      description: 出处条目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    SourceLocator:
+      properties:
+        page:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Page
+        question_no:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Question No
+        chapter:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chapter
+        section:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Section
+        clause:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Clause
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - page
+      - question_no
+      - chapter
+      - section
+      - clause
+      - note
+      title: SourceLocator
+      description: |-
+        精确定位（页码/题号/章节/条款等）：六个子字段都必须出现，值可为 null。
+
+        省略整个 ``locator`` 时由 :func:`empty_locator` 产生六个子字段全为 null 的默认值；
+        显式提供时必须给全六个子字段，缺一个或带未知子字段都会被拒绝（422）。
+    SourceOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        level:
+          $ref: '#/components/schemas/SourceLevel'
+        source_type:
+          $ref: '#/components/schemas/SourceType'
+        name:
+          type: string
+          title: Name
+        version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version
+        locator:
+          $ref: '#/components/schemas/SourceLocator'
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        retrieved_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Retrieved At
+        entered_by:
+          type: string
+          title: Entered By
+        reviewed_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewed By
+        status:
+          $ref: '#/components/schemas/SourceStatus'
+        verification_records:
+          items:
+            $ref: '#/components/schemas/VerificationRecord'
+          type: array
+          title: Verification Records
+        license_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: License Note
+        usage_scope:
+          $ref: '#/components/schemas/UsageScope'
+        ai_info:
+          $ref: '#/components/schemas/AiInfo-Output'
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - level
+      - source_type
+      - name
+      - version
+      - locator
+      - url
+      - retrieved_at
+      - entered_by
+      - reviewed_by
+      - status
+      - verification_records
+      - license_note
+      - usage_scope
+      - ai_info
+      - created_at
+      - updated_at
+      title: SourceOut
+      description: 出处条目的完整响应表示：字段与 ``source.schema.json`` 的 17 个字段一一对应。
+    SourceStatus:
+      type: string
+      enum:
+      - draft
+      - pending_review
+      - approved
+      - approved_with_changes
+      - rejected
+      - archived
+      title: SourceStatus
+      description: 审核状态（6 项）：草稿/待审/通过/修改后通过/驳回/下架。
+    SourceType:
+      type: string
+      enum:
+      - curriculum_standard
+      - textbook
+      - study_guide
+      - gaokao_real
+      - user_upload
+      - web
+      - self_authored
+      - ai_generated
+      title: SourceType
+      description: 来源类型（8 项，见 shared/README.md 第 3 节第 2 条）。
+    SourceUpdate:
+      properties:
+        level:
+          anyOf:
+          - $ref: '#/components/schemas/SourceLevel'
+          - type: 'null'
+        source_type:
+          anyOf:
+          - $ref: '#/components/schemas/SourceType'
+          - type: 'null'
+        name:
+          anyOf:
+          - type: string
+            maxLength: 500
+            minLength: 1
+          - type: 'null'
+          title: Name
+        version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version
+        locator:
+          anyOf:
+          - $ref: '#/components/schemas/SourceLocator'
+          - type: 'null'
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        retrieved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Retrieved At
+        reviewed_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewed By
+        license_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: License Note
+        usage_scope:
+          anyOf:
+          - $ref: '#/components/schemas/UsageScope'
+          - type: 'null'
+        ai_info:
+          anyOf:
+          - $ref: '#/components/schemas/AiInfo-Input'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: SourceUpdate
+      description: |-
+        PATCH 出处条目的请求体：只有提供的字段会被更新。
+
+        用 ``model_fields_set`` 区分“未提供”与“显式 null”：``version``/``url``/
+        ``retrieved_at``/``reviewed_by``/``license_note`` 显式 null 表示清空该值；
+        ``level``/``source_type``/``name``/``locator``/``usage_scope``/``ai_info`` 显式
+        null 被拒绝（422）。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
+        不允许 ``id``/``entered_by``/``created_at``/``verification_records``/``updated_at``
+        （``extra="forbid"`` → 422）。``status`` 是服务端管理的审核状态，只能经把关台
+        （``/reviews/{target_type}/{target_id}/...``）流转，PATCH 传入 ``status`` 即 422。
+    Stage:
+      type: string
+      enum:
+      - junior
+      - senior
+      - other
+      title: Stage
+      description: 学段：junior=初中；senior=高中；other=其他。
+    Stem:
+      properties:
+        text:
+          type: string
+          minLength: 1
+          title: Text
+        latex:
+          items:
+            type: string
+          type: array
+          title: Latex
+        figure_refs:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Figure Refs
+      additionalProperties: false
+      type: object
+      required:
+      - text
+      - latex
+      - figure_refs
+      title: Stem
+      description: |-
+        题干：文本 + LaTeX 片段 + 图形引用；三个子字段全部必填（无默认）。
+
+        ``text`` 至少 1 个字符；``latex`` 的每一项只要求是字符串（Schema 的 ``items``
+        无 ``minLength``，允许空串）；``figure_refs`` 每项至少 1 个字符。最小创建也必须
+        给出全部三个子字段：``{"text": "...", "latex": [], "figure_refs": []}``。
+    Subject:
+      type: string
+      enum:
+      - chinese
+      - math
+      - english
+      - physics
+      - chemistry
+      - biology
+      - politics
+      - history
+      - geography
+      - other
+      title: Subject
+      description: 学科（10 项，见 shared/README.md 第 3 节第 3 条）。
+    SupplementaryMapping:
+      properties:
+        guide:
+          type: string
+          minLength: 1
+          title: Guide
+        volume:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volume
+        chapter:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chapter
+        page_hint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Page Hint
+      additionalProperties: false
+      type: object
+      required:
+      - guide
+      - volume
+      - chapter
+      - page_hint
+      title: SupplementaryMapping
+      description: |-
+        教辅映射：教辅名称、册次、章节、页码提示（四个子字段全部必填）。
+
+        ``guide`` 至少 1 个字符；``volume``/``chapter``/``page_hint`` 可为 null。
+    TeachingPath:
+      type: string
+      enum:
+      - normal
+      - skip
+      - pending
+      title: TeachingPath
+      description: 教学路径标记：normal=正常；skip=跳过（学校教学）；pending=待补（需先补修）。
+    TeachingPathCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        subject:
+          $ref: '#/components/schemas/Subject'
+        stage:
+          $ref: '#/components/schemas/Stage'
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Description
+        volume_rules:
+          items:
+            $ref: '#/components/schemas/VolumeRule'
+          type: array
+          title: Volume Rules
+        node_overrides:
+          items:
+            $ref: '#/components/schemas/NodeOverride'
+          type: array
+          title: Node Overrides
+        is_default:
+          type: boolean
+          title: Is Default
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - subject
+      - stage
+      title: TeachingPathCreate
+      description: |-
+        创建教学路径配置的请求体（201）。
+
+        默认值：``description=None``、``volume_rules=[]``、``node_overrides=[]``、
+        ``is_default=False``。创建后服务端固定 ``status="draft"``、``version=1``，
+        ``created_by`` 取当前登录用户；客户端传入未知字段（如 ``status``/``version``）→ 422。
+    TeachingPathListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TeachingPathOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: TeachingPathListOut
+      description: 教学路径配置列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    TeachingPathOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        subject:
+          $ref: '#/components/schemas/Subject'
+        stage:
+          $ref: '#/components/schemas/Stage'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        volume_rules:
+          items:
+            $ref: '#/components/schemas/VolumeRule'
+          type: array
+          title: Volume Rules
+        node_overrides:
+          items:
+            $ref: '#/components/schemas/NodeOverride'
+          type: array
+          title: Node Overrides
+        is_default:
+          type: boolean
+          title: Is Default
+        status:
+          $ref: '#/components/schemas/TeachingPathStatus'
+        version:
+          type: integer
+          title: Version
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - subject
+      - stage
+      - description
+      - volume_rules
+      - node_overrides
+      - is_default
+      - status
+      - version
+      - created_by
+      - created_at
+      - updated_at
+      title: TeachingPathOut
+      description: 教学路径配置的完整响应表示（13 个字段，与 ``teaching_paths`` 表对外列一一对应）。
+    TeachingPathStatus:
+      type: string
+      enum:
+      - draft
+      - active
+      - archived
+      title: TeachingPathStatus
+      description: 教学路径配置状态（3 项，与 ``teaching_paths.status`` 的 CHECK 约束一致）。
+    TeachingPathUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Name
+        subject:
+          anyOf:
+          - $ref: '#/components/schemas/Subject'
+          - type: 'null'
+        stage:
+          anyOf:
+          - $ref: '#/components/schemas/Stage'
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Description
+        volume_rules:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/VolumeRule'
+            type: array
+          - type: 'null'
+          title: Volume Rules
+        node_overrides:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/NodeOverride'
+            type: array
+          - type: 'null'
+          title: Node Overrides
+        is_default:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Default
+      additionalProperties: false
+      type: object
+      title: TeachingPathUpdate
+      description: |-
+        PATCH 教学路径配置的请求体：只有显式提供的字段会被更新。
+
+        所有字段可省略（默认 None）；用 ``model_fields_set`` 区分“未提供”与“显式 null”。
+        显式 null 仅 ``description`` 允许（表示清空）；``name``/``subject``/``stage``/
+        ``volume_rules``/``node_overrides``/``is_default`` 显式 null 被拒绝（422）。
+        不允许 ``id``/``status``/``version``/``created_by``/``created_at``/``updated_at``
+        （``extra="forbid"`` → 422）。全部字段省略即 ``{}``，由 API 返回 400 ``EMPTY_UPDATE``。
+    TextbookMapping:
+      properties:
+        textbook:
+          type: string
+          minLength: 1
+          title: Textbook
+        volume:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volume
+        chapter:
+          type: string
+          minLength: 1
+          title: Chapter
+        section:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Section
+        page_hint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Page Hint
+      additionalProperties: false
+      type: object
+      required:
+      - textbook
+      - volume
+      - chapter
+      - section
+      - page_hint
+      title: TextbookMapping
+      description: |-
+        教材映射：教材版本、册次、章节、页码提示（五个子字段全部必填）。
+
+        ``textbook``/``chapter`` 至少 1 个字符；``volume``/``section``/``page_hint`` 可为 null。
+    UsageScope:
+      type: string
+      enum:
+      - local_only
+      - personal
+      - global
+      title: UsageScope
+      description: 使用范围：仅本地 / 个人库 / 总库（可公开）。
+    UserOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        username:
+          type: string
+          title: Username
+        role:
+          $ref: '#/components/schemas/UserRole'
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Name
+        created_at:
+          type: string
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - username
+      - role
+      - display_name
+      - created_at
+      title: UserOut
+      description: 用户公开表示：五个字段，绝不含 ``password_hash``/``updated_at``。
+    UserRole:
+      type: string
+      enum:
+      - admin
+      - member
+      title: UserRole
+      description: 用户角色（与 ``users.role`` 的 CHECK 约束一致）：首个本地用户为 admin。
+    Variation:
+      properties:
+        parent_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Id
+        variation_type:
+          $ref: '#/components/schemas/VariationType'
+        change_note:
+          type: string
+          minLength: 1
+          title: Change Note
+      additionalProperties: false
+      type: object
+      required:
+      - parent_id
+      - variation_type
+      - change_note
+      title: Variation
+      description: |-
+        变式关系：``parent_id``、``variation_type``、``change_note`` 三个子字段全部必填。
+
+        ``parent_id`` 可为 null，但必须显式出现；``change_note`` 是 Schema required 字段：
+        即使 ``variation_type=original`` 也要给出非空说明性文本（如“原题”）。整体关系为
+        “无关系题”时顶层 ``variation`` 直接为 null（或省略）。
+    VariationType:
+      type: string
+      enum:
+      - original
+      - variant_a
+      - variant_b
+      - variant_c
+      - same_type
+      - same_method_hard
+      title: VariationType
+      description: 变式类型（6 项）：原题/A 换数据/B 换条件/C 换情境或结构/同类型题/同方法难题。
+    VerificationMethod:
+      type: string
+      enum:
+      - independent_recalculation
+      - cross_source_agreement
+      - textbook_cross_check
+      - manual_review
+      - other
+      title: VerificationMethod
+      description: 核验方式（5 项）。
+    VerificationRecord:
+      properties:
+        method:
+          $ref: '#/components/schemas/VerificationMethod'
+        verified_at:
+          type: string
+          title: Verified At
+        verified_by:
+          type: string
+          minLength: 1
+          title: Verified By
+        result:
+          type: string
+          minLength: 1
+          title: Result
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - method
+      - verified_at
+      - verified_by
+      - result
+      title: VerificationRecord
+      description: 正确性核验记录（保存于 ``verification_records`` 数组中的完整对象）。
+    VerificationRecordCreate:
+      properties:
+        method:
+          $ref: '#/components/schemas/VerificationMethod'
+        verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Verified At
+        verified_by:
+          type: string
+          minLength: 1
+          title: Verified By
+        result:
+          type: string
+          minLength: 1
+          title: Result
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - method
+      - verified_by
+      - result
+      title: VerificationRecordCreate
+      description: 追加核验记录的请求体：``verified_at`` 省略时由服务端填当前 UTC 时间。
+    VolumeRule:
+      properties:
+        volume:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Volume
+        teaching_path:
+          $ref: '#/components/schemas/TeachingPath'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - volume
+      - teaching_path
+      title: VolumeRule
+      description: |-
+        册次规则：``volume`` 与知识节点 ``volume`` 字符串精确匹配时生效。
+
+        ``volume`` 非空且不超过 100 字符；``teaching_path`` 为 normal/skip/pending；
+        ``note`` 可选（不超过 500 字符），命中后写入节点的 ``teaching_path_note``
+        （省略或 null 表示目标备注为 null）。同一 ``volume`` 出现多条规则时后出现的覆盖先出现的。
     ErrorResponse:
+      title: ErrorResponse
+      description: '统一错误响应：{"error": {"code", "message", "details"}}。'
       type: object
       additionalProperties: false
       required:
-        - error
+      - error
       properties:
         error:
           type: object
           additionalProperties: false
           required:
-            - code
-            - message
-            - details
+          - code
+          - message
+          - details
           properties:
             code:
               type: string
               minLength: 1
-              description: 稳定错误码，如 NOT_FOUND、UPSTREAM_PUBLISH_FORBIDDEN。
+              description: 稳定错误码，如 NOT_FOUND、VALIDATION_ERROR。
             message:
               type: string
               minLength: 1
