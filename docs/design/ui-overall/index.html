@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>派蒙的冒险笔记 · UI 总体方案（2026-12-30 审核通过）</title>
+<style>
+/* 派蒙的冒险笔记 · UI 总体方案 · 共用设计系统
+ * 总体方案，2026-12-30 审核通过；不含生产代码。
+ * 手机端与电脑端画板必须只使用本文件提供的类名与 token，
+ * 这样「同一套组件在两端复用」是真实的同一份样式，而不是各画各的。
+ * 与原神、米哈游及其关联公司无关；不使用任何官方素材。
+ */
+
+/* ============ 1. token（照抄 ui-concepts/shared/design-tokens.md，不改值） ============ */
+:root{
+  --bg-0:#050817;--bg-1:#081129;--bg-2:#0a1634;
+  --glow-a:rgba(48,84,190,.55);--glow-b:rgba(103,66,190,.42);--glow-c:rgba(26,92,160,.35);
+  --ink:#eef3ff;--ink-2:#c8d5f4;--muted:#aebbe0;--dim:#7f8fbd;
+  --gold:#ffd98a;--gold-deep:#ffb85c;--sky:#7cc4ff;--violet:#b79cff;
+  --line:rgba(124,196,255,.16);--panel:rgba(15,27,62,.72);--panel-2:rgba(9,17,42,.82);
+  --ok:#8fe08a;--warn:#ffb85c;--danger:#ff8f8f;
+  --serif:"Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+  --radius:22px;--radius-m:15px;--radius-s:10px;--radius-pill:999px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+  --card-bg:linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8));
+  --card-shadow:0 20px 46px rgba(2,7,24,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--sans);color:var(--ink);font-size:14.5px;line-height:1.75;
+  background:
+    radial-gradient(900px 620px at 8% -6%,var(--glow-a),transparent 62%),
+    radial-gradient(820px 560px at 96% 2%,var(--glow-b),transparent 58%),
+    radial-gradient(900px 700px at 50% 108%,var(--glow-c),transparent 60%),
+    linear-gradient(180deg,var(--bg-0),var(--bg-1) 46%,var(--bg-2));
+  background-attachment:scroll;
+}
+h1,h2,h3,h4,h5{font-family:var(--serif);line-height:1.25;margin:0;font-weight:700}
+p{margin:0 0 var(--s3)}
+ul,ol{margin:0 0 var(--s3);padding-left:20px}
+li{margin:3px 0}
+b,strong{font-weight:600;color:var(--ink)}
+code,.mono{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.ink2{color:var(--ink-2)}
+.serif{font-family:var(--serif)}.sans{font-family:var(--sans)}
+.t11{font-size:11px}.t12{font-size:12px}.t125{font-size:12.5px}.t135{font-size:13.5px}
+.t16{font-size:16px}.t17{font-size:17px}.t20{font-size:20px}.t24{font-size:24px}.t28{font-size:28px}.t34{font-size:34px}
+.lh19{line-height:1.9}.center{text-align:center}.right{text-align:right}
+.nowrap{white-space:nowrap}
+.row{display:flex;align-items:center;gap:var(--s2)}
+.row.between{justify-content:space-between}
+.row.wrap{flex-wrap:wrap}
+.row.top{align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:var(--s2)}
+.col.g3{gap:var(--s3)}.col.g4{gap:var(--s4)}
+.grow{flex:1 1 auto;min-width:0}
+.mt2{margin-top:var(--s2)}.mt3{margin-top:var(--s3)}.mt4{margin-top:var(--s4)}.mt5{margin-top:var(--s5)}
+.mb2{margin-bottom:var(--s2)}.mb3{margin-bottom:var(--s3)}
+.hr{height:1px;background:var(--line);margin:var(--s4) 0}
+.k{font-size:11px;color:var(--dim);letter-spacing:.06em}
+
+/* ============ 2. 页面外壳（画板外） ============ */
+.sheet{max-width:1780px;margin:0 auto;padding:var(--s6) var(--s6) 72px}
+.sheet-head{margin-bottom:var(--s5)}
+.sheet-head h1{font-size:34px;margin:var(--s3) 0 var(--s2)}
+.sheet-head .lede{color:var(--ink-2);max-width:1200px;margin:0}
+.sheet-note{margin-top:var(--s4);padding:var(--s3) var(--s4);border-radius:var(--radius-m);
+  border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px;line-height:1.75}
+.sheet-note b{color:var(--ink)}
+.boards{display:flex;flex-wrap:wrap;gap:var(--s6)}
+.board{display:flex;flex-direction:column;gap:var(--s3)}
+.board-cap h3{font-size:19px}
+.board-cap .src{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:var(--radius-pill);padding:3px 10px;display:inline-block}
+.board-cap p{margin:var(--s2) 0 0;color:var(--muted);font-size:12.5px;line-height:1.7;max-width:560px}
+
+/* ============ 3. 设备框 ============ */
+.phone{position:relative;width:390px;height:844px;border-radius:38px;overflow:hidden;flex:0 0 auto;
+  background:linear-gradient(180deg,var(--bg-0),var(--bg-1) 46%,var(--bg-2));
+  border:6px solid #040713;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.phone::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:32px;box-shadow:inset 0 0 0 1px rgba(124,196,255,.10)}
+.phone.focus{background:linear-gradient(180deg,#060a1c,#070e22)}
+.statusbar{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px 4px;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.statusbar .who{font-family:var(--sans)}
+.phone-body{position:absolute;left:0;right:0;top:32px;bottom:74px;overflow:hidden}
+.phone.focus .phone-body{bottom:0}
+
+.win{position:relative;width:1440px;height:900px;border-radius:14px;overflow:hidden;flex:0 0 auto;
+  background:linear-gradient(180deg,var(--bg-0),var(--bg-1) 46%,var(--bg-2));
+  border:1px solid rgba(124,196,255,.2);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column}
+.win.tall{height:auto;min-height:900px}
+.win.focus{background:linear-gradient(180deg,#060a1c,#070e22)}
+.win-titlebar{display:flex;align-items:center;gap:var(--s2);padding:9px 14px;
+  background:rgba(5,8,23,.7);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.win-titlebar .dots{display:flex;gap:6px}
+.win-titlebar .dots i{width:10px;height:10px;border-radius:50%;background:rgba(124,196,255,.22);display:block}
+.win-titlebar .right{margin-left:auto;display:flex;gap:10px;align-items:center}
+
+/* ============ 4. 星空背景（CSS 几何，无图片） ============ */
+.stars{position:absolute;inset:0;pointer-events:none;opacity:.22;
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 16%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 31% 58%,#dfe9ff,transparent 60%),
+    radial-gradient(1.3px 1.3px at 47% 27%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 63% 74%,#cfe0ff,transparent 60%),
+    radial-gradient(1.2px 1.2px at 78% 19%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 89% 51%,#e6eeff,transparent 60%),
+    radial-gradient(1.3px 1.3px at 94% 84%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 9% 79%,#dfe9ff,transparent 60%);
+  background-size:420px 420px}
+.stars.band{opacity:.22;height:120px;bottom:auto;
+  background-image:
+    radial-gradient(1.1px 1.1px at 12% 30%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 27% 72%,#dfe9ff,transparent 60%),
+    radial-gradient(1.2px 1.2px at 43% 22%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 58% 64%,#cfe0ff,transparent 60%),
+    radial-gradient(1.2px 1.2px at 71% 34%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 86% 70%,#e6eeff,transparent 60%);
+  background-size:300px 120px}
+.focus .stars,.focus .stars.band{opacity:0}
+
+/* ============ 5. 面板 / 卡片 / 浮层 ============ */
+.card{background:var(--card-bg);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4)}
+.card.m{padding:var(--s3);border-radius:var(--radius-m)}
+.card.s{padding:var(--s2) var(--s3);border-radius:var(--radius-s)}
+.card.flat{background:rgba(9,17,42,.4);box-shadow:none}
+.card.tight{padding:var(--s3)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s5)}
+.panel.m{padding:var(--s4);border-radius:var(--radius-m)}
+.dense .panel,.dense .card{background:rgba(9,17,42,.86)}
+.float{background:var(--panel-2);border:1px solid rgba(255,217,138,.22);border-radius:var(--radius);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 44px rgba(2,6,20,.55)}
+.float.m{border-radius:var(--radius-m);padding:var(--s3)}
+.section-h{display:flex;align-items:baseline;gap:var(--s2);margin-bottom:var(--s2)}
+.section-h h4{font-size:14.5px;font-family:var(--sans);font-weight:600}
+.section-h .more{margin-left:auto;font-size:12px;color:var(--sky)}
+.card-t{font-size:16px;font-family:var(--serif);font-weight:700}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.7}
+
+/* ============ 6. 按钮 ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 18px;
+  border-radius:var(--radius-pill);font-size:14px;font-weight:600;letter-spacing:.02em;
+  white-space:nowrap;border:1px solid transparent;line-height:1.2}
+.btn.sm{padding:6px 13px;font-size:12.5px}
+.btn.xs{padding:4px 10px;font-size:11.5px}
+.btn.block{display:flex;width:100%}
+.btn-primary{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);box-shadow:0 10px 34px rgba(255,184,92,.28)}
+.btn-ghost{color:var(--ink);border-color:rgba(160,190,255,.3);background:rgba(16,30,68,.45)}
+.btn-goldline{color:var(--gold);border-color:rgba(255,217,138,.55);background:transparent}
+.btn-violet{color:var(--violet);border-color:rgba(183,156,255,.45);background:rgba(183,156,255,.08)}
+.btn-off{color:var(--dim);border-color:rgba(124,196,255,.14);background:rgba(9,17,42,.5);cursor:not-allowed}
+.btn-danger{color:var(--danger);border-color:rgba(255,143,143,.4);background:rgba(255,143,143,.06)}
+.btn-row{display:flex;gap:var(--s2);flex-wrap:wrap}
+.btn-row.fill .btn{flex:1 1 0}
+.why{margin-top:var(--s2);font-size:11.5px;color:var(--dim);line-height:1.6}
+.why b{color:var(--warn);font-weight:400;font-family:var(--mono)}
+
+/* ============ 7. 胶囊 / 徽标 / 状态 ============ */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:var(--radius-pill);
+  font-size:11px;border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.09);color:#dbe6ff;white-space:nowrap;line-height:1.5}
+.pill.gold{color:var(--gold);border-color:rgba(255,217,138,.55);background:rgba(255,217,138,.1)}
+.pill.violet{color:var(--violet);border-color:rgba(183,156,255,.45);background:rgba(183,156,255,.1)}
+.pill.ok{color:var(--ok);border-color:rgba(143,224,138,.4);background:rgba(143,224,138,.08)}
+.pill.warn{color:var(--warn);border-color:rgba(255,184,92,.45);background:rgba(255,184,92,.08)}
+.pill.danger{color:var(--danger);border-color:rgba(255,143,143,.45);background:rgba(255,143,143,.08)}
+.pill.sky{color:var(--sky);border-color:rgba(124,196,255,.4);background:rgba(124,196,255,.1)}
+.pill.plain{color:var(--muted);border-color:var(--line);background:transparent}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.danger{background:var(--danger)}
+.dot.sky{background:var(--sky)}.dot.dim{background:var(--dim)}.dot.gold{background:var(--gold)}.dot.violet{background:var(--violet)}
+.dot.ring{background:transparent;border:1px dashed var(--dim)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.seg{display:inline-flex;padding:3px;border-radius:var(--radius-pill);border:1px solid rgba(124,196,255,.2);background:rgba(9,17,42,.6)}
+.seg span{padding:4px 12px;border-radius:var(--radius-pill);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.seg span.on{color:var(--gold);background:rgba(255,217,138,.1);font-weight:600}
+.seg.solid span.on{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63)}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;
+  border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.08);color:#dbe6ff;flex:0 0 auto}
+.iconbtn.sm{width:26px;height:26px}
+
+/* ============ 8. 输入 / 表单 ============ */
+.inp{width:100%;padding:10px 13px;border-radius:var(--radius-m);border:1px solid var(--line);
+  background:rgba(9,17,42,.55);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5}
+.inp::placeholder{color:var(--dim)}
+.inp.sm{padding:7px 11px;font-size:13px;border-radius:var(--radius-s)}
+.inp:focus{outline:2px solid var(--sky);outline-offset:2px;border-color:rgba(124,196,255,.55)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field .lb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.field .lb .need{color:var(--warn);font-size:11px}
+.field .hint{font-size:11.5px;color:var(--dim)}
+.field.locked .inp{color:var(--dim);background:rgba(9,17,42,.35)}
+.inputbar{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);
+  border-top:1px solid var(--line);background:rgba(6,11,30,.86)}
+.need-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.need-dot.done{background:transparent;border:1px solid var(--dim)}
+
+/* ============ 9. 手机底部导航（统一骨架，5 项 + 中央「拍」） ============ */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:74px;z-index:5;
+  display:flex;align-items:flex-start;justify-content:space-around;padding:10px 6px 0;
+  background:rgba(6,11,30,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid rgba(124,196,255,.14)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;font-size:11px;color:var(--dim)}
+.tab.on{color:var(--gold)}
+.tab svg{width:20px;height:20px}
+.shot{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:6;
+  width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);box-shadow:0 10px 34px rgba(255,184,92,.34);
+  font-size:11px;font-weight:700;letter-spacing:.06em;border:3px solid #070d24}
+.shot svg{width:22px;height:22px}
+.focus .tabbar,.focus .shot{display:none}
+
+/* ============ 10. 手机顶栏 ============ */
+.appbar{position:relative;z-index:3;display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4) 0}
+.appbar h3{font-size:20px;flex:1 1 auto;min-width:0}
+.appbar .back{font-size:13px;color:var(--muted)}
+.appbar.plain{padding:var(--s3) var(--s4) 0}
+
+/* ============ 11. 电脑左侧栏（统一骨架，C+E 合成一套） ============ */
+.sidebar{width:232px;flex:0 0 232px;background:rgba(6,11,30,.72);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:var(--s3) 0}
+.sidebar .grp{padding:var(--s3) var(--s4) 6px;font-size:11px;color:var(--dim);letter-spacing:.06em}
+.sidebar .it{display:flex;align-items:center;gap:var(--s2);padding:7px var(--s4);font-size:13.5px;color:var(--muted)}
+.sidebar .it .n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.sidebar .it.on{color:var(--gold);background:rgba(255,217,138,.08);box-shadow:inset 2px 0 0 var(--gold)}
+.sidebar .foot{margin-top:auto;padding:var(--s3) var(--s4);border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.7}
+.win-body{flex:1 1 auto;display:flex;min-height:0}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.main-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s5);border-bottom:1px solid var(--line)}
+.main-head h3{font-size:22px}
+.main-head .crumb{font-size:12px;color:var(--dim)}
+.main-head .tools{margin-left:auto;display:flex;gap:var(--s2);align-items:center}
+.toolbar{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;padding:var(--s2) var(--s5);border-bottom:1px solid var(--line)}
+.statusline{display:flex;align-items:center;gap:var(--s4);padding:6px var(--s5);font-size:11.5px;color:var(--dim);
+  border-top:1px solid var(--line);background:rgba(5,8,23,.6)}
+
+/* ============ 12. 电脑右侧问派蒙栏（统一骨架，两端同一套） ============ */
+.paimon{width:380px;flex:0 0 380px;background:rgba(6,11,30,.78);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0}
+.paimon.narrow{width:44px;flex:0 0 44px}
+.paimon-head{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;padding:var(--s3) var(--s4);border-bottom:1px solid var(--line)}
+.paimon-head .ttl{font-family:var(--serif);font-size:16px;font-weight:700;white-space:nowrap}
+.paimon-head .row{flex-wrap:wrap}
+.paimon-body{flex:1 1 auto;overflow:hidden;padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:var(--s3)}
+.paimon-foot{border-top:1px solid var(--line)}
+.bubble{border-radius:var(--radius-m);padding:var(--s2) var(--s3);font-size:13.5px;line-height:1.7}
+.bubble.me{background:rgba(124,196,255,.1);border:1px solid rgba(124,196,255,.22);align-self:flex-end;max-width:88%}
+.bubble.ai{background:rgba(183,156,255,.08);border:1px solid rgba(183,156,255,.3)}
+.bubble .meta{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:11px;color:var(--dim)}
+.bubble .basis{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(183,156,255,.3);font-size:11.5px;color:var(--dim)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--radius-pill);
+  font-size:11.5px;border:1px solid rgba(124,196,255,.24);background:rgba(124,196,255,.08);color:#dbe6ff}
+.chip .x{color:var(--dim);font-size:11px}
+.degrade{padding:var(--s2) var(--s3);border-radius:var(--radius-s);border:1px solid rgba(255,184,92,.45);
+  background:rgba(255,184,92,.08);color:var(--warn);font-size:12px;line-height:1.6}
+.orb{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,rgba(183,156,255,.55),rgba(103,66,190,.85));
+  border:2px solid rgba(183,156,255,.5);box-shadow:0 8px 26px rgba(103,66,190,.45)}
+.orb svg{width:22px;height:22px;color:#fff}
+
+/* ============ 13. 表格（高密度工作台） ============ */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:6px 10px;border-bottom:1px solid var(--line)}
+.tbl th{font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.05em;background:rgba(9,17,42,.6);position:sticky;top:0}
+.tbl tbody tr:hover{background:rgba(124,196,255,.05)}
+.tbl tr.on{box-shadow:inset 0 0 0 1px rgba(255,217,138,.55);background:rgba(255,217,138,.05)}
+.tbl tr.on td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
+.tbl td.num{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.tbl .id{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.tbl-wrap{border:1px solid var(--line);border-radius:var(--radius-m);overflow:hidden;background:rgba(9,17,42,.35)}
+.cols{display:flex;gap:var(--s4);min-height:0}
+.cols>*{min-width:0}
+.col-div{width:1px;background:var(--line);flex:0 0 1px}
+
+/* ============ 14. 星图（内联 SVG，原创几何） ============ */
+.map{position:absolute;left:0;right:0;top:0;bottom:0}
+.map svg{width:100%;height:100%;display:block}
+.e{stroke:rgba(124,196,255,.55);stroke-width:1.2;fill:none;stroke-linecap:round}
+.e.cross{stroke:var(--violet);stroke-dasharray:4 5}
+.e.skip{stroke:var(--warn);stroke-dasharray:9 7;opacity:.85}
+.e.trail{stroke:var(--gold);stroke-width:1.6;opacity:.85}
+.nd circle.c{fill:var(--dim)}
+.nd.lit circle.c{fill:var(--gold)}
+.nd.learn circle.c{fill:var(--sky)}
+.nd.weak circle.r{fill:none;stroke:var(--dim);stroke-dasharray:3 3;stroke-width:1.2}
+.nd.sel circle.r{fill:none;stroke:var(--gold);stroke-width:1.5}
+.nd.sel circle.c{fill:var(--gold)}
+.nd text{font-family:var(--sans);font-size:11px;fill:var(--muted)}
+.nd.lit text,.nd.sel text{fill:var(--ink)}
+.halo{fill:none;stroke:var(--gold);stroke-width:1;opacity:.3}
+.legend{position:absolute;display:flex;flex-wrap:wrap;gap:4px 12px;padding:7px 11px;border-radius:var(--radius-m);
+  background:rgba(9,17,42,.74);border:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:16px;height:0;border-top:1.4px solid rgba(124,196,255,.7);display:inline-block}
+.legend i.c{border-top:1.4px dashed var(--violet)}
+.legend i.s{border-top:1.4px dashed var(--warn)}
+.legend i.d{border-top:1.4px dotted var(--dim)}
+.legend i.g{border-top:1.6px solid var(--gold)}
+
+/* ============ 15. 抽屉 / 浮层（手机） ============ */
+.drawer{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;
+  background:var(--panel-2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-top:1px solid rgba(255,217,138,.22);border-radius:var(--radius) var(--radius) 0 0;
+  box-shadow:0 -20px 50px rgba(2,6,20,.6)}
+.grab{width:42px;height:4px;border-radius:2px;background:rgba(124,196,255,.3);margin:9px auto 4px;flex:0 0 auto}
+.scrim{position:absolute;inset:0;background:rgba(2,5,16,.62);z-index:3}
+
+/* ============ 16. 通用小件 ============ */
+.meter{height:6px;border-radius:3px;background:rgba(124,196,255,.14);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#7cc4ff,#a9d8ff)}
+.meter.gold i{background:linear-gradient(90deg,#ffd98a,#ffb85c)}
+.pline{height:1px;background:var(--line)}
+.pline.gold{background:rgba(255,217,138,.3)}
+.bar{height:8px;border-radius:4px;border:1px solid var(--line);overflow:hidden;background:rgba(9,17,42,.4)}
+.bar i{display:block;height:100%;background:var(--sky)}
+.bar.ok i{background:var(--ok)}.bar.warn i{background:var(--warn)}.bar.danger i{background:var(--danger)}
+.kv{display:flex;gap:var(--s2);font-size:12.5px;line-height:1.7}
+.kv .k2{color:var(--dim);flex:0 0 auto;min-width:64px}
+.kv .v2{color:var(--ink-2);min-width:0}
+.diff{border-radius:var(--radius-s);border:1px solid var(--line);overflow:hidden;font-size:13px;line-height:1.7}
+.diff .ln{display:flex;gap:8px;padding:3px 10px}
+.diff .ln .sg{font-family:var(--mono);font-size:12px;flex:0 0 auto;width:12px}
+.diff .ln.del{background:rgba(255,143,143,.08);border-left:2px solid var(--danger)}
+.diff .ln.del .tx{color:var(--danger);text-decoration:line-through}
+.diff .ln.add{background:rgba(143,224,138,.08);border-left:2px solid var(--ok)}
+.diff .ln.add .tx{color:var(--ink)}
+.diff .ln.ctx{color:var(--muted)}
+.mask{display:inline-block;padding:0 6px;border-radius:4px;background:rgba(124,196,255,.16);color:var(--dim);
+  font-size:11px;letter-spacing:.08em}
+.photo{position:relative;border-radius:var(--radius-s);border:1px solid var(--line);background:#dfe6f5;overflow:hidden}
+.photo .ink{position:absolute;background:#1b2440;border-radius:2px}
+.photo .box{position:absolute;border:1.5px solid var(--gold);border-radius:4px}
+.photo .tagbox{position:absolute;padding:1px 6px;border-radius:4px;background:var(--gold);color:#1a1408;font-size:10px;font-weight:700}
+.ring{display:block}
+.ring .trk{fill:none;stroke:rgba(124,196,255,.16);stroke-width:3}
+.ring .val{fill:none;stroke:var(--sky);stroke-width:3;stroke-linecap:round}
+.ring .dotp{fill:var(--gold)}
+.ring text{font-family:var(--mono);fill:var(--ink)}
+.flowbar{display:flex;align-items:center;gap:0;padding:var(--s2) var(--s5);border-bottom:1px solid var(--line)}
+.flowbar .st2{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap}
+.flowbar .st2 i{width:8px;height:8px;border-radius:50%;border:1px dashed var(--dim);display:block}
+.flowbar .st2.done{color:var(--sky)}
+.flowbar .st2.done i{background:var(--sky);border-style:solid;border-color:var(--sky)}
+.flowbar .st2.cur{color:var(--gold)}
+.flowbar .st2.cur i{background:var(--gold);border-style:solid;border-color:var(--gold)}
+.flowbar .ln2{flex:1 1 0;height:1px;background:rgba(124,196,255,.3);margin:0 8px;min-width:14px}
+.tl{position:relative;padding-left:18px}
+.tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.tl .ev{position:relative;padding:5px 0}
+.tl .ev::before{content:"";position:absolute;left:-16px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.tl .ev.cur::before{background:var(--gold)}
+.tl .ev .t{font-size:12.5px;color:var(--ink-2)}
+.tl .ev .m{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+.empty{padding:var(--s5) var(--s4);text-align:center;color:var(--muted);font-size:13px;line-height:1.8;
+  border:1px dashed var(--line);border-radius:var(--radius-m)}
+.empty .nx{margin-top:var(--s2);display:flex;gap:var(--s2);justify-content:center;flex-wrap:wrap}
+.rulebar{display:flex;gap:var(--s3);flex-wrap:wrap;padding:var(--s2) var(--s3);border-radius:var(--radius-s);
+  border:1px solid var(--line);background:rgba(9,17,42,.5);font-size:12px;color:var(--muted)}
+.rulebar b{color:var(--ink-2);font-weight:400}
+.note-line{padding:var(--s2) var(--s3);border-radius:var(--radius-s);border:1px solid rgba(255,184,92,.4);
+  background:rgba(255,184,92,.07);color:var(--warn);font-size:12px;line-height:1.65}
+.note-line.info{border-color:rgba(124,196,255,.3);background:rgba(124,196,255,.07);color:var(--sky)}
+.note-line.ok{border-color:rgba(143,224,138,.35);background:rgba(143,224,138,.07);color:var(--ok)}
+
+/* ============ 17. 专注态（D 子模式，退出专注即恢复） ============ */
+.focus .card,.focus .panel{background:rgba(9,17,42,.4);box-shadow:none;border-radius:12px}
+.focus .card.m{border-radius:8px}
+.focus .btn-primary{color:var(--gold);background:transparent;border-color:rgba(255,217,138,.55);box-shadow:none}
+.focus .card,.focus .btn{border-color:var(--line)}
+.focus .appbar h3{font-size:14.5px;font-family:var(--mono);font-weight:400;color:var(--muted)}
+.focusbar{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4) 0;font-size:12.5px;color:var(--muted)}
+.focusbar .exit{color:var(--muted)}
+.focusbar .mid{flex:1 1 auto;text-align:center;font-family:var(--mono)}
+.focusbar .tm{font-family:var(--mono);color:var(--ink-2)}
+.focusbar .q{font-family:var(--mono);color:var(--ink-2)}
+.pline2{position:relative;height:1px;background:rgba(238,243,255,.4);margin:var(--s3) 0 0}
+.pline2 .cur{position:absolute;top:-1.5px;width:4px;height:4px;border-radius:50%;background:var(--gold)}
+.focus-actions{display:flex;align-items:center;justify-content:space-between;padding:var(--s3) var(--s4);
+  font-size:13.5px;color:var(--muted);border-top:1px solid var(--line)}
+.focus-actions .mid2{color:var(--ink-2)}
+.stem{font-family:var(--serif);font-size:20px;line-height:1.9;color:var(--ink)}
+.opt{display:flex;align-items:center;gap:var(--s2);padding:10px 12px;border-radius:8px;border:1px solid var(--line);
+  font-size:14px;color:var(--ink-2)}
+.opt.on{border-color:rgba(238,243,255,.5);color:var(--ink);font-weight:600}
+.opt .k2{font-family:var(--mono);font-size:12px;color:var(--dim);width:16px}
+
+/* ============ 18. 列表行 ============ */
+.lst{display:flex;flex-direction:column}
+.lst .row2{display:flex;align-items:flex-start;gap:var(--s2);padding:9px 0;border-bottom:1px solid var(--line)}
+.lst .row2:last-child{border-bottom:0}
+.lst .row2 .tx{flex:1 1 auto;min-width:0}
+.lst .row2 .tx .t1{font-size:13.5px;color:var(--ink)}
+.lst .row2 .tx .t2{font-size:12px;color:var(--muted);margin-top:2px}
+.lst .row2 .rt{flex:0 0 auto;text-align:right}
+
+/* ============ 19. 原文示意（答题照片 / 试卷） ============ */
+.paper{position:relative;border-radius:var(--radius-s);background:#e4eaf7;overflow:hidden}
+.paper .ln3{position:absolute;left:12%;right:12%;height:2px;border-radius:1px;background:rgba(27,36,64,.55)}
+.paper .hand{position:absolute;height:2px;border-radius:1px;background:rgba(27,36,64,.75)}
+.paper .corner{position:absolute;width:14px;height:14px;border:1.5px solid var(--gold)}
+.paper .corner.tl{left:8px;top:8px;border-right:0;border-bottom:0}
+.paper .corner.tr{right:8px;top:8px;border-left:0;border-bottom:0}
+.paper .corner.bl{left:8px;bottom:8px;border-right:0;border-top:0}
+.paper .corner.br{right:8px;bottom:8px;border-left:0;border-top:0}
+
+/* ============ 20. 沙漏 / 星卡 ============ */
+.hourglass{display:block}
+.hourglass path{fill:none;stroke:var(--sky);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.hourglass .sand{fill:rgba(255,217,138,.35);stroke:none}
+.starcard{border:1px solid var(--line);border-radius:12px;background:rgba(9,17,42,.4);padding:var(--s5) var(--s4);
+  text-align:center;position:relative}
+.starcard .q{font-family:var(--serif);font-size:24px;line-height:1.6;color:var(--ink)}
+.starcard .a{font-family:var(--mono);font-size:15px;color:var(--ink-2);margin-top:var(--s3)}
+.starcard .sp{position:absolute;right:14px;bottom:12px;width:3px;height:3px;border-radius:50%;background:var(--gold)}
+
+/* ============ 21. 流程条（E：位置指示，不是导航） ============ */
+.wf{display:flex;align-items:center;gap:0;padding:var(--s2) 0}
+.wf .s3{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap}
+.wf .s3 i{width:8px;height:8px;border-radius:50%;border:1px dashed var(--dim);display:block;flex:0 0 auto}
+.wf .s3.done{color:var(--sky)}.wf .s3.done i{background:var(--sky);border:1px solid var(--sky)}
+.wf .s3.cur{color:var(--gold)}.wf .s3.cur i{background:var(--gold);border:1px solid var(--gold)}
+.wf .l3{flex:1 1 0;height:1px;background:rgba(124,196,255,.3);margin:0 7px;min-width:10px}
+
+
+/* ===== 方案网页自身的版式（不复用画板类，避免与界面混淆） ===== */
+html{scroll-behavior:smooth}
+body{font-size:15px}
+.page{position:relative;z-index:1;max-width:1700px;margin:0 auto;padding:0 36px 96px}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:12px 36px;background:rgba(5,8,23,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line)}
+.topbar .brand{font-family:var(--serif);font-size:16px;white-space:nowrap}
+.topbar nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.topbar nav a{padding:5px 11px;border-radius:var(--radius-pill);font-size:12.5px;text-decoration:none;
+  color:var(--muted);border:1px solid transparent}
+.topbar nav a:hover{color:var(--ink);border-color:var(--line);background:rgba(124,196,255,.08)}
+.hero{padding:56px 0 26px}
+.hero h1{font-size:40px;margin:16px 0 14px;max-width:1200px}
+.hero .lede{font-size:16px;color:var(--ink-2);max-width:1200px;line-height:1.85;margin:0}
+.creed{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+.creed .card h3{font-size:17px;margin-bottom:6px}
+.creed .card p{margin:0;color:var(--muted);font-size:13.5px}
+.decl{margin-top:22px;padding:14px 18px;border-radius:var(--radius-m);border:1px solid var(--line);
+  background:var(--panel);color:var(--muted);font-size:12.5px;line-height:1.75}
+.decl b{color:var(--ink)}
+section{padding-top:56px;scroll-margin-top:64px}
+.sec-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:18px;
+  border-bottom:1px solid var(--line)}
+.sec-h .no{font-family:var(--mono);font-size:12px;color:var(--dim);letter-spacing:.08em}
+.sec-h h2{font-size:26px}
+.sec-h .sub2{color:var(--muted);font-size:12.5px;margin-left:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.note2{color:var(--muted);font-size:12.5px;line-height:1.75}
+.note2 b{color:var(--ink)}
+h3.blk{font-size:19px;margin:30px 0 10px}
+h3.blk:first-child{margin-top:0}
+.tbl2{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl2 th,.tbl2 td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+.tbl2 th{font-weight:600;color:var(--dim);font-size:11.5px;letter-spacing:.05em;background:rgba(9,17,42,.5)}
+.tbl2 tbody tr:hover{background:rgba(124,196,255,.05)}
+.tbl2 td.num{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.tbl2 .w1{width:110px}.tbl2 .w2{width:18%}
+.wrap2{border:1px solid var(--line);border-radius:var(--radius-m);overflow:hidden;background:rgba(9,17,42,.35)}
+.tree{font-family:var(--mono);font-size:12.5px;line-height:1.9;color:var(--ink-2);white-space:pre;overflow-x:auto;
+  padding:18px 20px;border-radius:var(--radius-m);background:rgba(5,8,23,.55);border:1px solid var(--line);margin:0}
+.flow2{display:flex;flex-direction:column}
+.step2{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.step2:last-child{border-bottom:0}
+.step2 .n{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:12.5px;color:var(--sky);border:1px solid rgba(124,196,255,.4);background:rgba(124,196,255,.08)}
+.step2 h4{font-family:var(--sans);font-size:14.5px;font-weight:600;margin-bottom:3px}
+.step2 p{margin:0 0 5px;color:var(--muted);font-size:13.5px}
+.step2 .api{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.step2 .api b{color:var(--sky);font-weight:400}
+.sw{display:flex;flex-direction:column;gap:6px}
+.sw .chip2{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.sw .chip2 i{width:34px;height:22px;border-radius:5px;border:1px solid var(--line);display:block;flex:0 0 auto}
+.sw .chip2 code{font-size:11.5px}
+.demo{border:1px solid var(--line);border-radius:var(--radius-m);background:rgba(5,8,23,.45);padding:18px 20px}
+.demo .lb2{font-size:11px;color:var(--dim);letter-spacing:.06em;margin-bottom:10px;display:block}
+.frame2{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:rgba(5,8,23,.6)}
+.frame2 iframe{display:block;width:100%;border:0}
+.frame-cap2{padding:10px 14px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);background:rgba(9,17,42,.5)}
+.q{border:1px solid var(--line);border-radius:var(--radius-m);background:rgba(9,17,42,.4);padding:16px 18px}
+.q .no2{font-family:var(--mono);font-size:12px;color:var(--gold)}
+.q h4{font-family:var(--sans);font-size:15px;font-weight:600;margin:4px 0 6px}
+.q p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
+.q .opt2{font-size:12.5px;color:var(--ink-2);line-height:1.8}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="brand">派蒙的冒险笔记 · UI 总体方案</span>
+  <span class="pill gold">总体方案 · 2026-12-30 审核通过</span>
+  <nav>
+    <a href="#fusion">融合取舍</a>
+    <a href="#ia">双端导航</a>
+    <a href="#flow">流程走查</a>
+    <a href="#token">设计 token</a>
+    <a href="#comp">组件规范</a>
+    <a href="#diff">双端差异</a>
+    <a href="#screens">页面清单</a>
+    <a href="#api">能力对照</a>
+    <a href="#a11y">可访问性</a>
+    <a href="#open">开放问题</a>
+    <a href="#boards">画板</a>
+  </nav>
+</div>
+
+<div class="page">
+
+  <div class="hero">
+    <span class="pill sky">2026-12-30 · 综合 A / B / C / D / E 五版概念稿</span>
+    <h1>星空是底座，星图是骨架，工位是干活的地方，专注是做题时的样子。</h1>
+    <p class="lede">
+      这是「派蒙的冒险笔记」程序 UI 的<b>总体方案</b>：一套深蓝星空 token 贯穿两端；手机上以星图首页为骨架、拍照为第一动作、问派蒙随时在手；
+      电脑上以左侧栏 + 多栏工作台承载数据处理与管理后台；做题与计时时整体退到极简，把注意力还给题目。
+      5 版概念稿各自都只解了一部分，本方案的工作是把它们的强项按端、按场景装进<b>同一套骨架</b>，并明确每版<b>不带走</b>什么。
+    </p>
+    <div class="creed">
+      <div class="card">
+        <h3>端不同，页面也不同</h3>
+        <p>手机是单列 + 底部导航 + 拍照优先；电脑是侧栏 + 多栏 + 批量。同一功能在两端可以长得完全不一样，只共享 token、组件基调与文案，不做页面同构。</p>
+      </div>
+      <div class="card">
+        <h3>界面不许比能力好看</h3>
+        <p>服务端没有的（真实 OCR、存疑下架、题型卡与评分细则新建、待审列表标题摘要、教学路径 apply 预览），界面上就置灰并写明原因，不画成可用。</p>
+      </div>
+      <div class="card">
+        <h3>AI 只写个人数据</h3>
+        <p>问派蒙改的是个人笔记与个人库；总库改动只出「提交把关台」一个出口。AI 生成内容固定带「AI 生成」标与依据行。</p>
+      </div>
+    </div>
+    <div class="decl">
+      <b>声明：</b>本项目「派蒙的冒险笔记（Paimon's Adventure Notes）」为个人非商业开源项目（发布者：提瓦特闪光，MIT），<b>与原神、米哈游及其关联公司无关</b>；不使用官方图片、Logo、角色立绘、音乐或其他官方素材。本页所有图形均为 CSS 几何与内联 SVG 原创绘制；示例题目、知识点、采分点、分数、账号、ID、哈希一律自编虚构，不含真实题库数据、真实密钥与个人信息。<br>
+      <b>范围：</b>Android App（手机）+ Windows 服务端/控制中心（电脑）。58mm 便携打印机界面本轮不做（硬件 2027-01-25 后开工）。<br>
+      <b>状态：</b>总体方案，2026-12-30 23:26 经用户审核通过。本页为设计与静态原型，不含生产代码；生产界面按本方案与规范 07 逐批出效果图审批后实现，介绍网页不改。
+    </div>
+  </div>
+
+  <!-- ============ 01 融合取舍 ============ -->
+  <section id="fusion">
+    <div class="sec-h"><span class="no">01</span><h2>融合取舍：五版各负责什么，各不带什么</h2><span class="sub2">依据：用户 2026-12-29 的综合决定</span></div>
+    <div class="wrap2">
+      <table class="tbl2">
+        <thead><tr><th class="w1">版</th><th style="width:34%">负责的界面 / 模块</th><th style="width:32%">明确不用 / 弱化</th><th class="w2">落在哪一端</th></tr></thead>
+        <tbody>
+          <tr><td><b>A 星图导航</b><br><span class="pill violet" style="margin-top:6px">总体骨架</span></td>
+            <td>总体 UI 基调与骨架；<b>问派蒙</b>的交互与形态（手机悬浮球 + 半屏浮层；电脑右侧常驻栏）；<b>手机端笔记</b>；<b>知识星图</b>（星图视图 + 知识树视图）；手机首页</td>
+            <td>星图<b>不做电脑端首页</b>（电脑首页是控制中心总览）；星图上的批量框选只在电脑端保留；紫色沿用 A 版三义（跨章连线 / 问派蒙 / AI 生成标），靠形状区分</td>
+            <td>手机为主；电脑作知识星图工作台</td></tr>
+          <tr><td><b>B 冒险手账</b><br><span class="pill" style="margin-top:6px">只借布局</span></td>
+            <td><b>电脑端笔记页</b>的布局与信息架构：对开工作台（左总库只读 / 右个人笔记可写）+ 笔记流 + 问派蒙 diff 内嵌</td>
+            <td><b>不加仿书页特效</b>（逐项对照见下表）；B 的手机手账首页不用；书签丝带、页码、横线稿纸、装订线阴影、羽毛笔装饰一律不带；B 的电脑端批阅对开由 C 的批阅台承担</td>
+            <td>电脑端笔记页（单页）</td></tr>
+          <tr><td><b>C 卷轴工坊</b><br><span class="pill sky" style="margin-top:6px">任务台</span></td>
+            <td><b>手机端批改</b>（拍照批改主线、批改结果总览、逐采分点批阅）；电脑端<b>批改</b>（批阅台三栏、评分细则、批阅笺）；电脑端<b>控制中心</b>的表格 / 清单 / 批量 / 任务队列语汇</td>
+            <td>选题单 + A4 实时预览本轮降为占位（打印机界面不做）；四阶重做矩阵保留在电脑端，手机端只显示单题四阶链进度；C 的手机「选题单只读 + 一键打印」本轮不做</td>
+            <td>手机（批改主线）+ 电脑（批改、控制中心）</td></tr>
+          <tr><td><b>D 星尘极简</b><br><span class="pill sky" style="margin-top:6px">子模式</span></td>
+            <td><b>刷题模式</b>（专注做题）与<b>计时器（冒险沙漏）</b>的 UI；星卡翻卡；专注态外壳（导航收起、动效归零、屏幕常亮）</td>
+            <td>D 的极简首页不用（首页走 A）；D 把品牌感削到接近纯深蓝的做法<b>只在专注态内生效</b>，退出专注即恢复常规星空密度</td>
+            <td>手机专注态为主；电脑全屏做题子模式</td></tr>
+          <tr><td><b>E 把关台与录入校对</b><br><span class="pill sky" style="margin-top:6px">数据后台</span></td>
+            <td>电脑端<b>数据上传 / 录入 / 校对 / 把关台审核 / 出处簿 / 教学路径配置</b>；状态徽标、流程条、审计时间线、诚实标注（识别器 <code>mock</code>、置信度 <code>0.00</code>、<code>接口未开放</code>）</td>
+            <td>E 的手机拍照录入与手机待审精简决定卡<b>本轮弱化</b>（手机端只保留「拍页上传进批次」，审核流转留在电脑）；E 的规则条常驻不折叠，但在 1280 宽以下收成一行摘要</td>
+            <td>电脑（数据处理与管理）</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="blk">B 电脑端笔记页「去仿书页特效」逐项对照</h3>
+    <p class="note2">用户明确要求：借 B 的布局与信息架构，<b>不要仿书页特效</b>。下表是逐项处理。</p>
+    <div class="wrap2">
+      <table class="tbl2">
+        <thead><tr><th style="width:24%">B 原有元素</th><th style="width:16%">处理</th><th>替代物</th></tr></thead>
+        <tbody>
+          <tr><td>纸页底纹 / 横线稿纸（26px 重复横线）</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>面板底用共用卡片渐变 <code>linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8))</code></td></tr>
+          <tr><td>纸张纹理、纸感底纹</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>深蓝面板 <code>--panel</code> + <code>1px solid var(--line)</code> 细描边；不引入米白 / 牛皮纸色</td></tr>
+          <tr><td>翻页（纸页左右滑、页脚 <code>· 1 / 2 ·</code> 与翻页箭头）</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>左页 / 右页各自独立滚动；跨对象切换用左侧栏或面包屑，不做页码</td></tr>
+          <tr><td>书页卷角、孔位</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>无。面板四角统一 <code>--radius</code> 22px</td></tr>
+          <tr><td>装订线 + 书脊压痕阴影</td><td><span class="pill warn"><span class="dot warn"></span>弱化为纯分隔</span></td><td>中缝一条 <code>1px solid var(--line)</code> 竖线，无阴影、无压痕；中缝上可放一枚 3px 金色星点作「当前对象」标记（不是装饰）</td></tr>
+          <tr><td>页边距线（距内边距 14px 的 1px 金线）</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>无。分栏靠 16px 栏间距 + 1px <code>--line</code></td></tr>
+          <tr><td>书签丝带（拍照按钮、页签形状）</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>按钮统一用 <code>--radius-pill</code> 胶囊；拍照主操作只在手机端存在</td></tr>
+          <tr><td>羽毛笔装饰</td><td><span class="pill danger"><span class="dot danger"></span>去掉</span></td><td>「可写」用输入框描边 + 占位文案表达；「AI 草稿」用紫色「AI 生成」小标表达</td></tr>
+          <tr><td>个人批注的衬线斜体 + 紫色墨迹</td><td><span class="pill warn"><span class="dot warn"></span>保留但降级</span></td><td>个人笔记正文用 <code>--sans</code> 14.5 / 1.75；问派蒙相关与 AI 生成内容用 <code>--violet</code> 文字 + 细下划线，不用斜体墨迹</td></tr>
+          <tr><td><b>对开结构</b>（左总库只读 / 右个人笔记可写）</td><td><span class="pill ok"><span class="dot ok"></span>保留</span></td><td>——</td></tr>
+          <tr><td><b>笔记流</b>（个人批注 / AI 增补草稿 / 错题记录）</td><td><span class="pill ok"><span class="dot ok"></span>保留</span></td><td>——</td></tr>
+          <tr><td><b>diff 预览</b>（删除线 + 左边线 + <code>−</code>/<code>＋</code> 前缀 + 确认应用 / 撤销 / 只留草稿）</td><td><span class="pill ok"><span class="dot ok"></span>保留</span></td><td>这是产品主线，不是书页特效</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note2" style="margin-top:12px">一句话：<b>保留布局、笔记流、对开结构；去除纸纹、翻页、卷角、横线、丝带、羽毛笔；替代物是深蓝面板 + 1px 细描边 + 一条中缝竖线。</b></p>
+
+    <div class="grid2" style="margin-top:22px">
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">与介绍网页 v0.1 星空 UI 的关系</h3>
+        <ul class="note2" style="margin:0">
+          <li>网页 v0.1 的星空 UI <b>不改</b>，<code>website/index.html</code> 仍是视觉基线；本方案只抄它的 token 口径，不反向修改网页。</li>
+          <li>网页的星图是<b>插画</b>；程序里星图是<b>界面本身</b>。因此程序 UI 的背景星点密度比网页降一档（网页 11 层 <code>.7</code> → 程序常规态 4–6 层 <code>.22–.35</code>），避免背景星点与知识星点抢视线。</li>
+          <li>网页的三张浮动信息卡（今日星图 / 知识星图 / 问派蒙）在程序里分别对应：手机首页的今日任务浮卡、知识星图视图、问派蒙悬浮球。</li>
+          <li>网页的「打开的书 + 羽毛笔」意象<b>不进入程序 UI</b>（属仿书页特效范围，用户已明确不要）。</li>
+          <li>文案规范沿用共用 token §5：简体中文、短句、少 AI 腔、按钮用动词短语、空状态写清下一步、状态词与教学路径词固定、AI 生成必须标注与依据、无评分细则写「参考解析，非高考评分口径」。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">与 5 版概念稿的关系</h3>
+        <ul class="note2" style="margin:0">
+          <li>5 版概念稿（<code>docs/design/ui-concepts/</code>）是本方案的输入，<b>原样保留、不修改</b>。</li>
+          <li>本方案是 5 版在用户 2026-12-29 决定下的<b>综合落位</b>：A 定基调与骨架，B 供电脑端笔记页布局，C 供手机批改与电脑批改/控制中心，D 供刷题与计时，E 供数据处理与把关台。</li>
+          <li>各版 <code>concept.md</code> 仍是细节依据（尤其风险与取舍章节）；本方案与某版冲突时<b>以本方案为准</b>，差异记在 <code>screens.md</code>。</li>
+          <li>5 版总览原有的 8 条待拍板中，「手机首页走哪一版」「控制中心是否合并成一套侧栏」「A4 预览与打印模板边界」三条已由用户决定与本轮范围回答：手机首页走 A、控制中心 C+E 合成一套侧栏、打印相关本轮为占位。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 双端导航 ============ -->
+  <section id="ia">
+    <div class="sec-h"><span class="no">02</span><h2>双端信息架构与导航地图</h2><span class="sub2">两端各一套骨架，不做页面同构</span></div>
+    <div class="grid2">
+      <div class="panel">
+        <span class="k">ANDROID · 手机</span>
+        <h3 style="font-size:20px;margin:4px 0 4px">底部 5 项 + 中央「拍」</h3>
+        <p class="note2" style="margin-bottom:12px">单列、卡片流、底部抽屉；拍照优先；每屏一个任务。</p>
+<pre class="tree">派蒙的冒险笔记（手机）
+├─ 知识星图（首页 · A）
+│  ├─ 星图视图 / 知识树视图（切换开关）
+│  ├─ 星点：大小=考频 · 亮度=掌握度
+│  ├─ 连线：前置/后继/易混/跨章同源/方法关联
+│  ├─ 迷雾区：薄弱星点罩半透明径向渐变
+│  ├─ 教学路径：已学 / 在学 / 跳过 / 待补
+│  ├─ 今日任务浮卡（可收成徽标）
+│  ├─ 搜索定位 → 飞向星点
+│  └─ 星点详情（底部抽屉，62% 屏高）
+│     ├─ 知识总结卡（总库只读 · 版本 · 出处签）
+│     ├─ 掌握度 · 回响错题 · 最近练习
+│     ├─ 关联星点（顺着连线走一遍）
+│     └─ 出口：题型卡 / 组题 / 选题单 / 问派蒙
+├─ 手机笔记（A）
+│  ├─ 笔记流：个人批注 · AI 草稿 · 错题记录
+│  ├─ diff 预览 → 写入 / 撤销 / 再改一版
+│  └─ 总库改动只有「提交把关台」
+├─ 拍（中央主操作）
+│  ├─ 拍答卷 → 手机批改主线（C）
+│  ├─ 拍错题 → 进回响 → 起四阶链
+│  └─ 拍试卷 → 切题 → 新星点候选（只落个人库）
+├─ 手机批改（C）
+│  ├─ 取景与提交（多页连拍 · 识别器诚实标注）
+│  ├─ 批改结果总览（得分环 · 逐采分点三态）
+│  └─ 逐采分点批阅（一屏一点 · 存疑我来定）
+├─ 万卷库（题型卡）：按知识点 / 按思考方式
+├─ 卷轴工坊：选题单只读（改版式在电脑端）
+├─ 回响：个人错题 + 四阶链
+├─ 我的行囊：已解决 · 已攻克 · 点亮 · 取出复测
+├─ 专注态子模式（D）
+│  ├─ 刷题模式 · 冒险沙漏 · 星卡翻卡
+│  └─ 进入：导航收起 / 星点归零 / 动效归零 / 屏幕常亮
+└─ 问派蒙（A）：悬浮球 + 底部半屏浮层</pre>
+      </div>
+      <div class="panel">
+        <span class="k">WINDOWS · 电脑控制中心</span>
+        <h3 style="font-size:20px;margin:4px 0 4px">左侧栏四组 + 多栏工作区</h3>
+        <p class="note2" style="margin-bottom:12px">侧栏 232px 可折叠、多栏并排、批量优先；C 与 E 合成<b>一套</b>左侧栏。</p>
+<pre class="tree">派蒙的冒险笔记（电脑 · 控制中心）
+├─ 学习
+│  ├─ 知识星图（A）：星图 / 知识树 + 右侧详情 + 框选批量
+│  ├─ 万卷库 · 题型卡（C）：表格 + 详情
+│  ├─ 卷轴工坊（C）：选题单 + 四阶矩阵（打印为占位）
+│  ├─ 电脑端笔记页（B 布局 · 无仿书页特效）
+│  └─ 批阅台（C）：照片校对 / 逐采分点 / 批阅笺
+├─ 个人
+│  ├─ 回响：错题行 + 四阶链
+│  └─ 我的行囊
+├─ 数据处理（E）
+│  ├─ 数据上传 / 导入：资产 · 导入包 · 批次三层
+│  ├─ 录入校对工位（三栏）
+│  ├─ 把关台：待审列表 + 决定面板 + 审计时间线
+│  ├─ 出处簿 / 出处签
+│  └─ 教学路径配置：册次规则 + 节点覆盖 + apply
+├─ 后台（C + E）
+│  ├─ 控制中心总览（待办摘要 · 能力清单）
+│  ├─ 知识库管理：节点 / 关系 / 教学路径标记
+│  ├─ 题库管理：列表 / 详情 / 变式 / 内容哈希
+│  ├─ 账户与角色：admin / member
+│  ├─ 任务队列：jobs 状态 · 取消 · 重试
+│  ├─ 备份与恢复：备份 / 校验 / 恢复 / 演练
+│  └─ 系统能力：capabilities（只列已实现）
+├─ 问派蒙（A）：右侧常驻栏（可收成 44px 窄条）
+└─ 全屏做题区（D · 子模式，F11 或「全屏做题」）</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 流程走查 ============ -->
+  <section id="flow">
+    <div class="sec-h"><span class="no">03</span><h2>关键流程走查</h2><span class="sub2">每步标出对应的服务端能力</span></div>
+    <div class="grid2">
+      <div class="panel">
+        <span class="k">手机</span>
+        <h3 style="font-size:19px;margin:4px 0 12px">打开 → 星图 → 笔记 → 拍照批改 → 刷题/计时 → 问派蒙</h3>
+        <div class="flow2">
+          <div class="step2"><span class="n">1</span><div><h4>打开 App，首屏是星图首页</h4><p>深蓝星空上铺知识星图；顶部学科与视图切换；今日任务浮卡悬在图上（回响待重做 2 题 · 热身小练 5 题 · 冒险沙漏 25 分钟），可收成徽标。</p><span class="api"><b>GET /knowledge-nodes</b> · <b>GET /knowledge-edges</b>；掌握度与迷雾区为客户端个人数据</span></div></div>
+          <div class="step2"><span class="n">2</span><div><h4>点一枚星点，抽屉升起</h4><p>占 62% 屏高，星图上移并保留选中星点与连线。名称 + 路径徽标（在学）→ 知识总结卡（总库只读，带版本与出处签）→ 掌握度 / 回响错题 → 关联星点横条。右上「顺着连线走一遍」。</p><span class="api"><b>GET /knowledge-nodes/{id}</b> · <b>GET /knowledge-edges?from_node_id=</b> · <b>GET /questions?knowledge_point=</b></span></div></div>
+          <div class="step2"><span class="n">3</span><div><h4>进手机笔记</h4><p>笔记流里已有个人批注与一条 AI 增补草稿（带「AI 生成」标与依据行）。长按自己写的一段 →「改这段」→ diff 预览（删行删除线 + <code>−</code>，增行左边线 + <code>＋</code>）→ 写入笔记 / 撤销 / 再改一版。应用后页眉出现「已应用 · 可撤销」。</p><span class="api">个人笔记与版本历史<b>未实现</b>（AI 8 表仅骨架，S3 起）；总库改动出口 <b>POST /reviews/{type}/{id}/submit</b></span></div></div>
+          <div class="step2"><span class="n">4</span><div><h4>中央「拍」→ 拍答卷</h4><p>取景框拍整页，可连拍多页。提交前显示「识别器：mock · 置信度 0.00」与「当前为占位识别器，文本需人工校对」——不假装识别结果可信。格式不在白名单时选文件就拦。</p><span class="api"><b>POST /assets</b>（jpeg/png/webp/pdf · 内容寻址 · 新 201 / 重复 200 · 上限 20 MiB）· <b>POST /ingest/batches</b> · <b>POST /ingest/batches/{id}/pages</b> · <b>POST /ingest/pages/{id}/recognize</b></span></div></div>
+          <div class="step2"><span class="n">5</span><div><h4>批改结果总览</h4><p>得分环 + 逐采分点三态（命中 / 存疑 / 漏点）。无评分细则的点顶部固定「参考解析，非高考评分口径」且不给分。存疑项给「我来定」。底部：存入回响 / 问派蒙 / 逐点看。</p><span class="api">评分细则 CRUD <b>未实现</b>（rubric 表已建）；批改结果与回写为个人数据</span></div></div>
+          <div class="step2"><span class="n">6</span><div><h4>逐采分点批阅</h4><p>一屏一采分点：左作答照片局部 + 人工框选，右采分点说明与我的作答片段。得分可给部分分；AI 判过的点带「AI 生成 · 待复核」，人工点一次即覆盖并留痕。存疑项必须人工定夺。</p><span class="api">同第 5 步；识别文本校对在录入管线内走 <b>PATCH /ingest/items/{id}</b></span></div></div>
+          <div class="step2"><span class="n">7</span><div><h4>刷题模式（专注态）</h4><p>导航收起、星点归零、动效归零、屏幕常亮。顶栏只有退出 / 题号 / 计时；1px 进度线 + 3px 金点是全屏唯一金色。第 10 题后底部动作变「交卷」，交卷前提示「还有 1 题存疑未作答，仍交卷？」。</p><span class="api"><b>GET /questions</b>（subject / question_form / difficulty / knowledge_point 过滤）；作答与计时存草稿为本地</span></div></div>
+          <div class="step2"><span class="n">8</span><div><h4>冒险沙漏（同一套专注外壳）</h4><p>沙漏线稿 + 环形倒计时 + 任务名一行；暂停 / 结束。结束给「这一段做了什么」小结入口，可关联到某题或某星点。中途退出先弹「保存草稿并退出？」。</p><span class="api">无服务端依赖（纯本地计时）</span></div></div>
+          <div class="step2"><span class="n">9</span><div><h4>问派蒙</h4><p>非专注页面右下角常驻紫色悬浮球；长按选中 →「就这个问」→ 半屏浮层，上下文 chip 可删可加。回答带「AI 生成」标与依据；建议动作：增补知识 / 拆题 / 改笔记 / 出变式。增补以草稿形态出现，落盘前给 diff。专注态内不呼出，选中内容记为「待问」。</p><span class="api">客户端本地 OpenAI 兼容接口；服务端 AI 配置中心与记忆 <b>未实现</b></span></div></div>
+          <div class="step2"><span class="n">10</span><div><h4>回到星图</h4><p>批改结果回写后星点掌握度上升；四阶通关或间隔复测通过 → 移入我的行囊，星点由灰转金，迷雾散去一块。</p><span class="api">变式关系 <b>GET /questions?parent_id=</b> / <b>variation_type</b> 可用；四阶生成与校验 <b>未实现</b></span></div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <span class="k">电脑</span>
+        <h3 style="font-size:19px;margin:4px 0 12px">控制中心 → 上传导入 → 录入校对 → 把关台 → 批改 → 笔记页 → 后台六项</h3>
+        <div class="flow2">
+          <div class="step2"><span class="n">1</span><div><h4>控制中心总览</h4><p>左侧栏四组，当前项金色；主区待办摘要（待审 3 · 失败任务 1 · 上次备份时间）；底部状态行「本地档案 · 已连接服务端 · 问派蒙已配置（本地 API）」。能力清单只列真实已实现能力。</p><span class="api"><b>GET /health</b> · <b>GET /capabilities</b> · <b>GET /jobs</b> · <b>GET /reviews/pending</b></span></div></div>
+          <div class="step2"><span class="n">2</span><div><h4>数据上传 / 导入</h4><p>拖入照片或 PDF → 队列逐个上传 → 每个显示「已归档 · sha256 前 8 位」；同内容重复上传返回 200，提示「内容相同，已复用」。选文件时按白名单与 20 MiB 先拦。导入包走 manifest 校验 → dry-run → 正式导入（旧口径用 <code>--rehash</code>）。</p><span class="api"><b>POST /assets</b> · <b>GET /assets/{id}</b> · <b>GET /assets/{id}/content</b> · <b>POST/GET /ingest/batches</b> · <b>POST /ingest/batches/{id}/pages</b>；导入包走 CLI</span></div></div>
+          <div class="step2"><span class="n">3</span><div><h4>录入校对工位（三栏）</h4><p>左原图对照：题号框由人工拖出并标「人工框选」（mock 的 <code>bbox=null</code>），姓名班级画成打码块 +「录入时已切掉」。中栏按 payload 真实字段顺序排，每个字段一枚「待校对」圆点，改过一个灭一个。右栏校验分「服务端会拦」与「本地预检」两组。</p><span class="api"><b>GET /ingest/pages/{id}</b> · <b>POST /ingest/batches/{id}/items</b> · <b>PATCH /ingest/items/{id}</b> · <b>GET /figures/{id}</b>；真实 OCR 与 bbox <b>未实现</b></span></div></div>
+          <div class="step2"><span class="n">4</span><div><h4>提交审核</h4><p>单事务内建草稿题 → 置 <code>pending_review</code>（version=2）→ 写审计（<code>submit_review</code> / <code>pending</code> / <code>submitted_by</code> / <code>{from:draft,to:pending_review}</code>）→ 条目置 <code>submitted</code> 并锁定（只读 + 锁标）。流程条推进到「待审」，提示「需另一位管理员审核」。</p><span class="api"><b>POST /ingest/items/{id}/submit</b>；不完整 422 <b>INGEST_PAYLOAD_INCOMPLETE</b>（只回字段名）· 重复 409 <b>QUESTION_DUPLICATE</b> · 已锁 409 <b>INGEST_ITEM_LOCKED</b></span></div></div>
+          <div class="step2"><span class="n">5</span><div><h4>把关台审核</h4><p>另一位 admin 打开待审列表：主行是「类型徽标 + ID + 版本 + 更新时间」，标题摘要弱化标「摘要待补」。决定面板顶部常驻规则条；三个决定按钮的可用性由「角色 + 是否提交人 + 当前状态」共同决定，<b>点击之前就置灰并写明原因</b>。审核意见 2000 字计数；底部审计时间线。</p><span class="api"><b>GET /reviews/pending</b> · <b>POST /reviews/{type}/{id}/decide</b> · <b>GET /reviews/audit-logs</b>；member 403 <b>FORBIDDEN</b> · 自审 403 <b>SELF_REVIEW_FORBIDDEN</b> · 非法流转 409 <b>INVALID_STATUS_TRANSITION</b>；「存疑下架」无对应动作</span></div></div>
+          <div class="step2"><span class="n">6</span><div><h4>批改（批阅台三栏）</h4><p>左：答卷照片 + 识别文本逐行可编辑，存疑处虚线标出并高亮到照片位置。中：评分细则逐采分点，细则顶部显示绑定版本与来源，存疑行必须人工定夺才能定稿。右：批阅笺（总分可隐藏、错因归类、不规范处清单、建议写法、回写区）。无细则整栏降级为参考解析，不给分。</p><span class="api">评分细则 CRUD <b>未实现</b>；答卷照片可复用 <b>POST /assets</b></span></div></div>
+          <div class="step2"><span class="n">7</span><div><h4>电脑端笔记页（B 布局 · 无仿书页特效）</h4><p>左页总库只读（知识总结卡 / 例题，带出处签、版本、状态徽标），右页个人笔记（笔记流、附件、diff）。中缝一条 1px 竖线，没有阴影、没有横线、没有卷角、没有页码。工具条：加入选题单 / 去组卷 / 导出 / 筛选胶囊。</p><span class="api">总库侧 <b>GET /knowledge-nodes/{id}</b> · <b>GET /questions/{id}</b> · <b>GET /sources/{id}</b>；个人笔记与 diff <b>未实现</b></span></div></div>
+          <div class="step2"><span class="n">8</span><div><h4>知识库 / 题库 / 教学路径 / 任务队列 / 备份</h4><p>知识库与题库的编辑表单<b>不画状态字段</b>，详情页只显示只读状态徽标 +「状态只能经把关台流转」。教学路径先在本地算出「将变更 N 个 / 不变 M 个」，写明「本地计算，以应用结果为准」，确认后调 apply，再用服务端返回的 <code>nodes[]</code> 重画一遍；第二次 apply 显示「无需变更（幂等）」。任务队列取消 / 重试按状态置灰。备份页提供校验 / 恢复 / 演练，恢复时提示会先写 <code>.pre-restore-&lt;ts&gt;</code>。</p><span class="api"><b>/knowledge-nodes*</b> · <b>/knowledge-edges*</b> · <b>/questions*</b> · <b>/teaching-paths*</b>（apply 单事务 + 审计 + 幂等）· <b>/jobs*</b> · 备份走 <b>app/backup.py</b> + CLI（无 HTTP API）</span></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note2" style="margin-top:14px">整条链路（上传 → 批次 → 页面 → 识别 → 校对 → 打标 → 提交审核 → 另一人审核 → 审计）<b>服务端已全部实现</b>；界面要做的是把服务端写死的规则翻译成看得见的约束。</p>
+  </section>
+
+  <!-- ============ 04 设计 token ============ -->
+  <section id="token">
+    <div class="sec-h"><span class="no">04</span><h2>统一设计 token</h2><span class="sub2">基线：ui-concepts/shared/design-tokens.md · 不改值、不新增主色</span></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:10px">色板</h3>
+        <div class="sw">
+          <span class="chip2"><i style="background:#050817"></i><code>--bg-0</code> #050817　页面最底色</span>
+          <span class="chip2"><i style="background:#081129"></i><code>--bg-1</code> #081129　渐变中段</span>
+          <span class="chip2"><i style="background:#0a1634"></i><code>--bg-2</code> #0a1634　渐变终点</span>
+          <span class="chip2"><i style="background:rgba(48,84,190,.55)"></i><code>--glow-a/b/c</code>　三处星云光晕（专注态 ×0.3）</span>
+          <span class="chip2"><i style="background:#eef3ff"></i><code>--ink</code> #eef3ff　正文主色</span>
+          <span class="chip2"><i style="background:#c8d5f4"></i><code>--ink-2</code> #c8d5f4　长段正文</span>
+          <span class="chip2"><i style="background:#aebbe0"></i><code>--muted</code> #aebbe0　次要说明</span>
+          <span class="chip2"><i style="background:#7f8fbd"></i><code>--dim</code> #7f8fbd　辅助、时间戳（不用于正文）</span>
+          <span class="chip2"><i style="background:#ffd98a"></i><code>--gold</code> #ffd98a　当前选中、主按钮描边、星点点亮</span>
+          <span class="chip2"><i style="background:#ffb85c"></i><code>--gold-deep</code> #ffb85c　主按钮渐变深端、徽章、<code>--warn</code></span>
+          <span class="chip2"><i style="background:#7cc4ff"></i><code>--sky</code> #7cc4ff　连线、链接、在学、进行中</span>
+          <span class="chip2"><i style="background:#b79cff"></i><code>--violet</code> #b79cff　问派蒙与 AI 生成标注；跨章连线（虚线）</span>
+          <span class="chip2"><i style="background:rgba(124,196,255,.16)"></i><code>--line</code> rgba(124,196,255,.16)　描边、分隔线、<b>B 笔记页中缝竖线</b></span>
+          <span class="chip2"><i style="background:rgba(15,27,62,.72)"></i><code>--panel</code> rgba(15,27,62,.72)　面板底；<b>B 笔记页的「纸页」位置由它承担</b></span>
+          <span class="chip2"><i style="background:rgba(9,17,42,.82)"></i><code>--panel-2</code> rgba(9,17,42,.82)　浮层 / 抽屉底</span>
+          <span class="chip2"><i style="background:#8fe08a"></i><code>--ok</code> #8fe08a　已通过、命中（配深色字 #0f1b0c）</span>
+          <span class="chip2"><i style="background:#ffb85c"></i><code>--warn</code> #ffb85c　存疑、待补、跳过（不新增橙）</span>
+          <span class="chip2"><i style="background:#ff8f8f"></i><code>--danger</code> #ff8f8f　驳回、下架、未命中、diff 删除行</span>
+        </div>
+        <div class="hr"></div>
+        <p class="note2" style="margin:0"><b>状态色纪律：</b>正常 / 待办不用绿色铺面；状态一律「6–8px 小圆点 + 文字词」，灰度截图与色弱用户都能读。<br>
+        <b>金色预算按面积计：</b>大面积金色（主按钮、当前选中星环、当前选中行）常规态一屏最多两处；已点亮星点、金色余晖、选中态胶囊描边这类小面积金色（圆点 ≤6px、描边 1px）不计入预算。专注态收紧为全屏一处且不做按钮底。</p>
+      </div>
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:10px">字体与字号</h3>
+        <p class="note2">三族沿用：<code>--serif</code>（页面标题、板块名、题型卡标题、题干）、<code>--sans</code>（正文、按钮、列表、表格）、<code>--mono</code>（题号、公式编号、分值、版本号、哈希、状态码、任务 id、计时数字——等宽避免数字跳动时宽度抖动）。</p>
+        <div class="wrap2"><table class="tbl2"><thead><tr><th>层级</th><th>手机</th><th>电脑</th><th>例外</th></tr></thead><tbody>
+          <tr><td>页面主标题</td><td class="num">28</td><td class="num">34</td><td>——</td></tr>
+          <tr><td>板块标题</td><td class="num">20</td><td class="num">24</td><td>——</td></tr>
+          <tr><td>卡片标题</td><td class="num">16</td><td class="num">17</td><td>——</td></tr>
+          <tr><td>正文</td><td class="num">14.5</td><td class="num">14.5</td><td>电脑表格与清单区降半档到 13，详情区恢复 14.5</td></tr>
+          <tr><td>辅助说明</td><td class="num">12.5</td><td class="num">12.5</td><td>电脑表格内 12</td></tr>
+          <tr><td>徽标 / 标签</td><td class="num">11</td><td class="num">11</td><td>——</td></tr>
+          <tr><td>题干</td><td class="num">20</td><td class="num">22</td><td><code>--serif</code>，行高 1.9</td></tr>
+        </tbody></table></div>
+        <p class="note2" style="margin-top:10px">行高：正文 1.75，标题 1.25，题干与公式区 1.9。</p>
+        <div class="hr"></div>
+        <h3 style="font-size:17px;margin-bottom:10px">圆角、间距、阴影</h3>
+        <div class="wrap2"><table class="tbl2"><thead><tr><th>token</th><th>值</th><th>用途</th><th>专注态内（D）</th></tr></thead><tbody>
+          <tr><td><code>--radius</code></td><td class="num">22px</td><td>卡片、面板（大）</td><td class="num">12px（专注态 0–4px）</td></tr>
+          <tr><td><code>--radius-m</code></td><td class="num">15px</td><td>浮层小卡、输入框、列表项</td><td class="num">8px</td></tr>
+          <tr><td><code>--radius-s</code></td><td class="num">10px</td><td>标签内嵌块、采分点小卡、矩阵格</td><td class="num">6px</td></tr>
+          <tr><td><code>--radius-pill</code></td><td class="num">999px</td><td>按钮、筛选胶囊、徽标</td><td>保留（唯一保留的圆润件）</td></tr>
+        </tbody></table></div>
+        <p class="note2" style="margin-top:10px">间距基数 8：4 / 8 / 12 / 16 / 24 / 32 / 48。卡片内边距手机 16–18、电脑 22–24；栏间距手机 12、电脑 16–18；工作区面板内边距 16（详情区卡片才用 22–24）。<br>
+        阴影：常规态卡片 <code>0 20px 46px rgba(2,7,24,.5)</code>；<b>专注态取消卡片投影</b>，浮层保留 <code>0 12px 32px rgba(2,6,20,.45)</code>；<b>表格区一律无阴影、不上移</b>（悬停只提亮底色）。</p>
+        <div class="hr"></div>
+        <h3 style="font-size:17px;margin-bottom:8px">各版 token 的分区使用</h3>
+        <ul class="note2" style="margin:0">
+          <li><b>D 的极简 token</b> 只在刷题、沙漏、星卡、专注批阅这四个子模式内生效——星点 4 层 <code>.22</code>（专注态 0）、光晕 ×0.5（专注态 ×0.3）、圆角 22→12、投影取消、主按钮降级为描边、金色一处且不做按钮底、状态只作文字、动效全关。退出专注即恢复常规密度。</li>
+          <li><b>B 笔记页去仿书页特效后的面板 token</b>：左右各一块 <code>--panel</code> 面板 + <code>1px solid var(--line)</code> + <code>--radius</code> 22px；中缝一条 <code>1px solid var(--line)</code> 竖线；不叠横线、页边距线、装订阴影、纸纹、卷角、页码、丝带、羽毛笔。</li>
+          <li><b>C / E 高密度工作台 token</b>：面板用 <code>--panel-2</code> 加 0.04 透明度提升；星点密度降到网页的一半；光晕只出现在页面外圈，面板内部不铺光晕；表格行高 34（单行）/ 44（双行），表头 30 吸顶；分隔线只画横向 1px <code>--line</code>，不画竖线、不画斑马纹。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 组件规范（实渲染） ============ -->
+  <section id="comp">
+    <div class="sec-h"><span class="no">05</span><h2>组件规范（实渲染示例）</h2><span class="sub2">下面每个示例都直接用 design-system.css 的类渲染，两端画板共用同一份</span></div>
+
+    <div class="grid3">
+      <div class="demo">
+        <span class="lb2">按钮</span>
+        <div class="btn-row"><span class="btn btn-primary">拍这张</span><span class="btn btn-ghost">重拍</span><span class="btn btn-goldline">我来定</span></div>
+        <div class="btn-row mt3"><span class="btn btn-violet">问派蒙</span><span class="btn btn-danger">驳回</span><span class="btn btn-off">存疑下架</span></div>
+        <p class="note2" style="margin:10px 0 0">主按钮：金色渐变 + 投影，每屏只有一个主行动用它（手机是「拍」）。<b>专注态内降级为描边按钮</b>：金描边 + <code>--gold</code> 字，不用渐变底。置灰按钮必须给原因，见下。</p>
+        <div class="why">「存疑下架（概念扩展）」置灰：现状仅支持对已通过内容下架。</div>
+      </div>
+      <div class="demo">
+        <span class="lb2">卡片 / 面板 / 浮层</span>
+        <div class="card m"><span class="k">卡片 card</span><p class="t135 mt2" style="margin:0">渐变底 + 1px 描边 + 22px 圆角。</p></div>
+        <div class="panel m mt3"><span class="k">面板 panel</span><p class="t135 mt2" style="margin:0">高密度工作台的面板底。</p></div>
+        <div class="float m mt3"><span class="k">浮层 float</span><p class="t135 mt2" style="margin:0">抽屉与浮层：<code>--panel-2</code> + 模糊 + 金描边。</p></div>
+        <p class="note2" style="margin:10px 0 0">电脑悬停描边转 <code>rgba(255,217,138,.4)</code>、上移 2–4px（<b>表格区例外</b>）；手机用按压态（透明度 .85）。</p>
+      </div>
+      <div class="demo">
+        <span class="lb2">状态徽标（不靠颜色单独传达）</span>
+        <div class="row wrap"><span class="st"><span class="dot ok"></span>命中</span><span class="st"><span class="dot warn"></span>存疑</span><span class="st"><span class="dot danger"></span>漏点</span><span class="st"><span class="dot ring"></span>跳过</span></div>
+        <div class="row wrap mt3"><span class="pill gold">在学</span><span class="pill ok">已通过</span><span class="pill warn">待补</span><span class="pill danger">驳回</span><span class="pill violet">AI 生成</span><span class="pill plain">草稿</span></div>
+        <div class="row wrap mt3"><span class="pill">草稿</span><span class="pill sky">待审</span><span class="pill ok">通过</span><span class="pill ok">修改后通过</span><span class="pill danger">驳回</span><span class="pill plain">下架</span></div>
+        <p class="note2" style="margin:10px 0 0">固定词表——审核状态：草稿 / 待审 / 通过 / 修改后通过 / 驳回 / 下架（存疑现状服务端无此状态，只作只读筛选占位）；条目状态：待校对 / 已校对 / 已提交（锁定）/ 已丢弃；教学路径：已学 / 在学 / 跳过 / 待补；采分点：命中 / 部分 / 未命中 / 存疑。</p>
+      </div>
+    </div>
+
+    <div class="grid3" style="margin-top:18px">
+      <div class="demo">
+        <span class="lb2">输入 / 表单</span>
+        <div class="field"><span class="lb">题干 stem.text<span class="need">必填</span><span class="need-dot done"></span></span><span class="inp sm">自编示例：光滑水平面上，A 以 3 m/s 撞上静止的 B…</span></div>
+        <div class="field mt3"><span class="lb">评分细则 rubric.scoring_points<span class="need-dot"></span></span><span class="inp sm" style="color:var(--warn)">未填 · 提交时会拦（服务端必填口径）</span></div>
+        <div class="field locked mt3"><span class="lb">状态 status<span class="hint">只读 · 状态只能经把关台流转</span></span><span class="inp sm">edited · 已校对（PATCH 传 status 一律 422）</span></div>
+        <p class="note2" style="margin:10px 0 0">聚焦态描边转 <code>rgba(124,196,255,.55)</code> + 2px <code>--sky</code> 焦点环。<b>编辑表单里不画状态字段</b>，只在详情页显示只读徽标。</p>
+      </div>
+      <div class="demo">
+        <span class="lb2">diff 预览（问派蒙改笔记）</span>
+        <div class="diff">
+          <div class="ln del"><span class="sg">−</span><span class="tx">做题时先想公式，再判断能不能用。</span></div>
+          <div class="ln add"><span class="sg">＋</span><span class="tx">做题时先选系统、再判受力。系统选错，后面全错。</span></div>
+          <div class="ln add"><span class="sg">＋</span><span class="tx">写「系统」时把研究对象写全：两个木块看成一个系统。</span></div>
+        </div>
+        <div class="row between mt3"><span class="pill violet">AI 生成</span><span class="sub">草稿 · 未应用</span></div>
+        <p class="sub mt2" style="margin-bottom:8px">依据：知识总结 · 适用条件一条；Q-0107（自编示例）出处签</p>
+        <div class="btn-row fill"><span class="btn sm btn-ghost">只留草稿</span><span class="btn sm btn-ghost">撤销</span><span class="btn sm btn-primary">确认应用</span></div>
+        <p class="note2" style="margin:10px 0 0">删行 / 增行除颜色外还带 <code>−</code>/<code>＋</code> 前缀与左边线，不靠颜色单独区分；确认与撤销分居两端。</p>
+      </div>
+      <div class="demo">
+        <span class="lb2">问派蒙浮层（两端共用同一批组件）</span>
+        <div class="row wrap"><span class="chip">动量守恒 · 知识总结第 2 段 <span class="x">×</span></span><span class="chip" style="border-style:dashed">＋ 加上下文</span></div>
+        <div class="degrade mt2">未连接 AI · 到设置里配置本地 API 后可用。个人笔记仍可写。</div>
+        <div class="bubble me mt3"><div class="meta">「内力远大于外力时可近似守恒」</div>就这个问：这里为什么不能直接用动能定理？</div>
+        <div class="bubble ai mt2"><div class="meta"><span class="pill violet">AI 生成</span><span>参考解析，非高考评分口径</span></div>动能定理的量是<b>单个物体</b>的动能变化；动量守恒看的是<b>系统总动量</b>，内力在系统里互相抵消。<div class="basis">依据：星点「动量守恒」知识总结 · 适用条件一条；出处签 自编示例</div></div>
+        <div class="btn-row mt3"><span class="btn xs btn-violet">＋ 增补知识</span><span class="btn xs btn-violet">拆题</span><span class="btn xs btn-violet">改笔记</span><span class="btn xs btn-violet">出变式</span></div>
+        <p class="note2" style="margin:10px 0 0">手机是悬浮球 + 底部半屏浮层；电脑是右侧常驻栏（可收成 44px 窄条）。<b>两端只换布局，不换组件。</b>未连接 AI 时降级条常驻、入口不隐藏。</p>
+      </div>
+    </div>
+
+    <div class="grid3" style="margin-top:18px">
+      <div class="demo">
+        <span class="lb2">计时器环（冒险沙漏）</span>
+        <div class="row" style="gap:18px;justify-content:center">
+          <svg class="hourglass" width="54" height="82" viewBox="0 0 64 96">
+            <path d="M12 6h40M12 90h40"/><path d="M14 6c0 22 18 26 18 42s-18 20-18 42"/><path d="M50 6c0 22-18 26-18 42s18 20 18 42"/>
+            <path class="sand" d="M22 14h20c0 14-10 18-10 26s10 12 10 26H22c0-14 10-18 10-26S22 28 22 14z"/>
+          </svg>
+          <svg class="ring" width="104" height="104" viewBox="0 0 112 112">
+            <circle class="trk" cx="56" cy="56" r="46"/><circle class="val" cx="56" cy="56" r="46" stroke-dasharray="118 289" transform="rotate(-90 56 56)"/>
+            <circle class="dotp" cx="56" cy="10" r="3"/><text x="56" y="60" text-anchor="middle" font-size="24">18:20</text><text x="56" y="78" text-anchor="middle" font-size="10" fill="#aebbe0">剩余</text>
+          </svg>
+        </div>
+        <p class="note2" style="margin:10px 0 0">内联 SVG 环，线宽 1.3–1.6、端点 round；已走部分 <code>--sky</code>，当前点 3px <code>--gold</code>（专注态内唯一金色）；环内数字用 <code>--mono</code>。沙漏线稿与环上下排布，不叠放。</p>
+      </div>
+      <div class="demo">
+        <span class="lb2">星点与连线</span>
+        <svg viewBox="0 0 320 120" style="width:100%;height:110px">
+          <path class="e" d="M30 60 L110 30"/><path class="e trail" d="M110 30 L190 80"/><path class="e cross" d="M190 80 L280 40"/><path class="e skip" d="M110 30 L110 100"/>
+          <g class="nd lit"><circle class="c" cx="30" cy="60" r="6"/><text x="30" y="84" text-anchor="middle">已点亮</text></g>
+          <g class="nd learn"><circle class="c" cx="110" cy="30" r="5"/><text x="110" y="18" text-anchor="middle">在学</text></g>
+          <g class="nd sel"><circle class="halo" cx="190" cy="80" r="15"/><circle class="r" cx="190" cy="80" r="10"/><circle class="c" cx="190" cy="80" r="6"/><text x="190" y="106" text-anchor="middle">当前选中</text></g>
+          <g class="nd weak"><circle class="c" cx="280" cy="40" r="4"/><circle class="r" cx="280" cy="40" r="9"/><text x="280" y="66" text-anchor="middle">薄弱</text></g>
+          <g class="nd"><circle class="c" cx="110" cy="100" r="4"/><text x="110" y="116" text-anchor="middle">跳过</text></g>
+        </svg>
+        <p class="note2" style="margin:6px 0 0">已点亮 <code>#ffd98a</code>、在学 <code>#7cc4ff</code>、未学 / 薄弱 <code>--dim</code> + 虚线圈、迷雾区半透明径向渐变；连线 <code>rgba(124,196,255,.55)</code> 线宽 1.2；跨章同源与方法关联用 <code>--violet</code> 虚线；教学路径「跳过」用断续线 + <code>--warn</code> 标记。</p>
+      </div>
+      <div class="demo">
+        <span class="lb2">流程条（位置指示，不是导航）</span>
+        <div class="wf">
+          <span class="s3 done"><i></i>批次</span><span class="l3"></span><span class="s3 done"><i></i>页面</span><span class="l3"></span>
+          <span class="s3 cur"><i></i>条目</span><span class="l3"></span><span class="s3"><i></i>待审</span><span class="l3"></span><span class="s3"><i></i>决定</span>
+        </div>
+        <p class="note2" style="margin:10px 0 0">七站用星座连线的语汇画：当前 <code>--gold</code> 点亮、已过 <code>--sky</code>、未到 <code>--dim</code> 虚线圈。点击已过站点可回看，<b>不能跳站改状态</b>——状态只能经把关台四个动作流转。高度 56，不占工位空间。</p>
+        <div class="hr"></div>
+        <span class="lb2">表格（高密度工作台）</span>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>采分点</th><th>分值</th><th>状态</th></tr></thead><tbody>
+          <tr><td>判定系统合外力为零</td><td class="num">2</td><td><span class="st"><span class="dot ok"></span>命中</span></td></tr>
+          <tr class="on"><td>列出动量守恒式</td><td class="num">2</td><td><span class="st"><span class="dot warn"></span>存疑</span></td></tr>
+        </tbody></table></div>
+        <p class="note2" style="margin:8px 0 0">选中态整行 1px 金描边 + 左侧 2px 金条；hover 只提亮底色，不加阴影不上移。表格负责「找与选」，卡片负责「读与改」——禁止表格行里嵌卡片。</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:18px">
+      <div class="demo">
+        <span class="lb2">空状态（写清下一步能做什么）</span>
+        <div class="empty">还没有星点。拍一张试卷，或者从电脑端导入一份知识库。<div class="nx"><span class="btn sm btn-primary">拍试卷</span><span class="btn sm btn-ghost">连接电脑端</span></div></div>
+        <p class="note2" style="margin:10px 0 0">不写「暂无数据」。</p>
+      </div>
+      <div class="demo">
+        <span class="lb2">诚实标注（界面不许比能力好看）</span>
+        <div class="note-line">识别器 mock · 置信度 0.00<br>真实识别器未接入，切题与框选先人工确认，不自动定稿。</div>
+        <div class="note-line info mt2">第 4 点无评分细则 → 参考解析，非高考评分口径，不给分。</div>
+        <div class="note-line ok mt2">内容相同，已复用 · 不重复存盘（内容寻址）</div>
+        <p class="note2" style="margin:10px 0 0">「未实现」只有三种固定说法：<code>接口未开放</code>（服务端无 API）、<code>概念扩展</code>（界面先画，服务端待补）、<code>现状仅支持…</code>（能力存在但范围窄）。不写「敬请期待」。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 双端差异 ============ -->
+  <section id="diff">
+    <div class="sec-h"><span class="no">06</span><h2>双端差异策略</h2><span class="sub2">不做页面同构</span></div>
+    <div class="wrap2">
+      <table class="tbl2">
+        <thead><tr><th style="width:16%">维度</th><th style="width:42%">Android（手机）</th><th>Windows 控制中心（电脑）</th></tr></thead>
+        <tbody>
+          <tr><td>主导航</td><td>底部 5 项 + 中央「拍」主操作</td><td>左侧栏分组导航（C 与 E 合成一套），流程条作位置指示</td></tr>
+          <tr><td>首页</td><td>整屏星图 + 今日任务浮卡（A）</td><td>控制中心总览（待办摘要 + 能力清单）</td></tr>
+          <tr><td>布局</td><td>单列、卡片流、底部抽屉</td><td>多栏并排（列表 / 详情 / 辅助 / 问派蒙），可对照</td></tr>
+          <tr><td>首要动作</td><td>拍照：拍答卷、拍错题、拍试卷</td><td>批量：筛选、多选、批量审核、组卷、导出</td></tr>
+          <tr><td>星点详情</td><td>底部抽屉，星图让位</td><td>右侧常驻详情栏，星图不动</td></tr>
+          <tr><td>笔记</td><td>单页三段（总结卡 / 我的批注 / diff）</td><td>对开两页（左总库只读 / 右个人笔记可写），中缝 1px 竖线</td></tr>
+          <tr><td>批改</td><td>拍照 → 切题 → 逐采分点 → 批改结果总览</td><td>三栏批阅台（照片与识别校对 / 评分细则 / 批阅笺与回写）</td></tr>
+          <tr><td>审核</td><td>一屏一条精简决定卡（通过 / 驳回 / 看详情），弱化</td><td>完整决定面板（四动作 + 规则条 + 状态链 + 审计时间线）</td></tr>
+          <tr><td>组卷与四阶</td><td>选题单只读、四阶只看单题链进度</td><td>选题单可调序改分值、四阶矩阵批量生成与勾选</td></tr>
+          <tr><td>问派蒙</td><td>悬浮球 + 底部半屏浮层，长按「就这个问」</td><td>右侧常驻栏，右键 / 快捷键呼出</td></tr>
+          <tr><td>专注态</td><td>刷题、沙漏、星卡、专注批阅（全屏、屏幕常亮）</td><td>全屏做题区（F11 /「全屏做题」）、批阅窄栏流</td></tr>
+          <tr><td>密度</td><td>每屏一个任务，留白多</td><td>每屏 20–40 行信息，表格与列表为主</td></tr>
+          <tr><td>输入</td><td>相机、语音、手写</td><td>键盘、鼠标、拖拽、批量选择、快捷键</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note2" style="margin-top:12px"><b>不做页面同构：</b>手机端不出现表格、矩阵、多栏；电脑端不出现底部导航、悬浮球、整屏星图首页。共享的只有 token、组件基调与文案规范——本页「组件规范」一节的每个示例都来自同一份 <code>design-system.css</code>，两端画板直接复用。</p>
+  </section>
+
+  <!-- ============ 07 页面清单 ============ -->
+  <section id="screens">
+    <div class="sec-h"><span class="no">07</span><h2>页面清单</h2><span class="sub2">优先级：P0 第一批出图 · P1 第二批 · P2 后续或依赖未实现能力</span></div>
+    <h3 class="blk">手机端（18 页）</h3>
+    <div class="wrap2">
+      <table class="tbl2">
+        <thead><tr><th class="w1">编号</th><th style="width:16%">页面</th><th style="width:8%">来源版</th><th style="width:7%">优先级</th><th>关键组件 / 数据</th><th style="width:26%">服务端能力</th></tr></thead>
+        <tbody>
+          <tr><td class="num">M-01</td><td>星图首页</td><td>A</td><td><span class="pill gold">P0</span></td><td>星图 SVG（星点/连线/迷雾区/教学路径标记）、学科切换、视图切换、搜索定位、今日任务浮卡、底部导航 5 项 + 中央「拍」</td><td><code>GET /knowledge-nodes</code>、<code>GET /knowledge-edges</code>；掌握度与迷雾区为个人数据</td></tr>
+          <tr><td class="num">M-02</td><td>星点详情抽屉</td><td>A</td><td><span class="pill gold">P0</span></td><td>头（名称/路径徽标/考频难度）、知识总结卡、掌握度条 + 回响错题、关联星点横条、「顺着连线走一遍」、底部动作条</td><td><code>GET /knowledge-nodes/{id}</code>、<code>GET /knowledge-edges?from_node_id=</code>；总结卡正文内容接口<b>未实现</b></td></tr>
+          <tr><td class="num">M-03</td><td>手机笔记页</td><td>A</td><td><span class="pill gold">P0</span></td><td>笔记流、附件占位、「AI 生成」标与依据、diff 预览、底部输入条、已应用 · 可撤销</td><td>个人笔记与版本历史<b>未实现</b>；总库出口 <code>POST /reviews/{type}/{id}/submit</code></td></tr>
+          <tr><td class="num">M-04</td><td>问派蒙浮层</td><td>A</td><td><span class="pill gold">P0</span></td><td>悬浮球、上下文 chip、对话流、建议动作条、未连接 AI 降级条</td><td>客户端本地 OpenAI 兼容接口；服务端 AI 配置与记忆<b>未实现</b></td></tr>
+          <tr><td class="num">M-05</td><td>拍照批改 · 取景与提交</td><td>C</td><td><span class="pill gold">P0</span></td><td>取景框、多页连拍缩略图条、「拍这张」、识别器与置信度标注、格式白名单提示</td><td><code>POST /assets</code>、<code>POST /ingest/batches</code>、<code>POST /ingest/batches/{id}/pages</code>、<code>POST /ingest/pages/{id}/recognize</code>（mock）；真实 OCR <b>未实现</b></td></tr>
+          <tr><td class="num">M-06</td><td>批改结果总览</td><td>C</td><td><span class="pill gold">P0</span></td><td>得分环、逐采分点三态、错因归类、建议写法、折叠标准答案、无细则降级提示</td><td>评分细则 CRUD <b>未实现</b>；批改结果与回写为个人数据</td></tr>
+          <tr><td class="num">M-07</td><td>逐采分点批阅</td><td>C</td><td><span class="pill gold">P0</span></td><td>作答照片局部 + 框选区、采分点说明 + 分值、上一处 / 下一处、批注输入、存疑「我来定」</td><td>同 M-06</td></tr>
+          <tr><td class="num">M-08</td><td>刷题模式（专注态）</td><td>D</td><td><span class="pill gold">P0</span></td><td>顶栏（退出/题号/计时）、1px 进度线 + 3px 金点、题干、作答区、上一题 / 标记存疑 / 下一题、屏幕常亮</td><td><code>GET /questions</code>；作答与计时存草稿为本地</td></tr>
+          <tr><td class="num">M-09</td><td>冒险沙漏 · 计时器</td><td>D</td><td><span class="pill gold">P0</span></td><td>沙漏线稿、环形倒计时、当前任务一行、暂停 / 结束、结束小结入口</td><td>无服务端依赖（纯本地计时）</td></tr>
+          <tr><td class="num">M-10</td><td>星卡翻卡</td><td>D</td><td><span class="pill sky">P1</span></td><td>整屏一张卡、正面问题 / 背面答案、翻面 / 记住了 / 再翻一次</td><td>星卡内容<b>未实现</b>（先手工生成）</td></tr>
+          <tr><td class="num">M-11</td><td>热身小练</td><td>D 骨架 + A 入口</td><td><span class="pill sky">P1</span></td><td>随机基础题 5–10 题、限时、一行小结</td><td><code>GET /questions?difficulty=basic</code>；出题策略本地</td></tr>
+          <tr><td class="num">M-12</td><td>万卷库 · 题型卡</td><td>A</td><td><span class="pill sky">P1</span></td><td>双索引（按知识点 / 按思考方式）、详情七段、「加入选题单」、AI 归纳带依据题号</td><td><code>question_type</code> 表已建、把关台可流转，<b>无 CRUD API</b>——整块标「接口未开放」</td></tr>
+          <tr><td class="num">M-13</td><td>卷轴工坊 · 选题单只读</td><td>C</td><td><span class="pill plain">P2</span></td><td>选题单名 / 题量 / 总分 / 限时、只读清单、底部提示「调整顺序与版式请在电脑端」</td><td>组卷与打印链路<b>未实现</b>（本轮不做打印界面）</td></tr>
+          <tr><td class="num">M-14</td><td>回响 · 四阶链</td><td>A 进度链 + C 内容</td><td><span class="pill sky">P1</span></td><td>四阶进度链、候选题目卡（改动说明 / 难度标 / 校验五项 / AI 生成标）、勾选加入回响</td><td>变式关系可用；四阶生成与校验<b>未实现</b></td></tr>
+          <tr><td class="num">M-15</td><td>我的行囊</td><td>A</td><td><span class="pill plain">P2</span></td><td>已解决错题 / 已攻克题型 / 点亮星点 / 里程碑 / 取出复测</td><td>纯个人数据；<code>ownership=personal</code> 可用于归属标记</td></tr>
+          <tr><td class="num">M-16</td><td>拍试卷 → 新星点候选</td><td>A</td><td><span class="pill plain">P2</span></td><td>切题结果列表、勾选留用、知识点归属建议、候选落图（虚线金圈 + 「新」）</td><td>录入管线可用；真实切题与 OCR <b>未实现</b>；候选只落个人库</td></tr>
+          <tr><td class="num">M-17</td><td>手机拍照录入（弱化）</td><td>E</td><td><span class="pill plain">P2</span></td><td>拍页 / 选相册、选批次或新建、上传进度与「内容相同已复用」、识别状态与诚实标注</td><td>录入管线 4 个路由可用（识别同步）</td></tr>
+          <tr><td class="num">M-18</td><td>手机待审精简决定卡（弱化）</td><td>E</td><td><span class="pill plain">P2</span></td><td>一屏一条卡、类型徽标 + ID + 版本 + 时间、出处签、通过 / 驳回 / 看详情、自审置灰</td><td><code>GET /reviews/pending</code>（<b>无标题</b>）、<code>POST /reviews/{type}/{id}/decide</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="blk">电脑端（18 页）</h3>
+    <div class="wrap2">
+      <table class="tbl2">
+        <thead><tr><th class="w1">编号</th><th style="width:16%">页面</th><th style="width:8%">来源版</th><th style="width:7%">优先级</th><th>关键组件 / 数据</th><th style="width:26%">服务端能力</th></tr></thead>
+        <tbody>
+          <tr><td class="num">D-01</td><td>控制中心总览</td><td>C + E</td><td><span class="pill gold">P0</span></td><td>左侧栏分组导航、状态栏、能力清单卡片、待办摘要（待审 N / 任务失败 N / 上次备份时间）</td><td><code>GET /health</code>、<code>GET /capabilities</code>、<code>GET /jobs</code>、<code>GET /reviews/pending</code></td></tr>
+          <tr><td class="num">D-02</td><td>知识星图工作台</td><td>A</td><td><span class="pill gold">P0</span></td><td>三栏（导航 / 星图 / 详情）、星图与知识树切换、框选批量、右侧详情（总结 / 关联 / 题量 / 教学路径 / 来源与审核状态）</td><td><code>/knowledge-nodes*</code>、<code>/knowledge-edges*</code>（环检测、级联、<code>prerequisite</code> 语义）</td></tr>
+          <tr><td class="num">D-03</td><td>电脑端笔记页（无仿书页特效）</td><td>B 布局 + A 问派蒙</td><td><span class="pill gold">P0</span></td><td>左页总库只读（总结卡 / 例题，带出处签、版本、状态徽标）；右页个人笔记（笔记流、附件、diff）；中缝 1px 竖线；工具条</td><td>总库侧 <code>GET /knowledge-nodes/{id}</code>、<code>GET /questions/{id}</code>、<code>GET /sources/{id}</code>；个人笔记与 diff <b>未实现</b></td></tr>
+          <tr><td class="num">D-04</td><td>问派蒙侧栏</td><td>A</td><td><span class="pill gold">P0</span></td><td>常驻栏（可收成 44px 窄条）、选中内容引用块、「就这个问」、对话流、建议动作、AI 生成标与依据、降级条</td><td>客户端本地 OpenAI 兼容接口；服务端 AI 配置与记忆<b>未实现</b></td></tr>
+          <tr><td class="num">D-05</td><td>数据上传 / 导入</td><td>C + E</td><td><span class="pill gold">P0</span></td><td>拖拽上传区、文件队列、类型白名单与 20 MiB 提示、内容寻址去重提示、导入包（manifest / dry-run / <code>--rehash</code>）、批次三层</td><td><code>POST /assets</code>、<code>GET /assets/{id}</code>、<code>GET /assets/{id}/content</code>、<code>POST/GET /ingest/batches</code>、<code>POST /ingest/batches/{id}/pages</code>；导入包走 CLI</td></tr>
+          <tr><td class="num">D-06</td><td>录入校对工位</td><td>E</td><td><span class="pill gold">P0</span></td><td>三栏（原图对照 + 人工框选 / 结构化字段 + 待校对圆点 / 校验提示两组）、流程条、底部操作条、已锁定条目只读 + 锁标</td><td><code>GET /ingest/pages/{id}</code>、<code>POST /ingest/batches/{id}/items</code>、<code>PATCH /ingest/items/{id}</code>、<code>POST /ingest/items/{id}/submit</code>、<code>GET /figures/{id}</code>；真实 OCR 与 bbox <b>未实现</b></td></tr>
+          <tr><td class="num">D-07</td><td>把关台审核</td><td>E</td><td><span class="pill gold">P0</span></td><td>待审列表（标题摘要弱化标「摘要待补」）、筛选胶囊、决定面板（规则条 / 四动作 / 状态链 / 审核意见 2000 字 / 审计时间线）、按钮可用性三条件</td><td><code>GET /reviews/pending</code>、<code>POST /reviews/{type}/{id}/submit|decide|archive|withdraw</code>、<code>GET /reviews/audit-logs</code>；仅 admin 可 decide / archive；自审 403；非法流转 409；<b>「存疑下架」无对应动作</b></td></tr>
+          <tr><td class="num">D-08</td><td>批阅台</td><td>C</td><td><span class="pill gold">P0</span></td><td>三栏（照片 + 识别文本校对 / 评分细则逐采分点 / 批阅笺汇总与回写）、细则版本与来源标注、存疑行必须人工定夺、无细则降级</td><td>评分细则 CRUD <b>未实现</b>；答卷照片可复用 <code>POST /assets</code></td></tr>
+          <tr><td class="num">D-09</td><td>出处簿 / 出处签</td><td>E</td><td><span class="pill sky">P1</span></td><td>出处签小组件、详情（8 类来源、定位 6 子字段须给全、URL 与 <code>retrieved_at</code>、核验记录只读 + 追加、AI 生成标注、打码块）、总库选项按状态置灰</td><td><code>POST/GET/PATCH/DELETE /sources</code>、<code>POST /sources/{id}/verifications</code>（只追加）、<code>validate_usage_scope</code></td></tr>
+          <tr><td class="num">D-10</td><td>教学路径配置</td><td>E</td><td><span class="pill sky">P1</span></td><td>左：册次规则（后出现覆盖先出现）+ 节点覆盖（标「优先」）；右：本地预览 + apply 结果（applied / unchanged / 逐节点 from→to）+ 幂等提示</td><td><code>POST/GET/PATCH/DELETE /teaching-paths</code>、<code>POST /teaching-paths/{id}/apply</code>（单事务、审计、幂等）；apply 预览接口<b>未实现</b></td></tr>
+          <tr><td class="num">D-11</td><td>知识库管理</td><td>C + E</td><td><span class="pill sky">P1</span></td><td>节点列表（筛选 / 游标分页）、节点详情与编辑（<b>不画状态字段</b>）、关系列表（6 类）、环检测与级联提示</td><td><code>/knowledge-nodes*</code>（PATCH 带 status → 422）、<code>/knowledge-edges*</code>（<code>SELF_LOOP_EDGE</code>、<code>PARENT_CYCLE</code>、有子节点 409）</td></tr>
+          <tr><td class="num">D-12</td><td>题库管理</td><td>C</td><td><span class="pill sky">P1</span></td><td>列表（筛选 / 分页）、详情与编辑（严格子模型）、内容哈希去重提示（<code>existing_id</code>）、变式父题链</td><td><code>/questions*</code>（<code>content_hash</code> 服务端计算；重复 409 <code>QUESTION_DUPLICATE</code>；<code>SELF_VARIATION</code> / <code>VARIATION_CYCLE</code>）</td></tr>
+          <tr><td class="num">D-13</td><td>万卷库 · 题型卡</td><td>C</td><td><span class="pill plain">P2</span></td><td>表格（题型名 / 知识点 / 思考方式 / 难度 / 考频 / 掌握度 / 状态点）、详情七段、「加入选题单」</td><td><b>无 CRUD API</b>——「新建题型卡」置灰写「接口未开放」</td></tr>
+          <tr><td class="num">D-14</td><td>账户与角色</td><td>E</td><td><span class="pill sky">P1</span></td><td>账号列表与角色徽标（admin / member）、会话状态、当前登录身份、权限说明</td><td><code>POST /auth/register</code>（首个 admin，其后 member）、<code>/auth/login</code>、<code>/auth/logout</code>、<code>/auth/me</code>；<b>与设计方案 v0.5 口径不一致</b></td></tr>
+          <tr><td class="num">D-15</td><td>任务队列</td><td>C + E</td><td><span class="pill sky">P1</span></td><td>任务列表（状态过滤 / 类型 / 分页）、行内操作（取消 / 重试按状态置灰）、失败原因（脱敏后 500 字）、幂等键提示</td><td><code>POST/GET /jobs</code>、<code>GET /jobs/{id}</code>、<code>/cancel</code>（<code>JOB_NOT_CANCELLABLE</code>）、<code>/retry</code>（<code>JOB_NOT_RETRYABLE</code>）；<code>JobWorker</code> 指数退避</td></tr>
+          <tr><td class="num">D-16</td><td>备份与恢复</td><td>E</td><td><span class="pill sky">P1</span></td><td>备份列表（时间 / 大小）、校验、恢复（目标存在时提示 <code>.pre-restore-&lt;ts&gt;</code>）、演练（drill，只读源）、失败回滚说明</td><td><code>app/backup.py</code>（<code>q1-backup-v1</code>：create / verify / restore / drill）+ <code>tools/backup_restore.py</code> CLI；<b>无 HTTP API</b></td></tr>
+          <tr><td class="num">D-17</td><td>卷轴工坊 · 选题单与四阶矩阵</td><td>C</td><td><span class="pill plain">P2</span></td><td>选题单清单（拖拽调序 / 分值 / 版式参数）、四阶重做矩阵（行=错题，列=四阶，格内生成状态 + 校验五项）、批量条</td><td>组卷与四阶生成<b>未实现</b>；A4 预览与打印模板本轮为占位</td></tr>
+          <tr><td class="num">D-18</td><td>全屏做题区</td><td>D</td><td><span class="pill sky">P1</span></td><td>无侧栏无标题栏、题号条、底部快捷键提示、可折叠计时侧栏（<code>Tab</code>）、最大宽 760</td><td><code>GET /questions</code>；作答草稿本地</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note2" style="margin-top:12px">每页的<b>状态 / 空状态 / 置灰项与原因 / 主要错误码</b>展开版见 <code>screens.md</code>。</p>
+  </section>
+
+  <!-- ============ 08 能力对照 ============ -->
+  <section id="api">
+    <div class="sec-h"><span class="no">08</span><h2>与 S1 已实现服务端能力的对应</h2><span class="sub2">界面直接可用 vs 必须标注「未实现 / 置灰」</span></div>
+    <div class="wrap2">
+      <table class="tbl2">
+        <thead><tr><th style="width:12%">能力域</th><th style="width:30%">S1 已实现</th><th style="width:26%">界面直接可用</th><th>界面必须标注「未实现 / 置灰」</th></tr></thead>
+        <tbody>
+          <tr><td>知识库</td><td>节点 5 路由 + 关系 5 路由、树 / 环 / 级联、教学路径 <code>normal</code>/<code>skip</code>/<code>pending</code></td><td>D-02 星图工作台、D-11 知识库管理、M-01 / M-02 星图与抽屉</td><td>知识总结卡正文（概念 / 公式 / 适用条件 / 误区）内容接口；掌握度与迷雾区</td></tr>
+          <tr><td>题库</td><td>5 路由、内容哈希去重、变式关系、AI 信息、严格子模型</td><td>D-12 题库管理、M-08 刷题、M-11 热身小练</td><td>组卷、打印、四阶生成</td></tr>
+          <tr><td>出处簿</td><td>6 路由 + 核验追加、许可规则（<code>global</code> 仅 A/B 级、非用户上传 / 网络、状态通过）</td><td>D-09 出处簿与出处签（各处贴小组件）</td><td>核验记录的编辑 / 删除（现状只能追加）；「显示原文」开关一律不做</td></tr>
+          <tr><td>把关台</td><td>7 路由、状态机、越权 / 自审拒绝、每步写审计</td><td>D-07 审核、M-18 手机待审卡</td><td>「存疑下架」与「存疑」状态；批量审核 / 批量下架；待审列表标题摘要</td></tr>
+          <tr><td>录入管线</td><td>资产 4 路由 + 录入 10 路由、内容寻址、mock 识别、校对 / 打标、提交审核</td><td>D-05 上传 / 导入、D-06 校对工位、M-05 / M-17 拍照</td><td>真实 OCR 与 bbox；页面 <code>queued</code>/<code>recognizing</code> 在同步路径下不停留；本地预检（LaTeX / 超纲 / 分值核对）</td></tr>
+          <tr><td>教学路径</td><td>6 路由 + apply（单事务、审计、幂等）</td><td>D-10 教学路径配置</td><td>apply 前预览接口（现状只能本地模拟）</td></tr>
+          <tr><td>账户 / 会话</td><td>4 路由（首个 admin、其后 member；scrypt + Bearer）</td><td>D-14 账户与角色、按钮可用性三条件</td><td>与设计方案 v0.5「全员管理员」口径不一致（见开放问题 1）</td></tr>
+          <tr><td>任务队列</td><td>5 路由 + asyncio <code>JobWorker</code>、指数退避、幂等键</td><td>D-15 任务队列</td><td>队列进度百分比、并发上限可视化</td></tr>
+          <tr><td>备份 / 恢复</td><td><code>app/backup.py</code> + <code>tools/backup_restore.py</code>（<code>q1-backup-v1</code>：备份 / 校验 / 恢复 / 演练）</td><td>D-16 备份页（调用本机 CLI）</td><td>无 HTTP API——界面写明走 CLI</td></tr>
+          <tr><td>契约</td><td>12 个 JSON Schema + 静态 OpenAPI 41 paths / 59 operations + 统一 422 <code>ErrorResponse</code></td><td>错误码 → 中文文案的映射表（把 <code>from</code>/<code>to</code>、字段名原样翻成中文）</td><td>——</td></tr>
+          <tr><td>AI</td><td>8 张表骨架（<code>0003_ai_skeleton</code>）+ P1 评测骨架</td><td>问派蒙界面按客户端本地 OpenAI 兼容接口设计，未连接时降级</td><td>服务端 AI 配置中心、记忆、项目级基线、提示词版本化</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 class="blk">必须先补的服务端能力（否则对应界面只能置灰）</h3>
+    <div class="grid3">
+      <div class="card m"><b>题型卡与评分细则的 CRUD API</b><p class="note2" style="margin:6px 0 0">影响 M-12、D-13、D-08</p></div>
+      <div class="card m"><b>待审列表标题摘要字段</b><p class="note2" style="margin:6px 0 0">影响 D-07、M-18</p></div>
+      <div class="card m"><b>教学路径 apply 预览接口</b><p class="note2" style="margin:6px 0 0">影响 D-10</p></div>
+      <div class="card m"><b>备份 / 恢复的 HTTP 接口</b><p class="note2" style="margin:6px 0 0">影响 D-16</p></div>
+      <div class="card m"><b>知识总结卡正文内容接口</b><p class="note2" style="margin:6px 0 0">影响 M-02、D-03</p></div>
+      <div class="card m"><b>真实 OCR 与 bbox</b><p class="note2" style="margin:6px 0 0">影响 M-05、M-16、M-17、D-06</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 09 可访问性 / 动效 / 暗色 ============ -->
+  <section id="a11y">
+    <div class="sec-h"><span class="no">09</span><h2>可访问性 / 动效 / 暗色</h2><span class="sub2">落地前在真机上核验一次</span></div>
+    <div class="grid3">
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">可访问性</h3>
+        <ul class="note2" style="margin:0">
+          <li>正文 <code>--ink</code> 对 <code>--panel</code>（叠在 <code>--bg-2</code> 上约 <code>#0e1a3d</code>）对比度高于 12:1；<code>--muted</code> 约 9:1；<code>--dim</code> 约 5.5:1 且只用于辅助信息，不用于正文。</li>
+          <li>状态<b>不靠颜色单独传达</b>：一律「小圆点 + 文字词」；diff 的删 / 增行除颜色外还带 <code>−</code>/<code>＋</code> 前缀与左边线。</li>
+          <li>触控目标：手机端可点区域不小于 44×44px；星图上点中目标周围 24px 内算命中（兜底，标签按缩放级别显隐）。</li>
+          <li>键盘：电脑端全流程可键盘操作。做题区 <code>←/→</code> 翻题、<code>M</code> 标记存疑、<code>Enter</code> 交卷、<code>Tab</code> 折叠侧栏、<code>F11</code> 退出全屏；批阅窄栏流 <code>1</code> 命中 / <code>2</code> 存疑 / <code>3</code> 未命中 / <code>↑↓</code> 切换采分点；选题单 <code>Ctrl+↑/↓</code> 调序、<code>Delete</code> 移除、<code>/</code> 聚焦筛选。</li>
+          <li>焦点可见：所有可聚焦元素保留可见焦点环（2px <code>--sky</code> 外描边 + 2px 偏移），不因 <code>outline: none</code> 丢失。</li>
+          <li>表格与高密度列表提供表头关联；装饰性 SVG 标 <code>aria-hidden</code>，有意义的图形给中文 <code>aria-label</code>。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">动效</h3>
+        <ul class="note2" style="margin:0">
+          <li>只保留低频呼吸：星点闪烁 7s、浮卡 6–8s、流程条当前工位 7s。</li>
+          <li><code>prefers-reduced-motion: reduce</code> 下全部关闭。</li>
+          <li>做题、组卷、批阅、录入校对、决定面板<b>不放动效</b>——这些是长时间盯屏的地方。</li>
+          <li>抽屉与浮层只用 ≤200ms 的位移 / 透明度过渡，不做弹簧与回弹。</li>
+        </ul>
+        <div class="hr"></div>
+        <h3 style="font-size:17px;margin-bottom:8px">专注态进出规则</h3>
+        <ul class="note2" style="margin:0">
+          <li><b>进入</b>（任一条件命中）：从首页 / 回响 / 卷轴工坊点「继续」「开始做」「去批阅」「翻卡」「开始计时」；拍照后确认切题成功进入逐点批阅。</li>
+          <li><b>进入时</b>：导航收起、星点与连线隐藏、光晕降到 0.3、动效关闭、屏幕常亮、计时启动、系统栏沉浸。</li>
+          <li><b>退出</b>：点顶栏「退出」；交卷并生成批阅笺；沙漏结束；系统返回手势（先弹「保存草稿并退出？」）。恢复导航、星尘带、常规光晕，作答与计时存草稿。</li>
+          <li><b>专注态内不做</b>：不显示插画与图标装饰、不呼出问派蒙、不显示通知横幅、不出现第二种亮色、不做动效。</li>
+          <li><b>拍照例外</b>：拍照入口只在专注模式之外；已在专注态时不允许跳到拍照，避免做题中途分神。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">暗色</h3>
+        <ul class="note2" style="margin:0">
+          <li>全端只有一套深色（星空）方案，不做浅色主题；不引入米白 / 牛皮纸色块，避免在深蓝底上出现大面积高亮度色面。</li>
+          <li>答卷照片与原图是<b>内容物</b>，允许反相呈现（浅色纸面 + 深色墨迹）；界面 chrome 仍用深蓝体系，这不算新增界面主色。</li>
+          <li>专注态内光晕 ×0.3、星点归零，背景只剩渐变；退出专注恢复常规光晕与星点密度。</li>
+          <li>用户上传素材里的姓名 / 班级位置固定显示为打码块 +「录入时已切掉」，<b>不提供「显示原文」开关</b>。</li>
+        </ul>
+        <div class="hr"></div>
+        <h3 style="font-size:17px;margin-bottom:8px">文案规范（补充四条）</h3>
+        <ul class="note2" style="margin:0">
+          <li><b>错误码原样翻成中文，不吞掉码。</b>例：「你是这条的提交人。自审被拒（<code>SELF_REVIEW_FORBIDDEN</code>），需另一位管理员审核。」每个置灰按钮都要给原因。</li>
+          <li><b>「未实现」只有三种说法</b>：<code>接口未开放</code> / <code>概念扩展</code> / <code>现状仅支持…</code>。</li>
+          <li><b>AI 生成内容固定带两样</b>：「AI 生成」小标 + 依据行（出处签或「推断」）。无评分细则固定写「参考解析，非高考评分口径」且不显示总分。</li>
+          <li><b>页面固定带一句</b>「总体方案 · 2026-12-30 审核通过」。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10 开放问题 ============ -->
+  <section id="open">
+    <div class="sec-h"><span class="no">10</span><h2>待用户确认的开放问题</h2><span class="sub2">6 条，具体、可拍板</span></div>
+    <div class="grid3">
+      <div class="q"><span class="no2">Q1</span><h4>权限口径以哪一份为准</h4>
+        <p>设计方案 v0.5 第 7 节写「现阶段所有用户默认管理员」，服务端实现是「首个注册用户 admin，其后 member；<code>decide</code>/<code>archive</code> 仅 admin，越权 403」。</p>
+        <div class="opt2"><b>本方案按服务端实现设计</b>（角色徽标 + member 打开决定面板时按钮置灰写明 403）。若要改回「全员管理员」，只需改按钮可用性条件，布局不动。</div></div>
+      <div class="q"><span class="no2">Q2</span><h4>「存疑下架」与「存疑」状态要不要排进服务端需求</h4>
+        <p>产品定稿里有，服务端没有存疑状态，也没有从待审直接下架的动作。</p>
+        <div class="opt2"><b>本方案画成置灰按钮</b> +「现状仅支持对已通过内容下架」，存疑点先写进审核意见。按现状留空，还是排进 S2 需求。</div></div>
+      <div class="q"><span class="no2">Q3</span><h4>真实 OCR 接入前，录入校对怎么表达</h4>
+        <p>现在只有 mock 识别器（1 条候选、<code>bbox=null</code>、置信度 <code>0.00</code>）。</p>
+        <div class="opt2"><b>本方案选择</b>：识别器名称与置信度原样显示，条目默认全部标「待校对」，题号框由人工拖出并标「人工框选」。是按这个走，还是先把「人工框选 + 人工录入」当正式路径做、识别只作辅助。</div></div>
+      <div class="q"><span class="no2">Q4</span><h4>做题与计时页的品牌感保留到哪一档</h4>
+        <p>D 把星空削得很狠，做题路径上接近纯深蓝纸面。</p>
+        <div class="opt2"><b>本方案的处理</b>：常规态保留 4 层 <code>.22</code> 星点与星尘带，专注态内星点归零、光晕 ×0.3。能不能接受专注态内完全没有星点，还是要求保留最低限度的星尘。</div></div>
+      <div class="q"><span class="no2">Q5</span><h4>紫色的权重</h4>
+        <p>A 版让 <code>--violet</code> 同时承担跨章连线、问派蒙悬浮球、AI 生成标三件事，靠形状（虚线 / 圆球 / 小标）区分而非色相。</p>
+        <div class="opt2"><b>本方案与原型沿用 A 版三义</b>。若觉得紫色太忙，可收敛为两义：紫色只给问派蒙与 AI 生成标注，跨章连线改用 <code>--sky</code> 虚线。是否需要收敛。</div></div>
+      <div class="q"><span class="no2">Q6</span><h4>待审列表的标题摘要怎么办</h4>
+        <p>现状 <code>GET /reviews/pending</code> 只回 <code>target_type</code>/<code>target_id</code>/<code>status</code>/<code>version</code>/<code>updated_at</code>，没有标题。</p>
+        <div class="opt2"><b>本方案在列表主行显示</b>「类型徽标 + ID + 版本 + 时间」，标题摘要弱化并标「摘要待补」。是排一个服务端字段，还是客户端批量补详情（代价是列表页 N+1 次请求）。</div></div>
+    </div>
+    <p class="note2" style="margin-top:14px">5 版概念稿总览里原有的 8 条待拍板中，「手机首页走哪一版」「控制中心是否合并成一套侧栏」「A4 预览与打印模板边界」三条已由用户 2026-12-29 的决定与本轮范围收敛回答：手机首页走 A、控制中心 C+E 合成一套侧栏、打印相关本轮为占位。</p>
+  </section>
+
+  <!-- ============ 11 画板佐证 ============ -->
+  <section id="boards">
+    <div class="sec-h"><span class="no">11</span><h2>画板佐证</h2><span class="sub2">两端各 9 屏，共用同一份 design-system.css</span></div>
+    <p class="note2">下面的画板不是拼贴：手机端 9 屏共用一套骨架（顶部 appbar、底部 5 项 + 中央「拍」、同一批组件类），电脑端 9 屏共用一套左侧栏（四组导航）+ 多栏工作区 + 右侧问派蒙栏。两端画板都直接引用 <code>design-system.css</code>——<b>同一套组件在两端复用，是真实的同一份样式</b>，不是各画各的。每一屏的说明都标了来源版，但组件与 token 只有一套。</p>
+    <div class="frame2" style="margin-top:14px">
+      <iframe src="prototype-mobile.html" title="手机端画板" height="2560" loading="lazy"></iframe>
+      <div class="frame-cap2">手机端 9 屏：星图首页 / 星点详情抽屉 / 手机笔记 / 问派蒙浮层 / 拍照批改 / 批改结果总览 / 逐采分点批阅 / 刷题模式（专注态）/ 冒险沙漏 + 星卡。单独打开：<code>prototype-mobile.html</code></div>
+    </div>
+    <div class="frame2" style="margin-top:18px">
+      <iframe src="prototype-desktop.html" title="电脑端画板" height="6900" loading="lazy"></iframe>
+      <div class="frame-cap2">电脑端 9 屏：控制中心总览 / 数据上传与导入 / 录入校对工位 / 把关台审核 / 电脑端笔记页（无仿书页特效）/ 知识星图工作台 / 批阅台 / 问派蒙侧栏 / 全屏做题区。单独打开：<code>prototype-desktop.html</code></div>
+    </div>
+  </section>
+
+  <!-- ============ 12 深化建议 ============ -->
+  <section id="next">
+    <div class="sec-h"><span class="no">12</span><h2>后续深化建议</h2><span class="sub2">审批通过后，按规范 07 逐批出效果图</span></div>
+    <div class="grid3">
+      <div class="card">
+        <span class="pill gold">第一批 · P0</span>
+        <p class="t135 mt3" style="margin:0">手机 M-01～M-09；电脑 D-01～D-08。星图、笔记、问派蒙、批改主线、专注态，加上数据上传、录入校对、把关台、批阅台——先把「拍照 → 批改 → 回响」与「上传 → 校对 → 审核」两条主干跑通。</p>
+      </div>
+      <div class="card">
+        <span class="pill sky">第二批 · P1</span>
+        <p class="t135 mt3" style="margin:0">手机 M-10～M-12、M-14；电脑 D-09～D-12、D-14～D-16、D-18。星卡、热身小练、题型卡、回响四阶，加上出处簿、教学路径、知识库 / 题库管理、账户、任务队列、备份、全屏做题。</p>
+      </div>
+      <div class="card">
+        <span class="pill plain">第三批 · P2</span>
+        <p class="t135 mt3" style="margin:0">手机 M-13、M-15～M-18；电脑 D-13、D-17。选题单只读、我的行囊、新星点候选、手机拍照录入与待审卡、题型卡表格、四阶矩阵。</p>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:18px">
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">必须真机验证的两条风险</h3>
+        <ul class="note2" style="margin:0">
+          <li><b>星图在手机上的可用性</b>：节点多、字小、手指误触多、缩放平移对手指不友好。缓解手段（标签按缩放级别显隐、点中目标周围 24px 内算命中、搜索定位、「顺着连线走一遍」、可切知识树视图）只是兜底。</li>
+          <li><b>电脑端笔记页去纹理后的可读性</b>：左右两页在 1280 宽下的栏宽与行高；去掉横线与页边距线后，靠 1px 描边与 16px 栏间距能否维持清晰的对开阅读感。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3 style="font-size:17px;margin-bottom:8px">深化时不要做的事</h3>
+        <ul class="note2" style="margin:0">
+          <li>不把电脑端任何一屏缩成手机版；不在手机端加表格与矩阵。</li>
+          <li>不给未实现的能力画可用按钮。</li>
+          <li>不在界面里引入仿书页特效。</li>
+          <li>不让界面比能力好看——每个置灰按钮都要给原因与错误码。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>边界确认：</b>只新增 <code>docs/design/ui-overall/</code> 下的文件与 <code>.cache/ui-overall/</code> 下的临时脚本；未修改 <code>docs/design/ui-concepts/</code>（只读）、<code>website/</code>、根 <code>index.html</code>、<code>server/</code>、<code>shared/</code>、<code>docs/plans/</code>、<code>docs/standards/</code>、<code>AGENTS.md</code>、<code>README.md</code>。未 commit、未 push、未安装依赖、未联网；未读 <code>corpus/</code>、<code>tools/data_prep/</code>、<code>server/data/</code>。未使用任何官方素材；示例内容全部自编虚构；未写真实密钥与个人信息。</p>
+    <p>关联文件：<code>README.md</code>（总体方案主文档）· <code>screens.md</code>（页面清单与状态说明）· <code>handoff.md</code>（交接要点）· <code>design-system.css</code>（两端共用的唯一一份样式）· <code>prototype-mobile.html</code> · <code>prototype-desktop.html</code> · <code>preview-mobile.png</code> · <code>preview-desktop.png</code>。</p>
+    <p>总体方案 · 2026-12-30 审核通过。生产界面按本方案与规范 07 逐批出效果图审批后实现。</p>
+  </footer>
+
+</div>
+</body>
+</html>

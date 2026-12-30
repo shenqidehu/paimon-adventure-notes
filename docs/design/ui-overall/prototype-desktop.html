@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>派蒙的冒险笔记 · 电脑端总体方案（2026-12-30 审核通过）</title>
+<style>
+/* 派蒙的冒险笔记 · UI 总体方案 · 共用设计系统
+ * 总体方案，2026-12-30 审核通过；不含生产代码。
+ * 手机端与电脑端画板必须只使用本文件提供的类名与 token，
+ * 这样「同一套组件在两端复用」是真实的同一份样式，而不是各画各的。
+ * 与原神、米哈游及其关联公司无关；不使用任何官方素材。
+ */
+
+/* ============ 1. token（照抄 ui-concepts/shared/design-tokens.md，不改值） ============ */
+:root{
+  --bg-0:#050817;--bg-1:#081129;--bg-2:#0a1634;
+  --glow-a:rgba(48,84,190,.55);--glow-b:rgba(103,66,190,.42);--glow-c:rgba(26,92,160,.35);
+  --ink:#eef3ff;--ink-2:#c8d5f4;--muted:#aebbe0;--dim:#7f8fbd;
+  --gold:#ffd98a;--gold-deep:#ffb85c;--sky:#7cc4ff;--violet:#b79cff;
+  --line:rgba(124,196,255,.16);--panel:rgba(15,27,62,.72);--panel-2:rgba(9,17,42,.82);
+  --ok:#8fe08a;--warn:#ffb85c;--danger:#ff8f8f;
+  --serif:"Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+  --radius:22px;--radius-m:15px;--radius-s:10px;--radius-pill:999px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+  --card-bg:linear-gradient(165deg,rgba(22,38,84,.78),rgba(9,18,44,.8));
+  --card-shadow:0 20px 46px rgba(2,7,24,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--sans);color:var(--ink);font-size:14.5px;line-height:1.75;
+  background:
+    radial-gradient(900px 620px at 8% -6%,var(--glow-a),transparent 62%),
+    radial-gradient(820px 560px at 96% 2%,var(--glow-b),transparent 58%),
+    radial-gradient(900px 700px at 50% 108%,var(--glow-c),transparent 60%),
+    linear-gradient(180deg,var(--bg-0),var(--bg-1) 46%,var(--bg-2));
+  background-attachment:scroll;
+}
+h1,h2,h3,h4,h5{font-family:var(--serif);line-height:1.25;margin:0;font-weight:700}
+p{margin:0 0 var(--s3)}
+ul,ol{margin:0 0 var(--s3);padding-left:20px}
+li{margin:3px 0}
+b,strong{font-weight:600;color:var(--ink)}
+code,.mono{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.ink2{color:var(--ink-2)}
+.serif{font-family:var(--serif)}.sans{font-family:var(--sans)}
+.t11{font-size:11px}.t12{font-size:12px}.t125{font-size:12.5px}.t135{font-size:13.5px}
+.t16{font-size:16px}.t17{font-size:17px}.t20{font-size:20px}.t24{font-size:24px}.t28{font-size:28px}.t34{font-size:34px}
+.lh19{line-height:1.9}.center{text-align:center}.right{text-align:right}
+.nowrap{white-space:nowrap}
+.row{display:flex;align-items:center;gap:var(--s2)}
+.row.between{justify-content:space-between}
+.row.wrap{flex-wrap:wrap}
+.row.top{align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:var(--s2)}
+.col.g3{gap:var(--s3)}.col.g4{gap:var(--s4)}
+.grow{flex:1 1 auto;min-width:0}
+.mt2{margin-top:var(--s2)}.mt3{margin-top:var(--s3)}.mt4{margin-top:var(--s4)}.mt5{margin-top:var(--s5)}
+.mb2{margin-bottom:var(--s2)}.mb3{margin-bottom:var(--s3)}
+.hr{height:1px;background:var(--line);margin:var(--s4) 0}
+.k{font-size:11px;color:var(--dim);letter-spacing:.06em}
+
+/* ============ 2. 页面外壳（画板外） ============ */
+.sheet{max-width:1780px;margin:0 auto;padding:var(--s6) var(--s6) 72px}
+.sheet-head{margin-bottom:var(--s5)}
+.sheet-head h1{font-size:34px;margin:var(--s3) 0 var(--s2)}
+.sheet-head .lede{color:var(--ink-2);max-width:1200px;margin:0}
+.sheet-note{margin-top:var(--s4);padding:var(--s3) var(--s4);border-radius:var(--radius-m);
+  border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px;line-height:1.75}
+.sheet-note b{color:var(--ink)}
+.boards{display:flex;flex-wrap:wrap;gap:var(--s6)}
+.board{display:flex;flex-direction:column;gap:var(--s3)}
+.board-cap h3{font-size:19px}
+.board-cap .src{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:var(--radius-pill);padding:3px 10px;display:inline-block}
+.board-cap p{margin:var(--s2) 0 0;color:var(--muted);font-size:12.5px;line-height:1.7;max-width:560px}
+
+/* ============ 3. 设备框 ============ */
+.phone{position:relative;width:390px;height:844px;border-radius:38px;overflow:hidden;flex:0 0 auto;
+  background:linear-gradient(180deg,var(--bg-0),var(--bg-1) 46%,var(--bg-2));
+  border:6px solid #040713;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.phone::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:32px;box-shadow:inset 0 0 0 1px rgba(124,196,255,.10)}
+.phone.focus{background:linear-gradient(180deg,#060a1c,#070e22)}
+.statusbar{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px 4px;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.statusbar .who{font-family:var(--sans)}
+.phone-body{position:absolute;left:0;right:0;top:32px;bottom:74px;overflow:hidden}
+.phone.focus .phone-body{bottom:0}
+
+.win{position:relative;width:1440px;height:900px;border-radius:14px;overflow:hidden;flex:0 0 auto;
+  background:linear-gradient(180deg,var(--bg-0),var(--bg-1) 46%,var(--bg-2));
+  border:1px solid rgba(124,196,255,.2);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column}
+.win.tall{height:auto;min-height:900px}
+.win.focus{background:linear-gradient(180deg,#060a1c,#070e22)}
+.win-titlebar{display:flex;align-items:center;gap:var(--s2);padding:9px 14px;
+  background:rgba(5,8,23,.7);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.win-titlebar .dots{display:flex;gap:6px}
+.win-titlebar .dots i{width:10px;height:10px;border-radius:50%;background:rgba(124,196,255,.22);display:block}
+.win-titlebar .right{margin-left:auto;display:flex;gap:10px;align-items:center}
+
+/* ============ 4. 星空背景（CSS 几何，无图片） ============ */
+.stars{position:absolute;inset:0;pointer-events:none;opacity:.22;
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 16%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 31% 58%,#dfe9ff,transparent 60%),
+    radial-gradient(1.3px 1.3px at 47% 27%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 63% 74%,#cfe0ff,transparent 60%),
+    radial-gradient(1.2px 1.2px at 78% 19%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 89% 51%,#e6eeff,transparent 60%),
+    radial-gradient(1.3px 1.3px at 94% 84%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 9% 79%,#dfe9ff,transparent 60%);
+  background-size:420px 420px}
+.stars.band{opacity:.22;height:120px;bottom:auto;
+  background-image:
+    radial-gradient(1.1px 1.1px at 12% 30%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 27% 72%,#dfe9ff,transparent 60%),
+    radial-gradient(1.2px 1.2px at 43% 22%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 58% 64%,#cfe0ff,transparent 60%),
+    radial-gradient(1.2px 1.2px at 71% 34%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 86% 70%,#e6eeff,transparent 60%);
+  background-size:300px 120px}
+.focus .stars,.focus .stars.band{opacity:0}
+
+/* ============ 5. 面板 / 卡片 / 浮层 ============ */
+.card{background:var(--card-bg);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4)}
+.card.m{padding:var(--s3);border-radius:var(--radius-m)}
+.card.s{padding:var(--s2) var(--s3);border-radius:var(--radius-s)}
+.card.flat{background:rgba(9,17,42,.4);box-shadow:none}
+.card.tight{padding:var(--s3)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s5)}
+.panel.m{padding:var(--s4);border-radius:var(--radius-m)}
+.dense .panel,.dense .card{background:rgba(9,17,42,.86)}
+.float{background:var(--panel-2);border:1px solid rgba(255,217,138,.22);border-radius:var(--radius);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 44px rgba(2,6,20,.55)}
+.float.m{border-radius:var(--radius-m);padding:var(--s3)}
+.section-h{display:flex;align-items:baseline;gap:var(--s2);margin-bottom:var(--s2)}
+.section-h h4{font-size:14.5px;font-family:var(--sans);font-weight:600}
+.section-h .more{margin-left:auto;font-size:12px;color:var(--sky)}
+.card-t{font-size:16px;font-family:var(--serif);font-weight:700}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.7}
+
+/* ============ 6. 按钮 ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 18px;
+  border-radius:var(--radius-pill);font-size:14px;font-weight:600;letter-spacing:.02em;
+  white-space:nowrap;border:1px solid transparent;line-height:1.2}
+.btn.sm{padding:6px 13px;font-size:12.5px}
+.btn.xs{padding:4px 10px;font-size:11.5px}
+.btn.block{display:flex;width:100%}
+.btn-primary{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);box-shadow:0 10px 34px rgba(255,184,92,.28)}
+.btn-ghost{color:var(--ink);border-color:rgba(160,190,255,.3);background:rgba(16,30,68,.45)}
+.btn-goldline{color:var(--gold);border-color:rgba(255,217,138,.55);background:transparent}
+.btn-violet{color:var(--violet);border-color:rgba(183,156,255,.45);background:rgba(183,156,255,.08)}
+.btn-off{color:var(--dim);border-color:rgba(124,196,255,.14);background:rgba(9,17,42,.5);cursor:not-allowed}
+.btn-danger{color:var(--danger);border-color:rgba(255,143,143,.4);background:rgba(255,143,143,.06)}
+.btn-row{display:flex;gap:var(--s2);flex-wrap:wrap}
+.btn-row.fill .btn{flex:1 1 0}
+.why{margin-top:var(--s2);font-size:11.5px;color:var(--dim);line-height:1.6}
+.why b{color:var(--warn);font-weight:400;font-family:var(--mono)}
+
+/* ============ 7. 胶囊 / 徽标 / 状态 ============ */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:var(--radius-pill);
+  font-size:11px;border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.09);color:#dbe6ff;white-space:nowrap;line-height:1.5}
+.pill.gold{color:var(--gold);border-color:rgba(255,217,138,.55);background:rgba(255,217,138,.1)}
+.pill.violet{color:var(--violet);border-color:rgba(183,156,255,.45);background:rgba(183,156,255,.1)}
+.pill.ok{color:var(--ok);border-color:rgba(143,224,138,.4);background:rgba(143,224,138,.08)}
+.pill.warn{color:var(--warn);border-color:rgba(255,184,92,.45);background:rgba(255,184,92,.08)}
+.pill.danger{color:var(--danger);border-color:rgba(255,143,143,.45);background:rgba(255,143,143,.08)}
+.pill.sky{color:var(--sky);border-color:rgba(124,196,255,.4);background:rgba(124,196,255,.1)}
+.pill.plain{color:var(--muted);border-color:var(--line);background:transparent}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.danger{background:var(--danger)}
+.dot.sky{background:var(--sky)}.dot.dim{background:var(--dim)}.dot.gold{background:var(--gold)}.dot.violet{background:var(--violet)}
+.dot.ring{background:transparent;border:1px dashed var(--dim)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.seg{display:inline-flex;padding:3px;border-radius:var(--radius-pill);border:1px solid rgba(124,196,255,.2);background:rgba(9,17,42,.6)}
+.seg span{padding:4px 12px;border-radius:var(--radius-pill);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.seg span.on{color:var(--gold);background:rgba(255,217,138,.1);font-weight:600}
+.seg.solid span.on{color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63)}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;
+  border:1px solid rgba(124,196,255,.22);background:rgba(124,196,255,.08);color:#dbe6ff;flex:0 0 auto}
+.iconbtn.sm{width:26px;height:26px}
+
+/* ============ 8. 输入 / 表单 ============ */
+.inp{width:100%;padding:10px 13px;border-radius:var(--radius-m);border:1px solid var(--line);
+  background:rgba(9,17,42,.55);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5}
+.inp::placeholder{color:var(--dim)}
+.inp.sm{padding:7px 11px;font-size:13px;border-radius:var(--radius-s)}
+.inp:focus{outline:2px solid var(--sky);outline-offset:2px;border-color:rgba(124,196,255,.55)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field .lb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.field .lb .need{color:var(--warn);font-size:11px}
+.field .hint{font-size:11.5px;color:var(--dim)}
+.field.locked .inp{color:var(--dim);background:rgba(9,17,42,.35)}
+.inputbar{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);
+  border-top:1px solid var(--line);background:rgba(6,11,30,.86)}
+.need-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.need-dot.done{background:transparent;border:1px solid var(--dim)}
+
+/* ============ 9. 手机底部导航（统一骨架，5 项 + 中央「拍」） ============ */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:74px;z-index:5;
+  display:flex;align-items:flex-start;justify-content:space-around;padding:10px 6px 0;
+  background:rgba(6,11,30,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid rgba(124,196,255,.14)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;font-size:11px;color:var(--dim)}
+.tab.on{color:var(--gold)}
+.tab svg{width:20px;height:20px}
+.shot{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:6;
+  width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  color:#1a1408;background:linear-gradient(135deg,#ffe3a3,#ffbe63);box-shadow:0 10px 34px rgba(255,184,92,.34);
+  font-size:11px;font-weight:700;letter-spacing:.06em;border:3px solid #070d24}
+.shot svg{width:22px;height:22px}
+.focus .tabbar,.focus .shot{display:none}
+
+/* ============ 10. 手机顶栏 ============ */
+.appbar{position:relative;z-index:3;display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4) 0}
+.appbar h3{font-size:20px;flex:1 1 auto;min-width:0}
+.appbar .back{font-size:13px;color:var(--muted)}
+.appbar.plain{padding:var(--s3) var(--s4) 0}
+
+/* ============ 11. 电脑左侧栏（统一骨架，C+E 合成一套） ============ */
+.sidebar{width:232px;flex:0 0 232px;background:rgba(6,11,30,.72);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:var(--s3) 0}
+.sidebar .grp{padding:var(--s3) var(--s4) 6px;font-size:11px;color:var(--dim);letter-spacing:.06em}
+.sidebar .it{display:flex;align-items:center;gap:var(--s2);padding:7px var(--s4);font-size:13.5px;color:var(--muted)}
+.sidebar .it .n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.sidebar .it.on{color:var(--gold);background:rgba(255,217,138,.08);box-shadow:inset 2px 0 0 var(--gold)}
+.sidebar .foot{margin-top:auto;padding:var(--s3) var(--s4);border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.7}
+.win-body{flex:1 1 auto;display:flex;min-height:0}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.main-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s5);border-bottom:1px solid var(--line)}
+.main-head h3{font-size:22px}
+.main-head .crumb{font-size:12px;color:var(--dim)}
+.main-head .tools{margin-left:auto;display:flex;gap:var(--s2);align-items:center}
+.toolbar{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;padding:var(--s2) var(--s5);border-bottom:1px solid var(--line)}
+.statusline{display:flex;align-items:center;gap:var(--s4);padding:6px var(--s5);font-size:11.5px;color:var(--dim);
+  border-top:1px solid var(--line);background:rgba(5,8,23,.6)}
+
+/* ============ 12. 电脑右侧问派蒙栏（统一骨架，两端同一套） ============ */
+.paimon{width:380px;flex:0 0 380px;background:rgba(6,11,30,.78);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0}
+.paimon.narrow{width:44px;flex:0 0 44px}
+.paimon-head{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;padding:var(--s3) var(--s4);border-bottom:1px solid var(--line)}
+.paimon-head .ttl{font-family:var(--serif);font-size:16px;font-weight:700;white-space:nowrap}
+.paimon-head .row{flex-wrap:wrap}
+.paimon-body{flex:1 1 auto;overflow:hidden;padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:var(--s3)}
+.paimon-foot{border-top:1px solid var(--line)}
+.bubble{border-radius:var(--radius-m);padding:var(--s2) var(--s3);font-size:13.5px;line-height:1.7}
+.bubble.me{background:rgba(124,196,255,.1);border:1px solid rgba(124,196,255,.22);align-self:flex-end;max-width:88%}
+.bubble.ai{background:rgba(183,156,255,.08);border:1px solid rgba(183,156,255,.3)}
+.bubble .meta{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:11px;color:var(--dim)}
+.bubble .basis{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(183,156,255,.3);font-size:11.5px;color:var(--dim)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--radius-pill);
+  font-size:11.5px;border:1px solid rgba(124,196,255,.24);background:rgba(124,196,255,.08);color:#dbe6ff}
+.chip .x{color:var(--dim);font-size:11px}
+.degrade{padding:var(--s2) var(--s3);border-radius:var(--radius-s);border:1px solid rgba(255,184,92,.45);
+  background:rgba(255,184,92,.08);color:var(--warn);font-size:12px;line-height:1.6}
+.orb{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,rgba(183,156,255,.55),rgba(103,66,190,.85));
+  border:2px solid rgba(183,156,255,.5);box-shadow:0 8px 26px rgba(103,66,190,.45)}
+.orb svg{width:22px;height:22px;color:#fff}
+
+/* ============ 13. 表格（高密度工作台） ============ */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:6px 10px;border-bottom:1px solid var(--line)}
+.tbl th{font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.05em;background:rgba(9,17,42,.6);position:sticky;top:0}
+.tbl tbody tr:hover{background:rgba(124,196,255,.05)}
+.tbl tr.on{box-shadow:inset 0 0 0 1px rgba(255,217,138,.55);background:rgba(255,217,138,.05)}
+.tbl tr.on td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
+.tbl td.num{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.tbl .id{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.tbl-wrap{border:1px solid var(--line);border-radius:var(--radius-m);overflow:hidden;background:rgba(9,17,42,.35)}
+.cols{display:flex;gap:var(--s4);min-height:0}
+.cols>*{min-width:0}
+.col-div{width:1px;background:var(--line);flex:0 0 1px}
+
+/* ============ 14. 星图（内联 SVG，原创几何） ============ */
+.map{position:absolute;left:0;right:0;top:0;bottom:0}
+.map svg{width:100%;height:100%;display:block}
+.e{stroke:rgba(124,196,255,.55);stroke-width:1.2;fill:none;stroke-linecap:round}
+.e.cross{stroke:var(--violet);stroke-dasharray:4 5}
+.e.skip{stroke:var(--warn);stroke-dasharray:9 7;opacity:.85}
+.e.trail{stroke:var(--gold);stroke-width:1.6;opacity:.85}
+.nd circle.c{fill:var(--dim)}
+.nd.lit circle.c{fill:var(--gold)}
+.nd.learn circle.c{fill:var(--sky)}
+.nd.weak circle.r{fill:none;stroke:var(--dim);stroke-dasharray:3 3;stroke-width:1.2}
+.nd.sel circle.r{fill:none;stroke:var(--gold);stroke-width:1.5}
+.nd.sel circle.c{fill:var(--gold)}
+.nd text{font-family:var(--sans);font-size:11px;fill:var(--muted)}
+.nd.lit text,.nd.sel text{fill:var(--ink)}
+.halo{fill:none;stroke:var(--gold);stroke-width:1;opacity:.3}
+.legend{position:absolute;display:flex;flex-wrap:wrap;gap:4px 12px;padding:7px 11px;border-radius:var(--radius-m);
+  background:rgba(9,17,42,.74);border:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:16px;height:0;border-top:1.4px solid rgba(124,196,255,.7);display:inline-block}
+.legend i.c{border-top:1.4px dashed var(--violet)}
+.legend i.s{border-top:1.4px dashed var(--warn)}
+.legend i.d{border-top:1.4px dotted var(--dim)}
+.legend i.g{border-top:1.6px solid var(--gold)}
+
+/* ============ 15. 抽屉 / 浮层（手机） ============ */
+.drawer{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;
+  background:var(--panel-2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-top:1px solid rgba(255,217,138,.22);border-radius:var(--radius) var(--radius) 0 0;
+  box-shadow:0 -20px 50px rgba(2,6,20,.6)}
+.grab{width:42px;height:4px;border-radius:2px;background:rgba(124,196,255,.3);margin:9px auto 4px;flex:0 0 auto}
+.scrim{position:absolute;inset:0;background:rgba(2,5,16,.62);z-index:3}
+
+/* ============ 16. 通用小件 ============ */
+.meter{height:6px;border-radius:3px;background:rgba(124,196,255,.14);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#7cc4ff,#a9d8ff)}
+.meter.gold i{background:linear-gradient(90deg,#ffd98a,#ffb85c)}
+.pline{height:1px;background:var(--line)}
+.pline.gold{background:rgba(255,217,138,.3)}
+.bar{height:8px;border-radius:4px;border:1px solid var(--line);overflow:hidden;background:rgba(9,17,42,.4)}
+.bar i{display:block;height:100%;background:var(--sky)}
+.bar.ok i{background:var(--ok)}.bar.warn i{background:var(--warn)}.bar.danger i{background:var(--danger)}
+.kv{display:flex;gap:var(--s2);font-size:12.5px;line-height:1.7}
+.kv .k2{color:var(--dim);flex:0 0 auto;min-width:64px}
+.kv .v2{color:var(--ink-2);min-width:0}
+.diff{border-radius:var(--radius-s);border:1px solid var(--line);overflow:hidden;font-size:13px;line-height:1.7}
+.diff .ln{display:flex;gap:8px;padding:3px 10px}
+.diff .ln .sg{font-family:var(--mono);font-size:12px;flex:0 0 auto;width:12px}
+.diff .ln.del{background:rgba(255,143,143,.08);border-left:2px solid var(--danger)}
+.diff .ln.del .tx{color:var(--danger);text-decoration:line-through}
+.diff .ln.add{background:rgba(143,224,138,.08);border-left:2px solid var(--ok)}
+.diff .ln.add .tx{color:var(--ink)}
+.diff .ln.ctx{color:var(--muted)}
+.mask{display:inline-block;padding:0 6px;border-radius:4px;background:rgba(124,196,255,.16);color:var(--dim);
+  font-size:11px;letter-spacing:.08em}
+.photo{position:relative;border-radius:var(--radius-s);border:1px solid var(--line);background:#dfe6f5;overflow:hidden}
+.photo .ink{position:absolute;background:#1b2440;border-radius:2px}
+.photo .box{position:absolute;border:1.5px solid var(--gold);border-radius:4px}
+.photo .tagbox{position:absolute;padding:1px 6px;border-radius:4px;background:var(--gold);color:#1a1408;font-size:10px;font-weight:700}
+.ring{display:block}
+.ring .trk{fill:none;stroke:rgba(124,196,255,.16);stroke-width:3}
+.ring .val{fill:none;stroke:var(--sky);stroke-width:3;stroke-linecap:round}
+.ring .dotp{fill:var(--gold)}
+.ring text{font-family:var(--mono);fill:var(--ink)}
+.flowbar{display:flex;align-items:center;gap:0;padding:var(--s2) var(--s5);border-bottom:1px solid var(--line)}
+.flowbar .st2{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap}
+.flowbar .st2 i{width:8px;height:8px;border-radius:50%;border:1px dashed var(--dim);display:block}
+.flowbar .st2.done{color:var(--sky)}
+.flowbar .st2.done i{background:var(--sky);border-style:solid;border-color:var(--sky)}
+.flowbar .st2.cur{color:var(--gold)}
+.flowbar .st2.cur i{background:var(--gold);border-style:solid;border-color:var(--gold)}
+.flowbar .ln2{flex:1 1 0;height:1px;background:rgba(124,196,255,.3);margin:0 8px;min-width:14px}
+.tl{position:relative;padding-left:18px}
+.tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.tl .ev{position:relative;padding:5px 0}
+.tl .ev::before{content:"";position:absolute;left:-16px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.tl .ev.cur::before{background:var(--gold)}
+.tl .ev .t{font-size:12.5px;color:var(--ink-2)}
+.tl .ev .m{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+.empty{padding:var(--s5) var(--s4);text-align:center;color:var(--muted);font-size:13px;line-height:1.8;
+  border:1px dashed var(--line);border-radius:var(--radius-m)}
+.empty .nx{margin-top:var(--s2);display:flex;gap:var(--s2);justify-content:center;flex-wrap:wrap}
+.rulebar{display:flex;gap:var(--s3);flex-wrap:wrap;padding:var(--s2) var(--s3);border-radius:var(--radius-s);
+  border:1px solid var(--line);background:rgba(9,17,42,.5);font-size:12px;color:var(--muted)}
+.rulebar b{color:var(--ink-2);font-weight:400}
+.note-line{padding:var(--s2) var(--s3);border-radius:var(--radius-s);border:1px solid rgba(255,184,92,.4);
+  background:rgba(255,184,92,.07);color:var(--warn);font-size:12px;line-height:1.65}
+.note-line.info{border-color:rgba(124,196,255,.3);background:rgba(124,196,255,.07);color:var(--sky)}
+.note-line.ok{border-color:rgba(143,224,138,.35);background:rgba(143,224,138,.07);color:var(--ok)}
+
+/* ============ 17. 专注态（D 子模式，退出专注即恢复） ============ */
+.focus .card,.focus .panel{background:rgba(9,17,42,.4);box-shadow:none;border-radius:12px}
+.focus .card.m{border-radius:8px}
+.focus .btn-primary{color:var(--gold);background:transparent;border-color:rgba(255,217,138,.55);box-shadow:none}
+.focus .card,.focus .btn{border-color:var(--line)}
+.focus .appbar h3{font-size:14.5px;font-family:var(--mono);font-weight:400;color:var(--muted)}
+.focusbar{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4) 0;font-size:12.5px;color:var(--muted)}
+.focusbar .exit{color:var(--muted)}
+.focusbar .mid{flex:1 1 auto;text-align:center;font-family:var(--mono)}
+.focusbar .tm{font-family:var(--mono);color:var(--ink-2)}
+.focusbar .q{font-family:var(--mono);color:var(--ink-2)}
+.pline2{position:relative;height:1px;background:rgba(238,243,255,.4);margin:var(--s3) 0 0}
+.pline2 .cur{position:absolute;top:-1.5px;width:4px;height:4px;border-radius:50%;background:var(--gold)}
+.focus-actions{display:flex;align-items:center;justify-content:space-between;padding:var(--s3) var(--s4);
+  font-size:13.5px;color:var(--muted);border-top:1px solid var(--line)}
+.focus-actions .mid2{color:var(--ink-2)}
+.stem{font-family:var(--serif);font-size:20px;line-height:1.9;color:var(--ink)}
+.opt{display:flex;align-items:center;gap:var(--s2);padding:10px 12px;border-radius:8px;border:1px solid var(--line);
+  font-size:14px;color:var(--ink-2)}
+.opt.on{border-color:rgba(238,243,255,.5);color:var(--ink);font-weight:600}
+.opt .k2{font-family:var(--mono);font-size:12px;color:var(--dim);width:16px}
+
+/* ============ 18. 列表行 ============ */
+.lst{display:flex;flex-direction:column}
+.lst .row2{display:flex;align-items:flex-start;gap:var(--s2);padding:9px 0;border-bottom:1px solid var(--line)}
+.lst .row2:last-child{border-bottom:0}
+.lst .row2 .tx{flex:1 1 auto;min-width:0}
+.lst .row2 .tx .t1{font-size:13.5px;color:var(--ink)}
+.lst .row2 .tx .t2{font-size:12px;color:var(--muted);margin-top:2px}
+.lst .row2 .rt{flex:0 0 auto;text-align:right}
+
+/* ============ 19. 原文示意（答题照片 / 试卷） ============ */
+.paper{position:relative;border-radius:var(--radius-s);background:#e4eaf7;overflow:hidden}
+.paper .ln3{position:absolute;left:12%;right:12%;height:2px;border-radius:1px;background:rgba(27,36,64,.55)}
+.paper .hand{position:absolute;height:2px;border-radius:1px;background:rgba(27,36,64,.75)}
+.paper .corner{position:absolute;width:14px;height:14px;border:1.5px solid var(--gold)}
+.paper .corner.tl{left:8px;top:8px;border-right:0;border-bottom:0}
+.paper .corner.tr{right:8px;top:8px;border-left:0;border-bottom:0}
+.paper .corner.bl{left:8px;bottom:8px;border-right:0;border-top:0}
+.paper .corner.br{right:8px;bottom:8px;border-left:0;border-top:0}
+
+/* ============ 20. 沙漏 / 星卡 ============ */
+.hourglass{display:block}
+.hourglass path{fill:none;stroke:var(--sky);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.hourglass .sand{fill:rgba(255,217,138,.35);stroke:none}
+.starcard{border:1px solid var(--line);border-radius:12px;background:rgba(9,17,42,.4);padding:var(--s5) var(--s4);
+  text-align:center;position:relative}
+.starcard .q{font-family:var(--serif);font-size:24px;line-height:1.6;color:var(--ink)}
+.starcard .a{font-family:var(--mono);font-size:15px;color:var(--ink-2);margin-top:var(--s3)}
+.starcard .sp{position:absolute;right:14px;bottom:12px;width:3px;height:3px;border-radius:50%;background:var(--gold)}
+
+/* ============ 21. 流程条（E：位置指示，不是导航） ============ */
+.wf{display:flex;align-items:center;gap:0;padding:var(--s2) 0}
+.wf .s3{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap}
+.wf .s3 i{width:8px;height:8px;border-radius:50%;border:1px dashed var(--dim);display:block;flex:0 0 auto}
+.wf .s3.done{color:var(--sky)}.wf .s3.done i{background:var(--sky);border:1px solid var(--sky)}
+.wf .s3.cur{color:var(--gold)}.wf .s3.cur i{background:var(--gold);border:1px solid var(--gold)}
+.wf .l3{flex:1 1 0;height:1px;background:rgba(124,196,255,.3);margin:0 7px;min-width:10px}
+
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="sheet-head">
+  <span class="pill gold">总体方案 · 2026-12-30 审核通过 · 电脑端</span>
+  <h1>电脑端画板 · 一套左侧栏贯穿 9 屏</h1>
+  <p class="lede">整套电脑端只用一套骨架：左侧栏四组导航（学习 / 个人 / 数据处理 / 后台）、主区多栏、右侧问派蒙常驻栏、底部状态行。C 与 E 合成<b>同一套左侧栏</b>，不各做入口；B 只借对开布局，<b>不加任何仿书页特效</b>；A 供知识星图工作台与问派蒙侧栏；D 的专注态是全屏做题子模式。与手机端共用同一份 <code>design-system.css</code>——两端只换布局，不换组件。</p>
+  <div class="sheet-note">
+    <b>声明：</b>本项目为个人非商业开源项目（发布者：提瓦特闪光，MIT），与原神、米哈游及其关联公司无关；不使用官方图片、Logo、角色立绘、音乐或其他官方素材。图形全部为 CSS 几何与内联 SVG 原创绘制；示例题目、知识点、采分点、分数、账号、ID、哈希一律自编虚构，不含真实题库数据、真实密钥与个人信息。<br>
+    <b>B 去仿书页特效：</b>保留布局 / 笔记流 / 对开结构；去除纸张纹理、翻页、书页卷角、纸感底纹、横线稿纸、页边距线、装订阴影、书签丝带、页码、羽毛笔。替代物是深蓝 <code>--panel</code> 面板 + <code>1px</code> <code>--line</code> 细描边 + 中缝一条 1px 竖线。<br>
+    <b>本轮范围：</b>概念稿，不写生产代码；58mm 便携打印机界面本轮不做（硬件 2027-01-25 后开工）。
+  </div>
+</div>
+<div class="boards">
+<!-- ===== 屏 1 · 控制中心总览 ===== -->
+<div class="board">
+  <div class="win tall">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="pill plain">1440 宽</span><span class="dim">已连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div>
+        <div class="it">知识星图<span class="n">141</span></div>
+        <div class="it">万卷库<span class="n">38</span></div>
+        <div class="it">卷轴工坊<span class="n">6</span></div>
+        <div class="it">电脑端笔记页</div>
+        <div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div>
+        <div class="it">回响<span class="n">17</span></div>
+        <div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div>
+        <div class="it">数据上传 / 导入</div>
+        <div class="it">录入校对工位</div>
+        <div class="it">把关台<span class="n">3</span></div>
+        <div class="it">出处簿<span class="n">645</span></div>
+        <div class="it">教学路径配置</div>
+        <div class="grp">后台</div>
+        <div class="it on">控制中心</div>
+        <div class="it">知识库管理</div>
+        <div class="it">题库管理</div>
+        <div class="it">账户与角色</div>
+        <div class="it">任务队列<span class="n">1</span></div>
+        <div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 已连接服务端<br>问派蒙 · 本地 API 已配置<br>自建实例 · 不推送主库</div>
+      </div>
+      <div class="main dense">
+        <div class="main-head"><span class="crumb">后台 /</span><h3>控制中心</h3>
+          <span class="tools"><span class="pill plain">GET /api/v1/health</span><span class="pill plain">GET /api/v1/capabilities</span><span class="btn sm btn-ghost">刷新</span></span></div>
+        <div class="toolbar"><span class="k">待办摘要</span><span class="pill warn">待审 3</span><span class="pill danger">失败任务 1</span><span class="pill plain">上次备份 昨天 03:12</span><span class="pill plain">本库 264 题 · 141 节点</span></div>
+        <div style="padding:16px 20px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
+          <div class="panel m">
+            <div class="section-h"><h4>知识库节点 / 关系</h4><span class="more">141 / 139</span></div>
+            <div class="lst">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">动量守恒</div><div class="t2">选必一 · 在学 · v3 · 已通过</div></div><span class="pill plain">kn_1a2b</span></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">碰撞</div><div class="t2">选必一 · 在学 · v2 · 已通过</div></div><span class="pill plain">kn_3c4d</span></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">电磁感应</div><div class="t2">选必二 · 待补 · 需先补修必修三</div></div><span class="pill plain">kn_5e6f</span></div>
+              <div class="row2"><span class="dot ring" style="margin-top:6px"></span><div class="tx"><div class="t1">必修三 · 全部节点</div><div class="t2">教学路径 · 跳过（学校不学）</div></div><span class="pill plain">skip</span></div>
+            </div>
+            <div class="row wrap mt2"><span class="pill plain">contains</span><span class="pill plain">prerequisite</span><span class="pill plain">successor</span><span class="pill plain">easily_confused</span><span class="pill plain">cross_chapter_same_origin</span><span class="pill plain">method_related</span></div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>题库</h4><span class="more">264 题</span></div>
+            <div class="lst">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">q_9f3c…a41d</div><div class="t2">计算 · 基础 · 选必一 · 已通过 · v2</div></div><span class="pill plain">local</span></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">q_2b7e…c09f</div><div class="t2">选择 · 中档 · 选必一 · 待审 · v2</div></div><span class="pill plain">personal</span></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">q_7d1a…e52b</div><div class="t2">解答 · 较难 · 变式 · 存疑待人工</div></div><span class="pill plain">local</span></div>
+            </div>
+            <div class="note-line info mt2">内容哈希服务端计算；同内容重复提交 409 QUESTION_DUPLICATE 并回 existing_id。</div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>教学路径配置</h4><span class="more">v3</span></div>
+            <span class="k">册次规则 volume_rules（后出现覆盖先出现）</span>
+            <div class="lst mt2">
+              <div class="row2"><div class="tx"><div class="t1">人教版 必修第三册</div><div class="t2">→ skip · 学校跳过</div></div><span class="pill warn">跳过</span></div>
+              <div class="row2"><div class="tx"><div class="t1">人教版 选择性必修第一册</div><div class="t2">→ normal</div></div><span class="pill ok">在学</span></div>
+              <div class="row2"><div class="tx"><div class="t1">人教版 选择性必修第二册</div><div class="t2">→ pending · 需先补修必修三</div></div><span class="pill warn">待补</span></div>
+            </div>
+            <span class="k mt3">节点覆盖 node_overrides（优先）</span>
+            <div class="lst mt2"><div class="row2"><div class="tx"><div class="t1">kn_5e6f · 电磁感应</div><div class="t2">→ pending · 覆盖册次规则</div></div><span class="pill gold">优先</span></div></div>
+            <div class="row mt3" style="gap:8px"><div class="card s grow"><span class="k">applied</span><b class="mono t16">12</b></div><div class="card s grow"><span class="k">unchanged</span><b class="mono t16">128</b></div><div class="card s grow"><span class="k">version</span><b class="mono t16">3</b></div></div>
+            <div class="btn-row mt2"><span class="btn sm btn-primary">应用到节点</span><span class="btn sm btn-ghost">本地预览</span></div>
+            <div class="why">预览为本地计算，以应用结果为准；重复 apply 幂等（applied=0）。</div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>账户与角色</h4><span class="more">2 个账号</span></div>
+            <div class="lst">
+              <div class="row2"><span class="pill gold">admin</span><div class="tx"><div class="t1">阿星（虚构）</div><div class="t2">首个注册用户 · 可决定 / 可下架</div></div></div>
+              <div class="row2"><span class="pill plain">member</span><div class="tx"><div class="t1">小光（虚构）</div><div class="t2">其后注册 · 可提交 / 可撤回本人</div></div></div>
+            </div>
+            <div class="note-line mt2">界面按服务端实现设计：首个 admin、其后 member。与设计方案 v0.5「全员管理员」口径不一致，待拍板。</div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>任务队列</h4><span class="more">jobs</span></div>
+            <div class="tbl-wrap"><table class="tbl"><thead><tr><th>类型</th><th>状态</th><th>操作</th></tr></thead><tbody>
+              <tr><td class="id">ingest.recognize</td><td><span class="st"><span class="dot sky"></span>queued</span></td><td><span class="btn xs btn-ghost">取消</span></td></tr>
+              <tr><td class="id">ingest.recognize</td><td><span class="st"><span class="dot sky"></span>running</span></td><td><span class="btn xs btn-ghost">取消</span></td></tr>
+              <tr><td class="id">ingest.recognize</td><td><span class="st"><span class="dot ok"></span>done</span></td><td><span class="btn xs btn-off">取消</span></td></tr>
+              <tr class="on"><td class="id">ingest.recognize</td><td><span class="st"><span class="dot danger"></span>failed</span></td><td><span class="btn xs btn-ghost">重试</span></td></tr>
+              <tr><td class="id">noop</td><td><span class="st"><span class="dot dim"></span>cancelled</span></td><td><span class="btn xs btn-off">重试</span></td></tr>
+            </tbody></table></div>
+            <div class="why">终态不能取消（409 JOB_NOT_CANCELLABLE）；非 failed 不能重试（409 JOB_NOT_RETRYABLE）。失败原因脱敏后显示，不显示堆栈。</div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>备份与恢复 · 系统能力</h4><span class="more">q1-backup-v1</span></div>
+            <div class="lst">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">q1-backup-20261229.zip</div><div class="t2">昨天 03:12 · 校验通过 · drill 只读源通过</div></div><span class="pill ok">可用</span></div>
+            </div>
+            <div class="btn-row mt2"><span class="btn sm btn-ghost">备份</span><span class="btn sm btn-ghost">校验</span><span class="btn sm btn-ghost">演练</span><span class="btn sm btn-danger">恢复</span></div>
+            <div class="why">恢复时目标已存在会先写 <b>.pre-restore-&lt;ts&gt;</b>，失败自动回滚。无 HTTP API，本轮界面走本机 CLI。</div>
+            <div class="hr"></div>
+            <span class="k">capabilities（只列真实已实现）</span>
+            <div class="kv mt2"><span class="k2">instance_role</span><span class="v2 mono">self_hosted</span></div>
+            <div class="kv"><span class="k2">upstream_publish</span><span class="v2 mono">false</span></div>
+            <div class="kv"><span class="k2">features</span><span class="v2">S1 不声称未实现能力，列表为空</span></div>
+          </div>
+        </div>
+        <div class="statusline"><span>本地档案 · 已连接服务端</span><span>问派蒙 · 本地 API 已配置</span><span>AI 修改只存本地，不自动上传</span><span>队列 1 失败</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 C 卷轴工坊 + E 把关台与录入校对 · 控制中心</span>
+    <h3 class="mt2">屏 1 · 控制中心总览</h3>
+    <p>左侧栏是<b>一套</b>骨架（C 与 E 合成，不各做入口），学习 / 个人 / 数据处理 / 后台四组。主区把后台六件事一次摊开：知识库与题库、教学路径、账户角色、任务队列、备份恢复、系统能力。按钮按服务端状态置灰并写明错误码。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 2 · 数据上传 / 导入 ===== -->
+<div class="board">
+  <div class="win tall">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 数据上传 / 导入</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="dim">已连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div><div class="it">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div><div class="it">电脑端笔记页</div><div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div>
+        <div class="it on">数据上传 / 导入</div><div class="it">录入校对工位</div><div class="it">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 已连接服务端<br>问派蒙 · 本地 API 已配置</div>
+      </div>
+      <div class="main dense">
+        <div class="main-head"><span class="crumb">数据处理 /</span><h3>数据上传 / 导入</h3>
+          <span class="tools"><span class="pill plain">POST /api/v1/assets</span><span class="pill plain">POST /api/v1/ingest/batches</span><span class="pill plain">POST /api/v1/ingest/batches/{id}/pages</span></span></div>
+        <div style="padding:16px 20px;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px">
+          <div class="panel m">
+            <div class="section-h"><h4>上传区</h4><span class="more">拖拽或选文件</span></div>
+            <div class="empty" style="padding:26px 16px">
+              把答卷照片或 PDF 拖到这里
+              <div class="sub mt2">jpeg · png · webp · pdf　单文件上限 20 MiB</div>
+              <div class="nx"><span class="btn sm btn-ghost">选文件</span></div>
+            </div>
+            <span class="k mt3" style="display:block">文件队列</span>
+            <div class="lst mt2">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">自编第 1 页.jpg</div><div class="t2">已归档 · sha256 9f2c…a41d · 1.4 MiB</div></div><span class="pill ok">201</span></div>
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">自编第 2 页.jpg</div><div class="t2">内容相同，已复用 · 不重复存盘</div></div><span class="pill plain">200</span></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">自编第 3 页.jpg</div><div class="t2">上传中 62%</div></div><span class="pill sky">上传中</span></div>
+              <div class="row2"><span class="dot danger" style="margin-top:6px"></span><div class="tx"><div class="t1">自编第 4 页.bmp</div><div class="t2">类型不在白名单，选文件时就拦下，未上传</div></div><span class="pill danger">415</span></div>
+              <div class="row2"><span class="dot danger" style="margin-top:6px"></span><div class="tx"><div class="t1">自编整卷.pdf</div><div class="t2">超过 20 MiB 上限</div></div><span class="pill danger">413</span></div>
+            </div>
+            <div class="note-line info mt2">内容寻址：同 sha 已存在返回 200 并复用同一资产，不重复存盘。</div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>导入包</h4><span class="more">shared/import-templates</span></div>
+            <div class="lst">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">manifest.schema.json 校验</div><div class="t2">通过 · 12 个字段齐全</div></div><span class="pill ok">通过</span></div>
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">dry-run 预演</div><div class="t2">将新增 2 题 · 更新 1 题 · 冲突 0</div></div><span class="pill ok">已完成</span></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">旧口径内容哈希</div><div class="t2">需 --rehash 重算，否则去重口径不一致</div></div><span class="pill warn">待处理</span></div>
+            </div>
+            <div class="btn-row mt3"><span class="btn sm btn-primary">正式导入</span><span class="btn sm btn-ghost">重跑 dry-run</span><span class="btn sm btn-ghost">--rehash</span></div>
+            <div class="why">「正式导入」需先过 dry-run；未过时置灰。导入走 <b>tools/import_template/</b> CLI，无 HTTP API。</div>
+            <div class="hr"></div>
+            <span class="k">接口未开放（置灰）</span>
+            <div class="lst mt2">
+              <div class="row2"><div class="tx"><div class="t1">新建题型卡</div><div class="t2">question_type 表已建，无 CRUD API</div></div><span class="btn xs btn-off">接口未开放</span></div>
+              <div class="row2"><div class="tx"><div class="t1">新建评分细则</div><div class="t2">rubric 表已建，无 CRUD API</div></div><span class="btn xs btn-off">接口未开放</span></div>
+            </div>
+          </div>
+          <div class="panel m">
+            <div class="section-h"><h4>批次 · 批次 / 页面 / 条目三层</h4><span class="more">bat_1a2b</span></div>
+            <div class="lst">
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">自编第 1 章答卷</div><div class="t2">open → processing · 物理 · 3 页 · 5 条目</div></div><span class="pill sky">处理中</span></div>
+              <div class="row2" style="padding-left:18px"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">第 1 页 · uploaded → recognized</div><div class="t2">2 条目 · 识别器 mock</div></div><span class="pill plain">已识别</span></div>
+              <div class="row2" style="padding-left:18px"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">第 2 页 · recognized</div><div class="t2">2 条目 · 待校对</div></div><span class="pill gold">待校对</span></div>
+              <div class="row2" style="padding-left:18px"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">第 3 页 · failed</div><div class="t2">RECOGNITION_FAILED · 页面与任务已落库</div></div><span class="btn xs btn-ghost">重试</span></div>
+              <div class="row2" style="padding-left:36px"><span class="dot gold" style="margin-top:6px"></span><div class="tx"><div class="t1">条目 2 · edited</div><div class="t2">已校对 · version 2</div></div><span class="btn xs btn-ghost">进工位</span></div>
+              <div class="row2" style="padding-left:36px"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">条目 1 · submitted</div><div class="t2">已锁定 · 只读 + 锁标</div></div><span class="pill plain">锁定</span></div>
+            </div>
+            <div class="note-line mt2">页面 queued / recognizing 两态在当前同步识别路径下不会停留（概念扩展）。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 C 卷轴工坊 + E 把关台与录入校对 · 数据上传</span>
+    <h3 class="mt2">屏 2 · 数据上传 / 导入</h3>
+    <p>上传区按白名单与 20 MiB 先拦，同内容复用不重复存盘；导入包先过 manifest 校验与 dry-run 才放开「正式导入」；批次按批次 / 页面 / 条目三层展开。未开放的能力置灰并写「接口未开放」。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 3 · 录入校对工位 ===== -->
+<div class="board">
+  <div class="win tall">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 录入校对工位</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="dim">已连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div><div class="it">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div><div class="it">电脑端笔记页</div><div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div><div class="it">数据上传 / 导入</div><div class="it on">录入校对工位</div><div class="it">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 已连接服务端<br>问派蒙 · 本地 API 已配置</div>
+      </div>
+      <div class="main dense">
+        <div class="main-head"><span class="crumb">数据处理 / 录入校对工位 /</span><h3>bat_1a2b · 第 2 页 · 条目 2</h3>
+          <span class="tools"><span class="pill gold">已校对</span><span class="pill plain">version 2</span><span class="btn sm btn-ghost">上一条</span><span class="btn sm btn-ghost">下一条</span></span></div>
+        <div class="flowbar">
+          <span class="st2 done"><i></i>批次</span><span class="ln2"></span>
+          <span class="st2 done"><i></i>页面</span><span class="ln2"></span>
+          <span class="st2 done"><i></i>识别</span><span class="ln2"></span>
+          <span class="st2 cur"><i></i>条目</span><span class="ln2"></span>
+          <span class="st2"><i></i>待审</span><span class="ln2"></span>
+          <span class="st2"><i></i>决定</span><span class="ln2"></span>
+          <span class="st2"><i></i>审计</span>
+          <span class="dim t12" style="margin-left:auto">流程条是位置指示，不能跳站改状态</span>
+        </div>
+        <div style="padding:14px 20px;display:grid;grid-template-columns:400px 1fr 340px;gap:16px">
+          <div class="panel m">
+            <div class="section-h"><h4>原图对照</h4><span class="more">第 2 页 / 共 3 页</span></div>
+            <div class="paper" style="height:300px">
+              <span class="ln3" style="top:36px;width:42%"></span><span class="ln3" style="top:60px;width:56%"></span>
+              <span class="ln3" style="top:84px;width:38%"></span>
+              <span class="hand" style="left:14%;top:116px;width:46%"></span><span class="hand" style="left:14%;top:138px;width:58%"></span>
+              <span class="ln3" style="top:176px;width:50%"></span><span class="ln3" style="top:200px;width:34%"></span>
+              <span class="hand" style="left:14%;top:232px;width:52%"></span>
+              <span class="box" style="left:8%;top:100px;right:8%;height:58px;position:absolute;border:1.5px solid var(--gold);border-radius:4px"></span>
+              <span class="tagbox" style="left:8%;top:100px">题 2 · 人工框选</span>
+              <span class="mask" style="position:absolute;left:50%;top:8px;transform:translateX(-50%)">姓名班级 · 录入时已切掉</span>
+            </div>
+            <div class="note-line mt3">识别器 mock · 置信度 0.00 · bbox=null<br>题号框没有服务端坐标，由人工拖出并如实标注「人工框选」。</div>
+            <div class="lst mt2">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">题 1</div><div class="t2">已提交 · 锁定</div></div><span class="pill plain">锁定</span></div>
+              <div class="row2" style="background:rgba(255,217,138,.06)"><span class="dot gold" style="margin-top:6px"></span><div class="tx"><div class="t1">题 2</div><div class="t2">已校对 · 当前</div></div><span class="pill gold">当前</span></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">题 3</div><div class="t2">待校对</div></div><span class="pill sky">待校对</span></div>
+            </div>
+          </div>
+
+          <div class="panel m">
+            <div class="section-h"><h4>结构化字段</h4><span class="more">PATCH /api/v1/ingest/items/{id}</span></div>
+            <div class="col g3">
+              <div class="field"><span class="lb">题干 stem.text<span class="need">必填</span><span class="need-dot done"></span></span>
+                <span class="inp sm">自编示例：光滑水平面上，质量 2 kg 的 A 以 3 m/s 撞上静止的 1 kg 的 B，碰后两物共速。求共速大小。</span></div>
+              <div class="field"><span class="lb">公式 stem.latex<span class="need-dot done"></span></span>
+                <span class="inp sm mono">m_1 v_1 = (m_1 + m_2) v</span></div>
+              <div class="field"><span class="lb">图 stem.figure_refs<span class="need-dot done"></span></span>
+                <span class="inp sm mono">fig_7c1e</span></div>
+              <div class="field"><span class="lb">选项 options<span class="need-dot done"></span></span>
+                <span class="inp sm">A 1 m/s　B 2 m/s　C 3 m/s　D 4 m/s</span></div>
+              <div class="field"><span class="lb">答案 answer<span class="need">必填</span><span class="need-dot done"></span></span>
+                <span class="inp sm">B</span></div>
+              <div class="field"><span class="lb">解析 analysis.steps<span class="need-dot done"></span></span>
+                <span class="inp sm">1 选系统与正方向；2 列出动量守恒式；3 代入求 v</span></div>
+              <div class="field"><span class="lb">评分细则 rubric.scoring_points<span class="need-dot"></span></span>
+                <span class="inp sm" style="color:var(--warn)">未填 · 提交时会拦（服务端必填口径）</span></div>
+              <div class="field"><span class="lb">知识点 / 题型 / 思考方式 / 素养<span class="need-dot done"></span></span>
+                <div class="row wrap"><span class="pill gold">动量守恒</span><span class="pill gold">碰撞</span><span class="pill plain">计算</span><span class="pill plain">守恒思想</span><span class="pill plain">模型建构</span><span class="pill plain">＋</span></div></div>
+              <div class="row" style="gap:10px">
+                <div class="field grow"><span class="lb">难度 difficulty<span class="need-dot done"></span></span><span class="inp sm">basic · 基础</span></div>
+                <div class="field grow"><span class="lb">归属 ownership<span class="need-dot done"></span></span><span class="inp sm">local · 本地</span></div>
+              </div>
+              <div class="field"><span class="lb">出处签 sources<span class="need-dot done"></span></span>
+                <div class="row wrap"><span class="pill">A 级 · 自编示例 · 定位：第 2 页 / 题 2</span><span class="pill plain">＋</span></div></div>
+              <div class="field locked"><span class="lb">状态 status<span class="hint">只读 · 状态只能经把关台流转</span></span>
+                <span class="inp sm">edited · 已校对（PATCH 传 status 一律 422）</span></div>
+            </div>
+          </div>
+
+          <div class="panel m">
+            <div class="section-h"><h4>校验提示</h4><span class="more">两组分开</span></div>
+            <span class="k">服务端会拦（现状已有）</span>
+            <div class="lst mt2">
+              <div class="row2"><span class="dot danger" style="margin-top:6px"></span><div class="tx"><div class="t1">缺必填字段</div><div class="t2">422 INGEST_PAYLOAD_INCOMPLETE · 只回字段名</div></div></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">内容重复</div><div class="t2">409 QUESTION_DUPLICATE · 条目不变，给 existing_id</div></div></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">条目已锁定</div><div class="t2">409 INGEST_ITEM_LOCKED · submitted 后只读</div></div></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">条目已丢弃</div><div class="t2">409 INGEST_ITEM_DISCARDED · 不可改不可提交</div></div></div>
+            </div>
+            <span class="k mt3" style="display:block">本地预检（概念扩展，服务端尚无）</span>
+            <div class="lst mt2">
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">LaTeX 渲染失败</div><div class="t2">m_1 v_1 未闭合</div></div></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">超纲检查</div><div class="t2">知识点不在本册教学路径内</div></div></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">AI 生成标注缺失</div><div class="t2">ai_info.generated=true 但无依据</div></div></div>
+              <div class="row2"><span class="dot sky" style="margin-top:6px"></span><div class="tx"><div class="t1">采分点分值与总分不符</div><div class="t2">2 + 1 ≠ 4</div></div></div>
+            </div>
+            <div class="note-line mt3">提交前不完整字段：<b>rubric.scoring_points</b></div>
+            <div class="btn-row fill mt3"><span class="btn sm btn-ghost">保存校对</span><span class="btn sm btn-danger">丢弃条目</span></div>
+            <span class="btn btn-primary block mt2">提交审核</span>
+            <div class="why">提交后单事务建草稿题 → pending_review（version=2）→ 写审计 → 条目锁定。需另一位管理员审核。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 E 把关台与录入校对 · 录入校对工位</span>
+    <h3 class="mt2">屏 3 · 录入校对工位（三栏）</h3>
+    <p>左原图对照（题号框人工框选、姓名班级打码）、中结构化字段（按 payload 真实字段顺序，每个字段一枚「待校对」圆点，改过一个灭一个）、右校验提示分「服务端会拦」与「本地预检」两组。状态字段只读——PATCH 传 status 一律 422。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 4 · 把关台审核 ===== -->
+<div class="board">
+  <div class="win tall">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 把关台</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="pill plain">当前账号 admin · 阿星（虚构）</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div><div class="it">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div><div class="it">电脑端笔记页</div><div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div><div class="it">数据上传 / 导入</div><div class="it">录入校对工位</div><div class="it on">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 已连接服务端<br>问派蒙 · 本地 API 已配置</div>
+      </div>
+      <div class="main dense">
+        <div class="main-head"><span class="crumb">数据处理 /</span><h3>把关台 · 待审列表 + 决定面板</h3>
+          <span class="tools"><span class="pill plain">GET /api/v1/reviews/pending</span><span class="pill plain">POST /api/v1/reviews/{type}/{id}/decide</span><span class="pill plain">GET /api/v1/reviews/audit-logs</span></span></div>
+        <div class="toolbar"><span class="k">对象类型</span><span class="pill gold">全部 3</span><span class="pill plain">source</span><span class="pill plain">knowledge_node</span><span class="pill gold">question 3</span><span class="pill plain">question_type</span><span class="pill plain">rubric</span>
+          <span class="k" style="margin-left:12px">状态</span><span class="pill gold">待审</span><span class="pill plain">草稿</span><span class="pill plain">通过</span><span class="pill plain">修改后通过</span><span class="pill plain">驳回</span><span class="pill plain">下架</span><span class="pill plain">存疑</span></div>
+        <div style="padding:14px 20px;display:grid;grid-template-columns:1fr 1.1fr;gap:16px">
+          <div class="panel m">
+            <div class="section-h"><h4>待审列表</h4><span class="more">只回 5 个字段 · 无标题</span></div>
+            <div class="note-line">「存疑」筛选为只读占位：服务端尚无存疑状态，选中后列表为空。存疑点先记在审核意见里。</div>
+            <div class="tbl-wrap mt2"><table class="tbl"><thead><tr><th>类型</th><th>ID</th><th>版本</th><th>更新时间</th><th>摘要</th></tr></thead><tbody>
+              <tr class="on"><td><span class="pill gold">question</span></td><td class="id">q_2b7e…c09f</td><td class="num">2</td><td class="num">12-29 21:40</td><td class="dim">摘要待补</td></tr>
+              <tr><td><span class="pill">question</span></td><td class="id">q_7d1a…e52b</td><td class="num">2</td><td class="num">12-29 21:12</td><td class="dim">摘要待补</td></tr>
+              <tr><td><span class="pill">knowledge_node</span></td><td class="id">kn_5e6f</td><td class="num">4</td><td class="num">12-29 18:03</td><td class="dim">摘要待补</td></tr>
+            </tbody></table></div>
+            <div class="why">现状 <b>GET /reviews/pending</b> 只回 target_type / target_id / status / version / updated_at。标题摘要需服务端加字段或客户端批量补详情（待拍板）。</div>
+            <div class="hr"></div>
+            <span class="k">对象详情（另取一次）</span>
+            <div class="kv mt2"><span class="k2">审核版本</span><span class="v2 mono">v2</span></div>
+            <div class="kv"><span class="k2">版次</span><span class="v2">自编示例 · 第 2 版</span></div>
+            <div class="kv"><span class="k2">提交人</span><span class="v2">小光（虚构）· member</span></div>
+            <div class="kv"><span class="k2">出处签</span><span class="v2">A 级 · 自编示例 · local_only</span></div>
+            <div class="why">source 的 version 列是 TEXT 版次字符串，审核版本号由审计链维护——界面上「审核版本」与「版次」必须分成两个字段。</div>
+          </div>
+
+          <div class="panel m">
+            <div class="section-h"><h4>决定面板</h4><span class="more">按钮可用性 = 角色 + 是否提交人 + 当前状态</span></div>
+            <div class="rulebar"><b>①</b>审核人不能是提交人<b>②</b>只有待审可决定<b>③</b>每步写审计<b>④</b>只有管理员可决定 / 下架</div>
+            <div class="wf mt3">
+              <span class="s3 cur"><i></i>待审</span><span class="l3"></span>
+              <span class="s3"><i></i>通过 / 修改后通过 / 驳回</span><span class="l3"></span>
+              <span class="s3"><i></i>下架</span>
+            </div>
+            <div class="btn-row fill mt3"><span class="btn btn-primary grow">通过</span><span class="btn btn-ghost grow">修改后通过</span><span class="btn btn-danger grow">驳回</span><span class="btn btn-off grow">存疑下架</span></div>
+            <div class="why">「存疑下架（概念扩展）」置灰：现状仅支持对已通过内容下架（archive：approved / approved_with_changes → archived）。</div>
+            <div class="field mt3"><span class="lb">审核意见<span class="hint">2000 字符上限</span></span>
+              <span class="inp sm" style="min-height:56px">第 3 步解析缺「为什么共速」一句，补上再发。</span></div>
+            <div class="row wrap mt2"><span class="pill plain">＋ 插入存疑点模板</span><span class="pill plain">＋ 插入补依据模板</span><span class="pill plain">0 / 2000</span></div>
+            <div class="hr"></div>
+            <span class="k">审计时间线</span>
+            <div class="tl mt2">
+              <div class="ev cur"><div class="t">submit_review · pending</div><div class="m">提交人 小光 · 12-29 21:40 · v1 → v2 · target_version 2</div></div>
+              <div class="ev"><div class="t">approve · approved</div><div class="m">审核人 阿星 · 12-29 10:02 · v1 → v2 · target_version 2</div></div>
+              <div class="ev"><div class="t">withdraw · not_applicable</div><div class="m">提交人 小光 · 12-28 19:20 · pending_review → draft</div></div>
+            </div>
+          </div>
+
+          <div class="panel m" style="grid-column:1 / -1">
+            <div class="section-h"><h4>三种置灰视角（点击之前就告诉人为什么）</h4><span class="more">同一面板，三种条件</span></div>
+            <div class="grid3">
+              <div class="card s">
+                <span class="pill plain">视角 A · member 打开</span>
+                <div class="btn-row fill mt2"><span class="btn xs btn-off grow">通过</span><span class="btn xs btn-off grow">修改后通过</span><span class="btn xs btn-off grow">驳回</span><span class="btn xs btn-off grow">存疑下架</span></div>
+                <div class="why">仅管理员可决定（<b>403 FORBIDDEN</b>）。可点：撤回本人提交的。</div>
+              </div>
+              <div class="card s">
+                <span class="pill gold">视角 B · 自审（提交人 = 当前账号）</span>
+                <div class="btn-row fill mt2"><span class="btn xs btn-off grow">通过</span><span class="btn xs btn-off grow">修改后通过</span><span class="btn xs btn-off grow">驳回</span><span class="btn xs btn-ghost grow">撤回</span></div>
+                <div class="why">你是这条的提交人。自审被拒（<b>403 SELF_REVIEW_FORBIDDEN</b>），需另一位管理员，或先撤回。</div>
+              </div>
+              <div class="card s">
+                <span class="pill warn">视角 C · 非法流转（已通过 → 驳回）</span>
+                <div class="btn-row fill mt2"><span class="btn xs btn-off grow">驳回</span><span class="btn xs btn-ghost grow">下架</span><span class="btn xs btn-off grow">通过</span></div>
+                <div class="why">从「通过」到「驳回」不允许（<b>409 INVALID_STATUS_TRANSITION</b>）。不改状态、不写审计；刷新后重试。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 E 把关台与录入校对 · 把关台</span>
+    <h3 class="mt2">屏 4 · 把关台审核</h3>
+    <p>待审列表（主行是类型 + ID + 版本 + 时间，标题摘要弱化标「摘要待补」）+ 决定面板（规则条 / 状态链 / 四动作 / 审核意见 / 审计时间线）。三种置灰视角把服务端写死的规则翻译成看得见的约束——不隐藏、不做点了才报错的按钮。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 5 · 电脑端笔记页（B 布局 · 无仿书页特效） ===== -->
+<div class="board">
+  <div class="win">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 电脑端笔记页</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="pill plain">1440×900</span><span class="dim">未连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div>
+        <div class="it">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div>
+        <div class="it on">电脑端笔记页</div><div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div><div class="it">数据上传 / 导入</div><div class="it">录入校对工位</div><div class="it">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 未连接服务端<br>问派蒙 · 本地 API 已配置<br>AI 修改只存本地，可手动上传</div>
+      </div>
+      <div class="main">
+        <div class="main-head"><span class="crumb">学习 / 电脑端笔记页 /</span><h3>动量守恒</h3>
+          <span class="pill gold">在学</span><span class="pill plain">个人版本 v3</span>
+          <span class="tools"><span class="btn sm btn-ghost">加入选题单</span><span class="btn sm btn-ghost">去组卷</span><span class="btn sm btn-ghost">导出小抄</span></span></div>
+        <div class="toolbar"><span class="k">教学路径筛选</span><span class="pill gold">全部</span><span class="pill plain">已学</span><span class="pill plain">在学</span><span class="pill plain">跳过</span><span class="pill plain">待补</span>
+          <span class="dim t12" style="margin-left:auto">左页总库只读 · 右页个人笔记可写</span></div>
+        <div style="flex:1 1 auto;display:grid;grid-template-columns:1fr 1px 1fr;gap:0;min-height:0">
+          <div style="padding:18px 22px;overflow:hidden;display:flex;flex-direction:column;gap:12px">
+            <div class="row between"><span class="k">总库只读 · 知识总结卡</span><span class="row"><span class="pill plain">v3</span><span class="pill ok">已通过</span></span></div>
+            <div class="card">
+              <div class="kv"><span class="k2">出处签</span><span class="v2">A 级 · 自编示例 · 已核验 · sha 9f2c…a41d</span></div>
+              <div class="hr"></div>
+              <p class="t135"><b>概念定义</b>　系统不受外力或所受外力之和为零时，总动量保持不变。先选系统，再判受力。</p>
+              <p class="t135 mono">m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′　·　ΣF外 = 0</p>
+              <p class="t135"><b>适用条件</b>　内力远大于外力时可近似成立；碰撞、爆炸、反冲。碰撞后粘在一起时机械能不守恒。</p>
+              <p class="t135"><b>常见误区</b>　把「内力远大于外力」当成「系统合外力为零」；漏判地面摩擦；不规定正方向。</p>
+            </div>
+            <div class="card">
+              <div class="row between"><span class="k">典型例题 · 自编示例</span><span class="pill plain">q_9f3c</span></div>
+              <p class="t135 mt2">光滑水平面上，质量 2 kg 的 A 以 3 m/s 撞上静止的 1 kg 的 B，碰后两物共速。求共速大小。</p>
+              <div class="note-line">参考解析，非高考评分口径</div>
+              <div class="lst mt2">
+                <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">判定系统合外力为零</div><div class="t2">2 分</div></div></div>
+                <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">列出动量守恒式</div><div class="t2">2 分</div></div></div>
+                <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1">结果与单位</div><div class="t2">1 分</div></div></div>
+              </div>
+              <div class="btn-row mt2"><span class="btn xs btn-ghost">加入选题单</span><span class="btn xs btn-ghost">提交把关台</span></div>
+            </div>
+          </div>
+          <div style="background:var(--line);position:relative">
+            <span style="position:absolute;left:-2px;top:50%;width:5px;height:5px;border-radius:50%;background:var(--gold)"></span>
+          </div>
+          <div style="padding:18px 22px;overflow:hidden;display:flex;flex-direction:column;gap:12px">
+            <div class="row between"><span class="k">个人笔记 · 可写</span><span class="row"><span class="pill plain">本地</span><span class="dim t12">30 天历史版本</span></span></div>
+            <div class="card m">
+              <div class="row between"><span class="sub">笔记 1 · 今天 22:12</span><span class="pill plain">草稿</span></div>
+              <p class="t135 mt2" style="margin:0">做题前先写出系统，再判受力。系统选错，后面全错。</p>
+            </div>
+            <div class="card m">
+              <div class="row between"><span class="sub">笔记 2 · 昨天 21:14</span><span class="pill ok">已通过</span></div>
+              <p class="t135 mt2" style="margin:0">碰撞后粘在一起动能转内能，机械能不守恒，不能直接套机械能守恒式。</p>
+            </div>
+            <div class="row" style="gap:10px">
+              <div class="card m grow"><span class="k">附件 · 受力示意（自绘）</span>
+                <svg viewBox="0 0 200 70" style="width:100%;height:56px;margin-top:6px" fill="none" stroke="#c8d5f4" stroke-width="1.5" stroke-linecap="round">
+                  <path d="M8 54h184"/><rect x="46" y="30" width="44" height="24"/><rect x="112" y="30" width="44" height="24"/>
+                  <path d="M92 42h18M110 42l-6-4M110 42l-6 4"/><path d="M68 30V12M68 12l-4 6M68 12l4 6"/>
+                </svg>
+                <span class="sub">fig-01.svg · 本地</span></div>
+              <div class="card m grow"><span class="k">附件 · 采分点对照表</span>
+                <div class="tbl-wrap mt2"><table class="tbl"><thead><tr><th>采分点</th><th>分值</th></tr></thead><tbody>
+                  <tr><td>判定合外力为零</td><td class="num">2</td></tr><tr><td>列出守恒式</td><td class="num">2</td></tr><tr><td>结果与单位</td><td class="num">1</td></tr>
+                </tbody></table></div></div>
+            </div>
+            <div class="card m" style="border-color:rgba(183,156,255,.35)">
+              <div class="row between"><span class="pill violet">AI 生成</span><span class="sub">问派蒙 · 改这段 · diff 预览 · 草稿 · 未应用</span></div>
+              <div class="diff mt2">
+                <div class="ln del"><span class="sg">−</span><span class="tx">做题时先想公式，再判断能不能用。</span></div>
+                <div class="ln add"><span class="sg">＋</span><span class="tx">做题时先选系统、再判受力。系统选错，后面全错。</span></div>
+                <div class="ln add"><span class="sg">＋</span><span class="tx">写「系统」时把研究对象写全：两个木块看成一个系统，地面摩擦是外力。</span></div>
+              </div>
+              <p class="sub mt2" style="margin-bottom:0">依据：知识总结 · 适用条件一条；Q-0107（自编示例）出处签</p>
+              <div class="btn-row fill mt3"><span class="btn sm btn-ghost">只留草稿</span><span class="btn sm btn-ghost">撤销</span><span class="btn sm btn-primary">确认应用</span></div>
+            </div>
+            <div class="card m" style="border-style:dashed"><span class="sub">写点什么，或选中一段让问派蒙改</span><span class="inp sm mt2" style="color:var(--dim);display:block">在这里写个人笔记…</span></div>
+          </div>
+        </div>
+        <div class="statusline"><span>本地档案 · 未连接服务端</span><span>问派蒙 · 本地 API 已配置</span><span>AI 修改只存本地，可手动上传</span><span>右页可写 · 左页只读</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 B 冒险手账（去仿书页特效）+ A 问派蒙 · 电脑端笔记页</span>
+    <h3 class="mt2">屏 5 · 电脑端笔记页（无仿书页特效）</h3>
+    <p>借 B 的对开结构：左页总库只读（知识总结卡 / 例题，带出处签、版本、状态徽标），右页个人笔记可写（笔记流 / 附件 / diff）。<b>去仿书页特效</b>：无纸纹、无横线稿纸、无翻页与页码、无卷角、无装订阴影、无页边距线、无丝带、无羽毛笔；替代物是深蓝面板 + 1px 细描边 + 中缝一条 1px 竖线（中缝上一枚 5px 金色星点作「当前对象」标记）。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 6 · 知识星图工作台 ===== -->
+<div class="board">
+  <div class="win">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 知识星图</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="pill plain">1440×900</span><span class="dim">已连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div>
+        <div class="it on">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div><div class="it">电脑端笔记页</div><div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div><div class="it">数据上传 / 导入</div><div class="it">录入校对工位</div><div class="it">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 已连接服务端<br>问派蒙 · 本地 API 已配置</div>
+      </div>
+      <div class="main">
+        <div class="main-head"><span class="crumb">学习 /</span><h3>知识星图</h3>
+          <span class="tools"><div class="seg"><span class="on">星图</span><span>知识树</span><span>课标</span><span>题型</span><span>思考方式</span></div>
+            <span class="inp sm" style="width:150px;color:var(--dim)">搜索定位星点</span>
+            <span class="btn sm btn-ghost">批量</span><span class="btn sm btn-ghost">导出</span><span class="btn sm btn-ghost">打印</span></span></div>
+        <div class="toolbar"><span class="k">学科</span><span class="pill gold">物理</span><span class="pill plain">数学</span>
+          <span class="k" style="margin-left:10px">已选 1 个星点</span><span class="btn xs btn-ghost">加入选题单</span><span class="btn xs btn-off">批量组卷 · 概念扩展</span></div>
+        <div style="flex:1 1 auto;display:grid;grid-template-columns:1fr 380px;min-height:0">
+          <div style="position:relative;min-height:0">
+            <svg viewBox="0 0 820 560" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">
+              <defs><radialGradient id="mistd" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0a1634" stop-opacity=".9"/><stop offset="1" stop-color="#0a1634" stop-opacity="0"/></radialGradient></defs>
+              <circle cx="180" cy="400" r="110" fill="url(#mistd)"/><circle cx="560" cy="240" r="90" fill="url(#mistd)"/>
+              <path class="e trail" d="M180 160 L330 300"/>
+              <path class="e" d="M330 300 L430 130"/><path class="e" d="M330 300 L520 200"/><path class="e" d="M520 200 L640 280"/>
+              <path class="e cross" d="M520 200 L660 400"/><path class="e" d="M330 300 L420 360"/>
+              <path class="e skip" d="M330 300 L390 470"/><path class="e" d="M420 360 L540 430"/><path class="e" d="M540 430 L660 400"/>
+              <g class="nd lit"><circle class="c" cx="180" cy="160" r="7"/><text x="180" y="142" text-anchor="middle">牛顿运动定律</text></g>
+              <g class="nd lit"><circle class="c" cx="430" cy="130" r="6"/><text x="430" y="112" text-anchor="middle">动能定理</text></g>
+              <g class="nd learn"><circle class="c" cx="520" cy="200" r="6"/><text x="520" y="182" text-anchor="middle">机械能守恒</text></g>
+              <g class="nd weak"><circle class="c" cx="640" cy="280" r="5"/><circle class="r" cx="640" cy="280" r="11"/><text x="640" y="308" text-anchor="middle">矢量运算</text></g>
+              <g class="nd learn"><circle class="c" cx="420" cy="360" r="6"/><text x="420" y="342" text-anchor="middle">碰撞</text></g>
+              <g class="nd sel"><circle class="halo" cx="330" cy="300" r="20"/><circle class="r" cx="330" cy="300" r="13"/><circle class="c" cx="330" cy="300" r="8"/><text x="330" y="334" text-anchor="middle">动量守恒</text></g>
+              <g class="nd weak"><circle class="c" cx="390" cy="470" r="5"/><circle class="r" cx="390" cy="470" r="11"/><text x="390" y="500" text-anchor="middle">必修三</text></g>
+              <g class="nd weak"><circle class="c" cx="540" cy="430" r="5"/><circle class="r" cx="540" cy="430" r="11"/><text x="540" y="460" text-anchor="middle">简谐运动图像</text></g>
+              <g class="nd learn"><circle class="c" cx="660" cy="400" r="6"/><text x="660" y="382" text-anchor="middle">反冲</text></g>
+              <g class="nd weak"><circle class="c" cx="180" cy="400" r="5"/><circle class="r" cx="180" cy="400" r="11"/><text x="180" y="430" text-anchor="middle">单摆</text></g>
+              <g class="nd"><circle class="c" cx="100" cy="500" r="5"/><text x="100" y="526" text-anchor="middle">待补 · 需先补修必修三</text></g>
+              <text x="180" y="330" font-size="11" fill="#aebbe0" text-anchor="middle">迷雾区 · 3 个薄弱星点</text>
+            </svg>
+            <div class="legend" style="left:14px;bottom:14px;right:auto">
+              <span><i></i>前置 / 后继</span><span><i class="c"></i>跨章同源 / 方法关联</span><span><i class="s"></i>教学路径 · 跳过</span><span><i class="d"></i>薄弱 · 迷雾区</span><span><i class="g"></i>走过的余晖</span>
+            </div>
+          </div>
+          <div class="paimon" style="border-left:1px solid var(--line);width:auto;flex:1 1 auto">
+            <div class="paimon-head"><span class="ttl">动量守恒</span><span class="pill gold">在学</span>
+              <span class="row" style="margin-left:auto;gap:6px"><span class="btn xs btn-ghost">顺着连线走一遍</span><span class="btn xs btn-ghost">看题型卡</span><span class="btn xs btn-ghost">就这个问</span></span></div>
+            <div class="paimon-body">
+              <span class="k">选必一 · 第一章 · 节点 kn_1a2b · 考频 高 · 难度 中 · v3 · 已通过</span>
+              <div class="row" style="gap:8px">
+                <div class="card s grow"><span class="k">我的掌握度</span><b class="mono t16">42%</b><div class="meter mt2"><i style="width:42%"></i></div></div>
+                <div class="card s grow"><span class="k">题量</span><b class="mono t16">18</b></div>
+                <div class="card s grow"><span class="k">回响错题</span><b class="mono t16">3</b></div>
+              </div>
+              <span class="k">知识总结 · 概念</span>
+              <p class="t135" style="margin:0">系统不受外力或所受外力之和为零时，总动量保持不变。先选系统，再判受力。</p>
+              <span class="k">关联星点</span>
+              <div class="lst">
+                <div class="row2"><span class="pill plain">前置</span><div class="tx"><div class="t1">牛顿运动定律</div><div class="t2">已学 · 前两章</div></div></div>
+                <div class="row2"><span class="pill plain">前置</span><div class="tx"><div class="t1">动能定理</div><div class="t2">已学 · 前两章</div></div></div>
+                <div class="row2"><span class="pill plain">后继</span><div class="tx"><div class="t1">碰撞</div><div class="t2">在学 · 未学</div></div></div>
+                <div class="row2"><span class="pill plain">后继</span><div class="tx"><div class="t1">反冲</div><div class="t2">在学 · 未学</div></div></div>
+                <div class="row2"><span class="pill plain">易混</span><div class="tx"><div class="t1">机械能守恒</div><div class="t2">在学 · 已学</div></div></div>
+                <div class="row2"><span class="pill violet">跨章同源</span><div class="tx"><div class="t1">矢量运算</div><div class="t2">数学 · 薄弱</div></div></div>
+                <div class="row2"><span class="pill violet">方法关联</span><div class="tx"><div class="t1">守恒思想 · 连接体问题</div><div class="t2">思考方式索引</div></div></div>
+              </div>
+              <span class="k">出处与状态</span>
+              <div class="kv"><span class="k2">出处签</span><span class="v2">A 级 · 自编示例 · 已核验</span></div>
+              <div class="kv"><span class="k2">状态</span><span class="v2"><span class="st"><span class="dot ok"></span>通过 · 版本 v3</span></span></div>
+              <div class="kv"><span class="k2">哈希</span><span class="v2 mono">9f2c…a41d（自编）</span></div>
+              <div class="kv"><span class="k2">个人记录</span><span class="v2">2 条笔记 · 1 条 AI 草稿待确认</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 A 星图导航 · 电脑三栏星图工作台</span>
+    <h3 class="mt2">屏 6 · 知识星图工作台</h3>
+    <p>三栏：左侧栏导航 / 中间星图（星图与知识树切换、搜索定位、框选批量、导出打印）/ 右侧星点详情（关联星点按关系分组、出处与状态、个人记录）。电脑端星图可以退到背景当辅助面板，主力是右侧详情与批量操作。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 7 · 批阅台 ===== -->
+<div class="board">
+  <div class="win tall">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 批阅台</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="pill plain">1440 宽</span><span class="dim">已连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div><div class="it">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div><div class="it">电脑端笔记页</div><div class="it on">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div><div class="it">数据上传 / 导入</div><div class="it">录入校对工位</div><div class="it">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 已连接服务端<br>问派蒙 · 本地 API 已配置</div>
+      </div>
+      <div class="main dense">
+        <div class="main-head"><span class="crumb">学习 / 批阅台 /</span><h3>答卷 · 自编第 1 章 · 第 2 题</h3>
+          <span class="pill gold">待审</span>
+          <span class="tools"><span class="btn sm btn-ghost">重新切题</span><span class="btn sm btn-ghost">逐点核对</span><span class="btn sm btn-primary">生成批阅笺</span><span class="btn sm btn-ghost">下一题</span></span></div>
+        <div class="flowbar">
+          <span class="st2 done"><i></i>拍答卷</span><span class="ln2"></span><span class="st2 done"><i></i>切题</span><span class="ln2"></span>
+          <span class="st2 done"><i></i>识别校对</span><span class="ln2"></span><span class="st2 cur"><i></i>逐采分点</span><span class="ln2"></span>
+          <span class="st2"><i></i>批阅笺</span><span class="ln2"></span><span class="st2"><i></i>回写回响</span>
+        </div>
+        <div style="padding:14px 20px;display:grid;grid-template-columns:400px 1fr 360px;gap:16px">
+          <div class="panel m">
+            <div class="section-h"><h4>答卷照片 + 识别文本</h4><span class="more">可校对</span></div>
+            <div class="paper" style="height:230px">
+              <span class="ln3" style="top:30px;width:44%"></span><span class="ln3" style="top:54px;width:58%"></span>
+              <span class="hand" style="left:14%;top:86px;width:48%"></span><span class="hand" style="left:14%;top:108px;width:60%"></span><span class="hand" style="left:14%;top:130px;width:36%"></span>
+              <span class="hand" style="left:14%;top:166px;width:52%"></span><span class="hand" style="left:14%;top:188px;width:40%"></span>
+              <span class="box" style="left:8%;top:72px;right:8%;height:78px;position:absolute;border:1.5px solid var(--gold);border-radius:4px"></span>
+              <span class="tagbox" style="left:8%;top:72px">第 2 题</span>
+              <span class="mask" style="position:absolute;left:50%;top:6px;transform:translateX(-50%)">署名 · 录入时已切掉</span>
+            </div>
+            <span class="k mt3" style="display:block">识别文本 · 逐行可编辑</span>
+            <div class="lst mt2">
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1 mono">解：取两物为系统，水平方向不受外力</div><div class="t2">已校对</div></div><span class="pill ok">已校对</span></div>
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1 mono">规定向右为正</div><div class="t2">已校对</div></div><span class="pill ok">已校对</span></div>
+              <div class="row2" style="background:rgba(255,184,92,.06)"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1 mono" style="border-bottom:1px dashed var(--warn)">2 × 3 = (2 + 1) v</div><div class="t2">识别不确定 · 存疑 · 已高亮到照片位置</div></div><span class="pill warn">存疑</span></div>
+              <div class="row2"><span class="dot ok" style="margin-top:6px"></span><div class="tx"><div class="t1 mono">v = 2 m/s</div><div class="t2">已校对 · 单位齐全</div></div><span class="pill ok">已校对</span></div>
+            </div>
+            <div class="why">识别不确定处用 warn 虚线下划线标出，并高亮到照片对应位置；不自动定稿。</div>
+          </div>
+
+          <div class="panel m">
+            <div class="section-h"><h4>评分细则 · 逐采分点</h4><span class="more">绑定版本 v2</span></div>
+            <div class="row wrap"><span class="pill">官方评分参考</span><span class="pill plain">来源：自编示例 · 细则 v2</span><span class="pill plain">总分 8</span></div>
+            <div class="tbl-wrap mt3"><table class="tbl"><thead><tr><th>采分点</th><th>分值</th><th>状态</th><th>得分</th></tr></thead><tbody>
+              <tr><td>判定系统合外力为零</td><td class="num">2</td><td><span class="st"><span class="dot ok"></span>命中</span></td><td class="num">2</td></tr>
+              <tr><td>标明正方向</td><td class="num">1</td><td><span class="st"><span class="dot ok"></span>命中</span></td><td class="num">1</td></tr>
+              <tr class="on"><td>列出动量守恒式</td><td class="num">2</td><td><span class="st"><span class="dot warn"></span>存疑</span></td><td class="num">—</td></tr>
+              <tr><td>列出机械能守恒式</td><td class="num">2</td><td><span class="st"><span class="dot danger"></span>未命中</span></td><td class="num">0</td></tr>
+              <tr><td>结果与单位</td><td class="num">1</td><td><span class="st"><span class="dot ok"></span>命中</span></td><td class="num">1</td></tr>
+            </tbody></table></div>
+            <div class="note-line mt3">第 4 点无评分细则 → 参考解析，非高考评分口径，不给分。存疑行必须人工定夺才能定稿，AI 不硬判。</div>
+            <span class="k mt3" style="display:block">存疑行 · 我来定</span>
+            <div class="card s mt2">
+              <div class="row between"><span class="t135">列出动量守恒式 · 2 分</span><span class="pill violet">AI 生成 · 待复核</span></div>
+              <p class="t135 mt2" style="margin-bottom:6px">我的作答写的是 2×3 = (2+1)v，形式上是守恒式但漏了「碰后共速」的说明。给满分还是部分分？</p>
+              <div class="btn-row fill"><span class="btn xs btn-goldline">给 2 分</span><span class="btn xs btn-ghost">给 1 分</span><span class="btn xs btn-ghost">给 0 分</span><span class="btn xs btn-ghost">标存疑</span></div>
+              <div class="why">人工点一次即覆盖 AI 判定并留痕；细则与分值可改，修改留痕。</div>
+            </div>
+            <div class="btn-row mt3"><span class="btn sm btn-off">新建评分细则 · 接口未开放</span><span class="btn sm btn-ghost">改这一条</span></div>
+          </div>
+
+          <div class="panel m">
+            <div class="section-h"><h4>批阅笺</h4><span class="more">可隐藏总分</span></div>
+            <div class="card s">
+              <div class="row between"><span class="k">本题得分</span><span class="pill plain">可隐藏</span></div>
+              <div class="row mt2" style="gap:8px"><b class="mono t24">4</b><span class="mono dim">/ 8 分（存疑 1 点待定）</span></div>
+              <div class="bar ok mt2"><i style="width:50%"></i></div>
+            </div>
+            <span class="k mt3" style="display:block">错因归类</span>
+            <div class="row wrap mt2"><span class="pill gold">概念不清</span><span class="pill plain">公式记错</span><span class="pill plain">审题失误</span><span class="pill plain">方法不当</span><span class="pill plain">计算错误</span><span class="pill plain">表达不规范</span><span class="pill plain">其他</span></div>
+            <span class="k mt3" style="display:block">不规范处清单</span>
+            <div class="lst mt2">
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">没写「碰后两物共速」</div><div class="t2">采分点 3 的说明缺失</div></div></div>
+              <div class="row2"><span class="dot warn" style="margin-top:6px"></span><div class="tx"><div class="t1">正方向只写「向右」没写在哪一句</div><div class="t2">表达不规范</div></div></div>
+            </div>
+            <span class="k mt3" style="display:block">建议写法</span>
+            <p class="t135 mt2" style="margin:0">解：取 A、B 两物为系统，水平方向不受外力，系统动量守恒。规定向右为正。碰后两物共速，设共速为 v，则 2×3 + 1×0 = (2+1)v，解得 v = 2 m/s。</p>
+            <span class="k mt3" style="display:block">回写区</span>
+            <div class="kv mt2"><span class="k2">掌握度</span><span class="v2">42% → 55%</span></div>
+            <div class="kv"><span class="k2">回响四阶</span><span class="v2">加入第 1 阶「原题」</span></div>
+            <div class="kv"><span class="k2">复习排期</span><span class="v2">3 天后</span></div>
+            <div class="btn-row mt3"><span class="btn sm btn-primary">回写回响</span><span class="btn sm btn-ghost">申诉修改</span></div>
+            <div class="why">申诉修改改判留痕；无评分细则的题整栏降级为参考解析，不给分、不显示总分。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 C 卷轴工坊 · 批阅台</span>
+    <h3 class="mt2">屏 7 · 批阅台（三栏）</h3>
+    <p>左：答卷照片 + 识别文本逐行可校对（存疑处虚线标出并高亮到照片位置）；中：评分细则逐采分点（细则版本与来源标注、存疑行必须人工定夺、细则可改留痕）；右：批阅笺（总分可隐藏、错因归类、不规范处清单、建议写法、回写区）。电脑端独有的是左右并排对照「我的作答 / 采分点 / 标准答案」。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 8 · 问派蒙侧栏（与手机同一套组件） ===== -->
+<div class="board">
+  <div class="win">
+    <div class="win-titlebar"><span class="dots"><i></i><i></i><i></i></span><span>派蒙的冒险笔记 · 控制中心 · 问派蒙侧栏</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="pill plain">1440×900</span><span class="dim">未连接服务端</span></span></div>
+    <div class="win-body">
+      <div class="sidebar">
+        <div class="grp">学习</div><div class="it">知识星图<span class="n">141</span></div><div class="it">万卷库<span class="n">38</span></div><div class="it">卷轴工坊<span class="n">6</span></div><div class="it on">电脑端笔记页</div><div class="it">批阅台<span class="n">2</span></div>
+        <div class="grp">个人</div><div class="it">回响<span class="n">17</span></div><div class="it">我的行囊<span class="n">9</span></div>
+        <div class="grp">数据处理</div><div class="it">数据上传 / 导入</div><div class="it">录入校对工位</div><div class="it">把关台<span class="n">3</span></div><div class="it">出处簿<span class="n">645</span></div><div class="it">教学路径配置</div>
+        <div class="grp">后台</div><div class="it">控制中心</div><div class="it">知识库管理</div><div class="it">题库管理</div><div class="it">账户与角色</div><div class="it">任务队列<span class="n">1</span></div><div class="it">备份与恢复</div>
+        <div class="foot">本地档案 · 未连接服务端<br>问派蒙 · 本地 API 已配置<br>AI 修改只存本地</div>
+      </div>
+      <div class="main">
+        <div class="main-head"><span class="crumb">学习 / 电脑端笔记页 /</span><h3>动量守恒</h3><span class="pill gold">在学</span>
+          <span class="tools"><span class="btn sm btn-ghost">加入选题单</span><span class="btn sm btn-ghost">去组卷</span></span></div>
+        <div style="flex:1 1 auto;display:grid;grid-template-columns:1fr 404px;min-height:0">
+          <div style="padding:18px 22px;overflow:hidden;display:flex;flex-direction:column;gap:12px">
+            <div class="row between"><span class="k">被问页面 · 个人笔记（选中内容高亮）</span><span class="btn xs btn-violet">就这个问</span></div>
+            <div class="card">
+              <span class="k">笔记 2 · 昨天 21:14 · 已通过</span>
+              <p class="t135 mt2" style="margin:0">碰撞后粘在一起动能转内能，<span style="background:rgba(183,156,255,.18);border-bottom:1px solid var(--violet);padding:1px 3px">机械能不守恒，不能直接套机械能守恒式</span>。</p>
+            </div>
+            <div class="card">
+              <span class="k">笔记 1 · 今天 22:12 · 草稿</span>
+              <p class="t135 mt2" style="margin:0">做题前先写出系统，再判受力。系统选错，后面全错。</p>
+            </div>
+            <div class="card m" style="border-style:dashed"><span class="sub">写点什么，或选中一段让问派蒙改</span><span class="inp sm mt2" style="color:var(--dim);display:block">在这里写个人笔记…</span></div>
+            <div class="card m">
+              <span class="k">收起态示意</span>
+              <div class="row mt2"><span class="pill plain">右侧栏可收成 44px 窄条</span><span class="pill plain">快捷键呼出</span><span class="pill plain">右键选中内容 → 就这个问</span></div>
+            </div>
+          </div>
+          <div class="paimon">
+            <div class="paimon-head"><span class="ttl">问派蒙</span><span class="pill violet">AI 已配置 · 本地 API</span>
+              <span class="row" style="margin-left:auto"><span class="iconbtn sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></span></span></div>
+            <div class="paimon-body">
+              <div class="row wrap"><span class="chip">动量守恒 · 知识总结第 2 段 <span class="x">×</span></span><span class="chip">我的笔记 · 笔记 2 <span class="x">×</span></span><span class="chip" style="border-style:dashed">＋ 加上下文</span></div>
+              <div class="degrade">未连接 AI · 到设置里配置本地 API 后可用。个人笔记仍可写。</div>
+              <div class="bubble me">
+                <div class="meta">「机械能不守恒，不能直接套机械能守恒式」</div>
+                这句话对不对？为什么动能定理还能用？
+              </div>
+              <div class="bubble ai">
+                <div class="meta"><span class="pill violet">AI 生成</span><span>参考解析，非高考评分口径</span></div>
+                动能定理的量是<b>单个物体</b>的动能变化，外力远大于内力时可用；动量守恒看的是<b>系统总动量</b>，内力在系统里互相抵消。粘在一起时动能转内能，机械能不守恒，但动量仍然守恒。
+                <div class="basis">依据：星点「动量守恒」知识总结 · 适用条件一条；出处签 自编示例 · 标注：推断</div>
+              </div>
+              <div class="btn-row"><span class="btn xs btn-violet">＋ 增补知识</span><span class="btn xs btn-violet">拆题</span><span class="btn xs btn-violet">改笔记</span><span class="btn xs btn-violet">出变式</span></div>
+              <div class="btn-row"><span class="btn xs btn-ghost">写入个人笔记</span><span class="btn xs btn-off">提交把关台 · 未连接服务端</span></div>
+            </div>
+            <div class="paimon-foot">
+              <div class="inputbar" style="border-top:0">
+                <span class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 4v10M8 11a4 4 0 0 0 8 0M6 20h12"/></svg></span>
+                <span class="inp" style="color:var(--dim)">问派蒙，或先选一段文字</span>
+                <span class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 12l16-8-6 16-2-6z"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="statusline"><span>本地档案 · 未连接服务端</span><span>问派蒙 · 本地 API 已配置</span><span>AI 修改只存本地，可手动上传</span><span>未连接 AI 时入口不隐藏</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 A 星图导航 · 问派蒙侧栏（与手机同一套组件）</span>
+    <h3 class="mt2">屏 8 · 问派蒙侧栏</h3>
+    <p>右侧常驻栏（可收成 44px 窄条，快捷键 / 右键呼出）。与手机端共用同一批组件：chip、degrade、bubble、btn-violet——<b>两端只换布局，不换组件</b>。未连接 AI 时降级条常驻、入口不隐藏；「提交把关台」在未连接服务端时置灰。</p>
+  </div>
+</div>
+
+<!-- ===== 屏 9 · 全屏做题区（D 子模式） ===== -->
+<div class="board">
+  <div class="win focus" style="height:760px">
+    <div class="win-titlebar" style="background:transparent;border-bottom:0"><span class="dots"><i></i><i></i><i></i></span><span class="dim">全屏做题区 · 专注态</span>
+      <span class="right"><span class="pill gold">概念稿</span><span class="dim">F11 退出全屏</span></span></div>
+    <div style="flex:1 1 auto;display:flex;flex-direction:column;align-items:center;padding:0 24px 20px;min-height:0">
+      <div class="row" style="gap:8px;margin-bottom:6px">
+        <span class="mono t12" style="color:var(--ink)">1</span><span class="mono t12 muted">2</span>
+        <span class="mono t12" style="color:var(--gold);border:1px solid rgba(255,217,138,.55);border-radius:4px;padding:1px 6px">3</span>
+        <span class="mono t12 muted">4</span><span class="mono t12 muted">5</span><span class="mono t12 muted">6</span>
+        <span class="mono t12 muted" style="border-bottom:1px solid var(--muted)">7</span><span class="mono t12 muted">8</span><span class="mono t12 muted">9</span><span class="mono t12 muted">10</span>
+      </div>
+      <div class="pline2" style="width:100%;max-width:760px"><span class="cur" style="left:30%"></span></div>
+      <div style="width:100%;max-width:760px;display:grid;grid-template-columns:1fr 220px;gap:24px;margin-top:22px;flex:1 1 auto;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="row wrap"><span class="pill plain">物理 · 机械能守恒</span><span class="pill plain">在学</span><span class="pill warn">存疑</span></div>
+          <p class="stem" style="margin:0;font-size:22px">质量 2 kg 的物块从光滑斜面顶端由静止下滑，沿斜面下滑 1.8 m 后到达水平面。求物块到达斜面底端时的速度大小，并说明这一过程中机械能是否守恒。（g 取 10 m/s²）</p>
+          <div class="col g3">
+            <div class="opt"><span class="k2">A</span>4 m/s，机械能守恒</div>
+            <div class="opt on"><span class="k2">B</span>6 m/s，机械能守恒</div>
+            <div class="opt"><span class="k2">C</span>4 m/s，机械能不守恒</div>
+            <div class="opt"><span class="k2">D</span>6 m/s，机械能不守恒</div>
+          </div>
+          <div class="card m" style="border-style:dashed"><span class="sub">作答区：手写拍照贴回，或直接输入推导</span><span class="inp sm mt2" style="color:var(--dim);display:block;min-height:64px">在这里写推导过程…</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="card m" style="padding:12px">
+            <span class="k">计时</span>
+            <div class="row mt2" style="justify-content:center">
+              <svg class="ring" width="96" height="96" viewBox="0 0 96 96">
+                <circle class="trk" cx="48" cy="48" r="38"/><circle class="val" cx="48" cy="48" r="38" stroke-dasharray="96 239" transform="rotate(-90 48 48)"/>
+                <circle class="dotp" cx="48" cy="10" r="3"/><text x="48" y="52" text-anchor="middle" font-size="18">04:12</text>
+              </svg>
+            </div>
+            <span class="sub center" style="display:block">本卷 10 题 · 已答 3</span>
+          </div>
+          <div class="card m" style="padding:12px">
+            <span class="k">已存疑题号</span>
+            <div class="row wrap mt2"><span class="pill warn">3</span><span class="pill warn">7</span></div>
+            <span class="k mt3" style="display:block">本卷进度</span>
+            <div class="meter mt2"><i style="width:30%"></i></div>
+          </div>
+          <span class="sub">Tab 折叠此侧栏</span>
+        </div>
+      </div>
+      <div class="row" style="gap:18px;margin-top:16px;font-size:12.5px;color:var(--dim)">
+        <span>← → 上一题 / 下一题</span><span>M 标记存疑</span><span>Enter 交卷</span><span>Tab 折叠侧栏</span><span>F11 退出全屏</span>
+      </div>
+    </div>
+  </div>
+  <div class="board-cap">
+    <span class="src">来源版 D 星尘极简 · 全屏做题区（子模式）</span>
+    <h3 class="mt2">屏 9 · 全屏做题区</h3>
+    <p>进入专注态后没有侧栏导航与标题栏，只剩中间一栏题干与作答区（最大宽 760）+ 可折叠计时侧栏。顶部题号条、底部快捷键提示。与手机屏 8 共用同一套专注外壳与同一批 <code>opt / stem / ring / pline2</code> 组件——<b>两端只换布局，不换组件</b>。</p>
+  </div>
+</div>
+
+</div>
+<p class="sub" style="margin-top:40px">
+  关联：<a href="index.html" style="color:var(--sky)">index.html</a>（总体方案网页）·
+  <code>README.md</code> · <code>screens.md</code> · <code>handoff.md</code> ·
+  <code>design-system.css</code>（两端共用的唯一一份样式）。
+  总体方案 · 2026-12-30 审核通过；生产界面按本方案与规范 07 逐批出效果图审批后实现。
+</p>
+</div>
+</body>
+</html>

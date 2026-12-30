@@ -5,8 +5,8 @@
 ## 现在是什么状态
 
 - **2026-12-29：S1 三周全部收口（第一周 D1～D7、第二周 W2-01、第三周 [TASK-S1-W3-01](TASK-S1-W3-01.md) 全部 done）**。迁移 0001～0004（31 表）、**59 个 HTTP 操作**、全量 **2894 passed in 340.98s**；第三周新增：备份/恢复（`server/app/backup.py` + `tools/backup_restore.py`，`q1-backup-v1`，真实本地库只读演练通过）、静态 `shared/openapi/q1-server-v1.yaml`（41 paths / 59 operations / 102 schemas + 1 response（NotFound），55 个 422 统一 `ErrorResponse`，无 `HTTPValidationError`；`tools/gen_openapi.py --check` 幂等）、`manifest.schema.json` 纳入契约测试、`contracts-v3.md` 顶部实现状态注记、P1 评测 `shared/samples/eval-p1/` + `tools/eval_p1.py`（3 case/5 题，mock 满分 / imperfect 下降）、`S1-ACCEPTANCE-REPORT.md`、`S2-PREP.md`；`ruff check` / `ruff format --check` 通过（server/app + server/tests 67 files；tools 6 files 以 `--config server/pyproject.toml`）；`tools/check_env.py` 通过 12 / 警告 1（未提交改动，预期）/ 失败 0；`check_links.py` 1068 链接 / 86 文件；`.cache/md_check.py` 136 文件 0 问题。
-- **第三周改动未提交、未推送**（硬规则：不自动 commit/push，需用户明确要求）；已推送的最新提交是 `53da504`（第二周推送记录，其上 `0854808` 第二周收口 + 网页 v0.4）。仅本地、不入库：`corpus/`、`tools/data_prep/`、`server/data/`（本地运行库 `q1.db` 264 题 + `files/` 5 个 blob，已 gitignore）。
-- **UI 概念稿 5 版待用户审批**：minimax-m4 子代理（DSH 任务板卡 `41dc3720-3bc1-4e86-b516-57ac53171304`，模型 `w/minimax-m4`，可递归开子代理）产出 `docs/design/ui-concepts/`——A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；每版 `concept.md` + 自包含 `prototype.html` + `preview.png`，共用 `shared/design-tokens.md`，总览 [README.md](../design/ui-concepts/README.md)（推荐骨架 B、电脑 C+E、星图视图 A、专注模式 D；8 条待拍板）。**概念稿，待用户审批**；未改生产代码/网页，审批前不写 Android/Windows 生产界面。
+- **推送与工作区（2026-12-30）**：第三周成果已按用户 2026-12-29 要求推送 `origin main`：`689f44a`（`feat(server): S1 第三周收口——备份/恢复、静态 OpenAPI 59 操作与统一 422、P1 评测骨架、S1 验收报告；UI 概念稿 5 版`）+ `da3b8a2`（推送记录），远端 HEAD 与本地一致；其后 2026-12-29 时间表调整 + UI 总体方案（`docs/design/ui-overall/`）、2026-12-30 S2 任务卡（`TASK-S2-01.md`）+ 规范 08 + 内容补全包模板等文档改动**未提交、未推送**（硬规则：不自动 commit/push，需用户明确要求）。仅本地、不入库：`corpus/`、`tools/data_prep/`、`server/data/`（本地运行库 `q1.db` 264 题 + `files/` 5 个 blob，已 gitignore）。
+- **UI 总体方案已审核通过（2026-12-30 23:26）；概念稿 5 版为历史参考**：minimax-m4 子代理（DSH 任务板卡 `41dc3720-3bc1-4e86-b516-57ac53171304`，模型 `w/minimax-m4`，可递归开子代理）产出 `docs/design/ui-concepts/`——A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；每版 `concept.md` + 自包含 `prototype.html` + `preview.png`，共用 `shared/design-tokens.md`，总览 [README.md](../design/ui-concepts/README.md)（推荐骨架 B、电脑 C+E、星图视图 A、专注模式 D；8 条待拍板）。**概念稿，历史参考**；未改生产代码/网页。**用户 2026-12-29 已决定综合方向**：A 为总体 UI 与问派蒙、手机端笔记、知识星图；B 为电脑端笔记页（不要仿书页特效）；C 采用手机端批改设计并与 E 综合完成电脑端数据处理与管理（数据上传、批改、控制中心）；D 作为刷题模式与计时器 UI；总体方案已由 minimax-m4 子代理产出（`docs/design/ui-overall/`：README、screens.md、handoff.md、index.html、design-system.css、prototype-mobile/desktop.html、preview-overall/mobile/desktop.png），**2026-12-30 23:26 经用户审核通过**；生产界面按批准方案与规范 07 逐批出效果图审批后实现。
 - 真实样板（本地个人库）：物理选必一第一章 157 题 + 第二章 107 题 = **264 题** + 5 张题目图像 + sources 645 / knowledge_nodes 141 / knowledge_edges 139 / audit_logs 264；`server/data/q1.db` 与 `server/data/files`（仅本地、gitignore、不入库、不对外分发）。介绍网页 v0.4 已上线（2026-12-28，只改文字节点，星空 UI 沿用 v0.1；SHA-256 `B184C650…63D884`）。
 - 报告与清单：[S1 验收报告](S1-ACCEPTANCE-REPORT.md)、[S2 准备清单](S2-PREP.md)、[第二周周报](WEEK2-REPORT.md)、[第一周周报](WEEK1-REPORT-20261231.md)。详细进度见 [STATUS.md](STATUS.md) 交接日志。
 
@@ -14,7 +14,7 @@
 
 1. [AGENTS.md](../../AGENTS.md) —— 硬规则（密钥、网页审批、硬件时间、不自动提交等）。
 2. [STATUS.md](STATUS.md) —— 当前快照、任务看板、环境事实、下一步、交接日志。
-3. 本页、[S1 验收报告](S1-ACCEPTANCE-REPORT.md)、[S2 准备清单](S2-PREP.md)、[第二周周报](WEEK2-REPORT.md)、[UI 概念稿总览](../design/ui-concepts/README.md)（概念稿 5 版，待用户审批）。
+3. 本页、[S1 验收报告](S1-ACCEPTANCE-REPORT.md)、[S2 准备清单](S2-PREP.md)、[S2 任务卡 TASK-S2-01](TASK-S2-01.md)、[规范 08 内容处理标准格式](../standards/08-content-processing-format.md)、[内容补全包模板](../../shared/import-templates/content-pack-v1/README.md)、[第二周周报](WEEK2-REPORT.md)、[UI 总体方案](../design/ui-overall/README.md)（2026-12-30 23:26 审核通过）。
 4. 第一至三周任务卡：D1～D7、[TASK-S1-W2-01.md](TASK-S1-W2-01.md)、[TASK-S1-W3-01.md](TASK-S1-W3-01.md)（均已完成留档；各含差异登记与遗留项）。
 5. [规范总览](../standards/README.md) 与 [03 工程](../standards/03-engineering-standards.md)、[04 安全](../standards/04-security-and-privacy.md)、[05 协作](../standards/05-multi-agent-collaboration.md)、[06 开工与交接](../standards/06-session-startup-and-handoff.md)。
 6. 需要时再看：[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md) 第 3.1/4/6/10 节、[V3 契约草案](../../shared/contracts-v3.md) 第 0 节、[AI 契约草案](../../shared/contracts-ai-v3.md)、[开工计划](PLAN-20261225-正式开工.md)（第 5 节第二周、第 7 节 S1 验收标准）。
@@ -41,10 +41,14 @@ python tools/check_links.py
 
 ## 下一步：S2 样板内容与全链路 + UI 概念稿审批
 
-1. **S2 样板内容**（按 [S2-PREP.md](S2-PREP.md)）：数学人教 A 版必修二第六章平面向量（节点/教材映射、40–60 题、题型卡 6–10、新题型 3–5）；物理选必一第一章/第二章补评分细则（rubric）与题型卡，第三、四章（机械波、光）内容处理（每章 30–50 题、题型卡 5–10、新题型 5–8）；补 `prerequisite` 关系与教学路径配置；真实 P1 评测素材（3–5 页真实试卷 + 手写/公式/擦除对照，脱敏）待用户提供；账号分工（member 录入 / admin 审核）与每批导入后备份。开工前先建 S2 任务卡。
-2. **UI 概念稿 5 版待用户审批**（[docs/design/ui-concepts/](../design/ui-concepts/README.md)）：推荐骨架 B（冒险手账）、电脑 C+E、星图视图 A、专注模式 D；8 条待拍板见总览 README 第 4 节；审批前不写 Android/Windows 生产界面、不改网页。
+1. **S2 样板内容（2026-12-30 用户再调整：样板缩为物理选必一第一、二章——第一章动量守恒定律 157 题 + 第二章机械振动 107 题 = 264 题，本地已有；第三、四章、疑难破、增分测评卷移出 S2，以后另立任务；数学平面向量已移出一阶段样板）**（按 [TASK-S2-01.md](TASK-S2-01.md)、[S2-PREP.md](S2-PREP.md)、[规范 08](../standards/08-content-processing-format.md) 与 [roadmap v1.4](../product/roadmap-v1.4.md)）：
+   - **S2a（2027-01-14～01-27）**：S2-A 内容补全包校验器/导入器（`tools/content_pack/`）；S2-B rubric/题型卡读接口 + OpenAPI；S2-C 第一章 rubric 43 题（全部 solution 32 + experiment 11）与第二章 rubric 24 题（全部 solution 16 + experiment 8）+ ≥6 道 choice/fill_blank 简版；第一章题型卡 5–8 张；审核发布首批。
+   - **S2b（2027-01-28～02-17）**：第二章 rubric 补齐至 ≥30（合计 ≥73 approved）；第二章题型卡 5–10 张（每章 5–10）；新题型 5–8 个；必修一/必修二前置锚点节点 + `prerequisite` 边（每章 knowledge_point 覆盖 ≥80%，不挂必修三）；物理教学路径配置 apply；全链路演练、备份/恢复、`S2-ACCEPTANCE-REPORT.md`。
+   - 验收口径：全部 solution+experiment 67 题 rubric 全覆盖；必做实验“验证动量守恒定律”“用单摆测量重力加速度”全覆盖；题型卡每章 5–10 张；新题型 5–8；校验器 0 errors；独立抽检通过；264 题仍 approved、`content_hash` 不变。
+   - 账号分工（member 录入 / admin ≥2 审核，自审禁止）与每批导入前后备份；真实 P1 评测素材（3–5 页真实试卷 + 手写/公式/擦除对照，脱敏）待用户提供，不属 S2。
+2. **UI 总体方案（2026-12-30 23:26 经用户审核通过）**：用户 2026-12-29 决定综合方向——A 为总体 UI 与问派蒙、手机端笔记、知识星图；B 为电脑端笔记页（不要仿书页特效）；C 采用手机端批改设计并与 E 综合完成电脑端数据处理与管理（数据上传、批改、控制中心）；D 作为刷题模式与计时器 UI；总体方案由 minimax-m4 子代理产出（`docs/design/ui-overall/`）；5 版概念稿保留为参考（[docs/design/ui-concepts/](../design/ui-concepts/README.md)）；生产界面按批准方案与规范 07 逐批出效果图审批后实现，不改网页。
 3. **遗留加固**（见 [S1 验收报告](S1-ACCEPTANCE-REPORT.md) 第 9 节）：认证覆盖统一（既有 CRUD 写接口要求 Bearer）、仓储层移除 `status` 白名单、真实识别器接入评估（异步 queued job + `JobWorker`）、`assets/{id}/content` 的 OpenAPI 200 补 `response_class`、懒迁移并发/外部坏行/包级导出等。
-4. 第三周改动未提交、未推送（用户明确要求时再提交推送）。
+4. 当前未提交改动（2026-12-29 时间表调整 + UI 总体方案；2026-12-30 S2 任务卡 + 规范 08 + 内容补全包模板 + 样板范围再缩）未提交、未推送（用户明确要求时再提交推送）。
 
 ## 前三周已完成（留作记录）
 
@@ -57,7 +61,7 @@ python tools/check_links.py
 | W3-01-C | P1 评测骨架：`shared/samples/eval-p1/`（3 case/5 题自建）+ `tools/eval_p1.py`（8 指标、报告不回显原文、`--self-check`） | test_eval_p1 26 |
 | W3-01-D | S1 验收演练：示例数据入库→审核→发布→备份→恢复→可读；篡改拒绝与回滚；drill 只读源；`S1-ACCEPTANCE-REPORT.md`、`S2-PREP.md` | test_week3_acceptance 3 |
 | W3-01-V | Verifier 独立复核（`verifier-w3`） | 见 STATUS 交接日志 |
-| （并行）UI 概念稿 | minimax-m4 子代理（可递归开子代理）：`docs/design/ui-concepts/` 5 版（A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；concept.md + prototype.html + preview.png + design-tokens.md + README）；**待用户审批** | — |
+| （并行）UI 概念稿 | minimax-m4 子代理（可递归开子代理）：`docs/design/ui-concepts/` 5 版（A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；concept.md + prototype.html + preview.png + design-tokens.md + README）；历史参考（总体方案 2026-12-30 23:26 审核通过） | — |
 
 ### 第二周（2026-12-27～28 提前完成，计划窗口 2027-01-01～01-07，任务卡 [TASK-S1-W2-01](TASK-S1-W2-01.md)）
 

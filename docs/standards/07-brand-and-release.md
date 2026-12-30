@@ -88,4 +88,6 @@
 
 记录：2026-12-28 第二周收口后，用户指示“更新网页（不大改UI，无需审核）”；介绍网页文案同步到 **v0.4**（只改路线图引导句、S1 里程碑文字、页脚/徽章版本号：S1 前两周已收口、59 个 HTTP 操作、2813 项离线测试通过、物理选必一前两章样板 264 题入本地个人库摘要）；**星空 UI/CSS/SVG/布局/配色/动画/响应式断点沿用 v0.1，未重拍效果图**；`website/index.html` 与根 `index.html` 同步（SHA-256 `B184C650…63D884`）；随第二周收口提交推送（见 [website/README.md](../../website/README.md) 与 [STATUS.md](../plans/STATUS.md)）。
 
+记录：**UI 总体方案（综合 A/B/C/D/E，`docs/design/ui-overall/`：README、screens.md、handoff.md、index.html、design-system.css、prototype-mobile/desktop.html、preview-overall/mobile/desktop.png）于 2026-12-30 23:26 经用户审核通过**（用户原话：“新的总体UI方案（12.30.23:26）审核通过，把所有更新推送仓库”）；方案 §9 开放问题按当前建议执行；Android/Windows 生产界面按本方案与规范 07 逐批出效果图审批后实现；介绍网页不改。
+
 未获审批时，不得开始 UI 编码/样式实现/推送网页；可以先做不涉及界面的后端、契约、测试、文档。

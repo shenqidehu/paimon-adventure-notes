@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:q1:import:content-manifest:v1",
+  "title": "Q1 内容补全包清单（manifest.json，q1-content-v1）",
+  "description": "Q1 内容补全包（q1-content-v1）的 manifest.json 结构：给已入库题目补评分细则（rubrics.jsonl）、题型卡（question_types.jsonl）与关联（question_links.jsonl）。三个实体键必填；路径一律用 / 分隔、相对包根，不得是绝对路径、含反斜杠、空段、. 段或 .. 段。字段口径见 docs/standards/08-content-processing-format.md 与 shared/import-templates/content-pack-v1/README.md；校验器与导入器由 S2-A 实现（tools/content_pack/）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "name", "subject", "entities"],
+  "properties": {
+    "format_version": {
+      "const": "q1-content-v1",
+      "description": "内容补全包格式版本，固定为 q1-content-v1。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "批次名称（非空字符串）。"
+    },
+    "subject": {
+      "$ref": "#/$defs/subject",
+      "description": "所属学科。"
+    },
+    "description": {
+      "type": "string",
+      "description": "可选说明。"
+    },
+    "entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rubrics", "question_types", "question_links"],
+      "properties": {
+        "rubrics": {"$ref": "#/$defs/jsonlPath"},
+        "question_types": {"$ref": "#/$defs/jsonlPath"},
+        "question_links": {"$ref": "#/$defs/jsonlPath"}
+      },
+      "description": "三个实体 JSONL 相对包根的路径映射（推荐放在 entities/ 子目录）。"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "可选计数；给出时须与对应文件的实际非空行数一致。",
+      "required": ["rubrics", "question_types", "question_links"],
+      "properties": {
+        "rubrics": {"type": "integer", "minimum": 0},
+        "question_types": {"type": "integer", "minimum": 0},
+        "question_links": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "subject": {
+      "type": "string",
+      "enum": [
+        "chinese",
+        "math",
+        "english",
+        "physics",
+        "chemistry",
+        "biology",
+        "politics",
+        "history",
+        "geography",
+        "other"
+      ]
+    },
+    "jsonlPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\).+$",
+      "description": "相对包根的 JSONL 路径：用 / 分隔，不得以 / 开头、不得含反斜杠、盘符、空段、. 段或 .. 段，解析后必须仍在包目录内。"
+    }
+  }
+}

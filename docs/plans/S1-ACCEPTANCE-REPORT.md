@@ -1,11 +1,11 @@
 # S1 验收报告（内容底座，2026-12-25 ～ 2026-12-29 实际三周收口）
 
-- 状态：`final`（S1 第三周收口；计划窗口 2026-12-25～2027-01-13，实际 2026-12-25 开工、2026-12-29 完成三周任务）
+- 状态：`final`（S1 第三周收口；计划窗口 2026-12-25～2027-01-13，实际 2026-12-25 开工、2026-12-29 完成三周任务；**2026-12-30 注记：S2 样板范围再缩为物理选必一第一、二章，见 [TASK-S2-01.md](TASK-S2-01.md) 与 [规范 08](../standards/08-content-processing-format.md)；本报告 S1 结论不变**）
 - 关联：[开工计划](PLAN-20261225-正式开工.md) 第 7 节 S1 验收标准、[第三周任务卡](TASK-S1-W3-01.md)、[第二周周报](WEEK2-REPORT.md)、[第一周周报](WEEK1-REPORT-20261231.md)、[S2 准备清单](S2-PREP.md)、[STATUS](STATUS.md)
 
 ## 1. 结论
 
-S1 内容底座（三周）完成：**迁移 0001～0004（31 表）、59 个 HTTP 操作、离线测试全量通过、静态 OpenAPI 与运行时一致（59 操作 + 统一 422 `ErrorResponse`）、备份/恢复工具与演练通过、P1 评测脚本与黄金样例骨架就绪、S2 准备清单已出**。真实物理选必一第一、二章样板（264 题 + 5 张题目图像 + 645 出处 + 141 节点 + 139 边 + 264 审计）已导入本地个人库（仅本地、gitignore、不入库）。客户端/Android/Windows 界面未开工（S3 起）；UI 概念稿（minimax-m4 子代理产出 5 版）在 `docs/design/ui-concepts/` 待用户审批。S1 验收标准 10 项全部满足（见第 2 节）。
+S1 内容底座（三周）完成：**迁移 0001～0004（31 表）、59 个 HTTP 操作、离线测试全量通过、静态 OpenAPI 与运行时一致（59 操作 + 统一 422 `ErrorResponse`）、备份/恢复工具与演练通过、P1 评测脚本与黄金样例骨架就绪、S2 准备清单已出**。真实物理选必一第一、二章样板（264 题 + 5 张题目图像 + 645 出处 + 141 节点 + 139 边 + 264 审计）已导入本地个人库（仅本地、gitignore、不入库）。客户端/Android/Windows 界面未开工（S3 起）；UI 概念稿（minimax-m4 子代理产出 5 版）在 `docs/design/ui-concepts/` 保留为历史参考；UI 总体方案（`docs/design/ui-overall/`）已于 2026-12-30 23:26 经用户审核通过。S1 验收标准 10 项全部满足（见第 2 节）。
 
 ## 2. S1 验收标准对照（开工计划第 7 节）
 
@@ -19,7 +19,7 @@ S1 内容底座（三周）完成：**迁移 0001～0004（31 表）、59 个 HT
 | 6 | 备份/恢复演练通过 | **done** | `server/app/backup.py`（`create_backup`/`verify_backup`/`restore_backup`/`drill_backup`，格式 `q1-backup-v1`）、`tools/backup_restore.py`（backup/verify/restore/drill CLI）、`test_backup_restore.py` 21 条、`test_week3_acceptance.py` 3 条（示例数据入库→审核→发布→备份→恢复→恢复库可读；篡改包拒绝与回滚；drill 只读源）；真实本地库只读演练见第 5 节 |
 | 7 | `python tools/check_links.py` 通过；仓库无密钥/个人信息/未授权素材 | **通过** | `check_links` 见第 8 节；`md_check` 0 issues；推送/提交前敏感扫描无真实密钥、无 corpus 真实实体 id/题干片段/图像字节、无本机绝对路径进入公开改动；`corpus/`、`tools/data_prep/`、`server/data/` 均 gitignore、仅本地 |
 | 8 | 开工前自检通过（`tools/check_env.py`、`tools/check_links.py`）；每轮交接记录在 STATUS | **done** | 每次开工/收尾实测 `check_env`（通过 12–13 / 警告 0–1（未提交改动，预期）/ 失败 0）；STATUS 第 6 节按轮次记录交接日志（D1～D7、W2-01、第二章导入 + 网页 v0.4、第三周） |
-| 9 | 形成 S1 验收报告与 S2 开工清单 | **done** | 本报告 + [S2-PREP.md](S2-PREP.md)（数学平面向量、物理选必一全册、评分细则、题型卡、真实评测素材缺口与排期） |
+| 9 | 形成 S1 验收报告与 S2 开工清单 | **done** | 本报告 + [S2-PREP.md](S2-PREP.md)（物理选必一本地文件样板：主书/答案册/疑难破/增分测评卷；评分细则/题型卡、真实评测素材缺口与排期；2026-12-29 用户调整后数学平面向量移出一阶段样板；**2026-12-30 再调整：S2 样板缩为物理选必一第一、二章，第三、四章、疑难破、增分测评卷移出 S2；任务卡 [TASK-S2-01.md](TASK-S2-01.md)、处理标准格式 [规范 08](../standards/08-content-processing-format.md) 已出**） |
 | 10 | AI 配置/提示词/记忆/项目级基线契约与表骨架迁移/校验测试通过（不实现完整功能） | **done（S1 范围）** | 5 个 AI Schema（`ai_provider_config`、`model_route`、`prompt_template`、`memory_item`、`ai_baseline_package`）+ `0003_ai_skeleton`（`ai_providers`、`ai_model_routes`、`prompt_templates`、`prompt_versions`、`memories`、`memory_settings`、`ai_baselines`、`ai_usage_logs` + `memories_fts` FTS5 trigram + 3 触发器 + `memory_settings` 默认行 + 6 索引）；`ai_providers` 无明文 `api_key` 列；`test_db_ai.py` 33 条 + `test_contracts.py` 60 条；未实现后台/自动提取/基线加载（S3 起，遗留见第 9 节） |
 
 ## 3. 三周交付概览
@@ -92,13 +92,14 @@ S1 内容底座（三周）完成：**迁移 0001～0004（31 表）、59 个 HT
 8. **P1 评测**：真实 OCR/多模态素材待用户提供并脱敏；门禁只卡 `stem_similarity`/`latex_exact`/`answer_exact`，切题数/手写/擦除为观测项；缺/坏预测不计入 overall，只通过 errors/counts 反映；不接真实模型。
 9. **AI 表骨架（S3 前处理）**：`prompt_versions` 发布版本只读保护未实现；可选表 `tool_policies`/`ai_settings` 未建；`seed_memories` 与 `memories.type` 映射待明确；`ai_baselines.signature` 默认 `REPLACE_ME` 须拒绝；JSON 内部结构应用层校验；AI 配置中心/提示词/记忆/基线加载未实现（S3 起）。
 10. **基础层遗留**：跨进程首次并发 WAL/迁移竞争（D3 登记；D7 同进程锁已加固）、外部直插坏行读回 500、环/变式链深度上限 1000、`source` 审核版本由审计链维护、`jobs` 无 `available_at`/租约/心跳不保证 exactly-once、`JobResult` 错误脱敏边界、`sleep(0.02)` 时间断言等（详见第一周周报第 6 节与各任务卡）。
-11. **内容缺口**：数学平面向量全部未做；物理选必一第三、四章、疑难破、增分测评卷未处理；评分细则（rubric）与题型卡（question_types）当前为空；`prerequisite` 关系与教材映射/课标依据未补；第一章仅 5 张题目图像（其余文字图意）。
-12. **客户端/UI**：Android、Windows 控制中心未开工（S3 起）；`docs/design/ui-concepts/` 5 版概念稿（minimax-m4 子代理）**待用户审批**，审批前不写生产界面/不改网页；网页 v0.4 已上线。
+11. **内容缺口**：物理选必一第三、四章、疑难破、增分测评卷已按 2026-12-30 用户决定移出 S2（不再作为 S2 验收量；本地文件保留只读，以后另立任务）；数学平面向量已按 2026-12-29 用户决定移出一阶段样板；评分细则（rubric）与题型卡（question_types）当前为空（S2 补：第一、二章全部 solution+experiment 67 题 + 第二章 ≥6 道选择/填空 → ≥73 approved）；`prerequisite` 关系与教材映射/课标依据未补（S2 补锚点节点与边、教学路径）；第一章仅 5 张题目图像（其余文字图意）。
+12. **客户端/UI**：Android、Windows 控制中心未开工（S3 起）；`docs/design/ui-concepts/` 5 版概念稿（minimax-m4 子代理）保留为历史参考；**UI 总体方案（`docs/design/ui-overall/`）已于 2026-12-30 23:26 经用户审核通过**，生产界面按批准方案与规范 07 逐批出效果图审批后实现；网页 v0.4 已上线。
 13. **测试耗时**：全量约 5～11 分钟（并行任务时更长）；第三方 `StarletteDeprecationWarning` 1 条（不影响）。
 
-## 10. S2 开工清单（摘要，详见 [S2-PREP.md](S2-PREP.md)）
-- 数学人教 A 版必修第二册第六章平面向量：节点（概念/线性运算/基本定理及坐标表示/数量积/应用）+ 教材映射；审核题 40–60 道；题型卡 6–10 张；新题型 3–5 个。
-- 物理选必一：第一章（已有 157 题）补评分细则（计算题/实验题采分点、分值、给分与扣分条件、规范要求）与题型卡；第二章（已有 107 题）同；第三、四章（机械波、光）内容处理，每章题量 30–50、题型卡 5–10、新题型 5–8。
-- 补 `prerequisite` 关系（选必一前置只挂必修一/必修二力学与初中光学基础；必修三 `skip`；选必二需要必修三的节点 `pending`）与数学路径；本地库创建教学路径配置并 apply。
-- 真实 P1 素材：3–5 页真实试卷（含手写/公式/擦除对照）与人工校对黄金样例（脱敏后）；真实 OCR/多模态评测接入评估（用户自备识别方式，不自动上传用户素材到第三方）。
-- 账号分工（member 录入 / admin 审核，至少两位 admin）、每批导入后备份；S2 全链路验收与文档。
+## 10. S2 开工清单（摘要，详见 [S2-PREP.md](S2-PREP.md) 与 [TASK-S2-01.md](TASK-S2-01.md)）
+- **2026-12-29 用户调整：样板内容改为本地已有的物理选必一文件（主书/答案册/疑难破/增分测评卷）；数学平面向量移出一阶段样板。2026-12-30 用户再调整：S2 样板缩为物理选必一第一、二章（第一章 157 题 + 第二章 107 题 = 264 题）；第三、四章、疑难破、增分测评卷移出 S2，以后另立任务**（详见 [S2-PREP.md](S2-PREP.md)、[TASK-S2-01.md](TASK-S2-01.md) 与 [roadmap v1.4](../product/roadmap-v1.4.md)）。
+- **内容处理标准格式**：新增 [规范 08](../standards/08-content-processing-format.md)（q1-content-v1 内容补全包：rubrics/question_types/question_links；G0–G6 流程、校验门禁、验收口径）；模板与自建示例 `shared/import-templates/content-pack-v1/`。
+- S2a（2027-01-14～01-27）：S2-A 内容补全包校验器/导入器（`tools/content_pack/`）；S2-B rubric/question-types 读接口 + OpenAPI；第一、二章 rubric 首批（第一章 43 题全部 solution+experiment；第二章 24 题全部 solution+experiment + ≥6 道 choice/fill_blank 简版起草）；第一章题型卡 5–8 张；审核发布首批。
+- S2b（2027-01-28～02-17）：第二章 rubric 补齐至 ≥30（合计 ≥73 approved）；题型卡每章 5–10 张；新题型 5–8 个；锚点节点 + `prerequisite` 边（每章 knowledge_point 覆盖 ≥80%，不挂必修三）；物理教学路径配置 apply；全链路演练与 `S2-ACCEPTANCE-REPORT.md`。
+- 真实 P1 素材：3–5 页真实试卷（含手写/公式/擦除对照）与人工校对黄金样例（脱敏后）；真实 OCR/多模态评测接入评估（用户自备识别方式，不自动上传用户素材到第三方）——不属 S2。
+- 账号分工（member 录入 / admin 审核，至少两位 admin）、每批导入前后备份；S2 全链路验收与文档；不伪称用户审核。

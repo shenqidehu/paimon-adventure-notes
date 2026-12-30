@@ -122,7 +122,7 @@ V3 新增数据流：官方服务端审核 → 生成主库数据包（官方签
 
 - **V3 规划定稿 + AI 配置/记忆补充（2026-12-24）**：需求 v1.5、设计方案 v0.5、路线图 v1.4、架构总览 v0.6、技术路线图 v1.2、V3/AI 契约草案、ADR-0001～0009、规范、README/AGENTS/CHANGELOG 已同步；介绍网页保持 v0.3（本轮不改网页）。
 - **2026-12-25 正式开工**：S1 内容底座启动，首日/首周任务见 [开工计划](../plans/PLAN-20261225-正式开工.md)；S1 只落 AI 配置/提示词/记忆/项目级基线表骨架与契约；本体代码（`server/`、`android/`、`desktop/`、`firmware/`）截至 2026-12-24 仍为占位 README。
-- 一阶段样板：数学人教 A 版必修二平面向量；物理人教版选必一全册（学校跳过必修三，教学路径可配置）。
+- 一阶段样板：物理人教版选必一（学校跳过必修三，教学路径可配置）；2026-12-29 数学平面向量移出一阶段样板；**2026-12-30 S2 样板再缩为物理选必一第一、二章（264 题；第三、四章、疑难破、增分测评卷移出 S2，以后另立任务；见 [TASK-S2-01](../plans/TASK-S2-01.md) 与 [规范 08](../standards/08-content-processing-format.md)）**。
 - 反代模块独立私有仓库，不随本体发布；打印机硬件 2027-01-25 后开工。
 
 ### 5.1 第一周收口（2026-12-31）
@@ -169,7 +169,7 @@ S1 第一周（2026-12-25～2026-12-31）D1～D7 全部 done，已推送 `origin
 
 - **第二周（W2-01，2026-12-27～28 提前完成）**：账户/会话（scrypt + Bearer，4 路由）；把关台 4 写路由换 Bearer、sources/knowledge_nodes/questions PATCH 收紧 `status`；录入管线（内容寻址资产 + 批次/页面/条目 + 可插拔 MockRecognizer + 校对/打标 + 提交审核，14 路由）；教学路径配置（6 路由 + 物理/数学样板）；导入模板（JSON 纯文本 + 题目图像）与通用导入器（`--rehash`）；迁移 `0004_week2_pipeline` 6 表（共 31 表）；全量 2813 passed；真实物理选必一第一、二章 264 题 + 5 图导入本地个人库（仅本地、gitignore）。
 - **第三周（W3-01，2026-12-29 提前完成）**：备份/恢复（`app/backup.py` + `tools/backup_restore.py`，`q1-backup-v1`；真实库只读演练通过，恢复库 264/141/139/645/264/5/5 + 5 blob 一致）；静态 OpenAPI 41 paths / 59 operations / 102 schemas + 1 response（NotFound） + 55 个 422 统一 `ErrorResponse`（`tools/gen_openapi.py --check` 幂等）；`manifest.schema.json` 纳入契约测试；`contracts-v3.md` 顶部实现状态注记；P1 评测骨架（`tools/eval_p1.py` + `shared/samples/eval-p1/`）；`S1-ACCEPTANCE-REPORT.md`、`S2-PREP.md`；全量 2894 passed。
-- **UI 概念稿**：`docs/design/ui-concepts/` 5 版（A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；每版 concept.md + prototype.html + preview.png + 共用 design-tokens.md），由 minimax-m4 子代理产出，**待用户审批**；审批前不写生产界面。
+- **UI 概念稿**：`docs/design/ui-concepts/` 5 版（A 星图导航、B 冒险手账、C 卷轴工坊/任务台、D 星尘极简、E 把关台与录入校对；每版 concept.md + prototype.html + preview.png + 共用 design-tokens.md），由 minimax-m4 子代理产出，保留为历史参考；**UI 总体方案（`docs/design/ui-overall/`：README、screens.md、handoff.md、index.html、design-system.css、prototype-mobile/desktop.html、preview-overall/mobile/desktop.png）于 2026-12-30 23:26 经用户审核通过**；生产界面按批准方案与规范 07 逐批出效果图审批后实现。
 - **组件实现状态（2026-12-29）**：账户/会话骨架、录入管线/手动录入/编辑、教学路径配置、导入模板、备份/恢复、P1 评测骨架、静态 OpenAPI 均已实现（S1 范围）；`android/`、`desktop/`、`firmware/` 仍占位 README（S3 起）；V3 数据包/导出导入/无账号本地/Agent/打印任务未实现；AI 配置/提示词/记忆/基线仅表骨架（S3 起）。详见 [S1 验收报告](../plans/S1-ACCEPTANCE-REPORT.md)。
 
 **第一周下一步（历史）**：第二周（2027-01-01～2027-01-07）：录入管线（上传/拍照→内容寻址→可插拔识别/mock→校对→打标→提交审核）、手动录入与编辑接口、教学路径配置 API 与样板（数学平面向量、物理选必一；物理必修三跳过）、样板数据导入模板、账户/会话骨架（本地开发用户、密码哈希、Bearer 会话；收紧各实体 PATCH `status`、替换 `X-Actor-Id`）、周末全链路验收。第三周（2027-01-08～01-13）：备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐、S1 验收演练与验收报告、S2 准备清单。
