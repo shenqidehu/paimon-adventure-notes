@@ -1,6 +1,6 @@
 # S2 准备清单（物理选必一第一、二章样板 + 全链路，2027-01 起）
 
-- 状态：draft（**2026-12-30 按用户决定再缩范围**：S2 样板内容 = 物理人教版 2019 选择性必修第一册**第一、二章**；第三、四章、疑难破、增分测评卷移出 S2，以后另立任务。2026-12-29 已改为本地物理选必一文件并移出数学平面向量）
+- 状态：done（**2026-12-31 S2 完成**：2026-12-30 技术准备（S2-A/B + 自建示例验收 + G0 只读备份演练）；2026-12-31 S2-C 第一、二章内容处理（本地 `corpus/s2/s2-c12-20261230-01/`：rubrics 75、题型卡 16、新题型附件 7、锚点 15 + prerequisite 边 85 覆盖 100%、教学路径）、S2-D 真实本地库导入审核与教学路径 apply、S2-V 独立复核与二次复验通过、S2-E 收尾；见 [S2 验收报告](S2-ACCEPTANCE-REPORT.md)。** 2026-12-30 按用户决定再缩范围：样板 = 物理人教版 2019 选择性必修第一册第一、二章；第三、四章、疑难破、增分测评卷移出 S2；数学平面向量已移出）
 - 关联：[S1 验收报告](S1-ACCEPTANCE-REPORT.md)、[总体规划 v1.4](../product/roadmap-v1.4.md)（2026-12-30 调整）、[S2 任务卡 TASK-S2-01](TASK-S2-01.md)、[规范 08 内容处理标准格式](../standards/08-content-processing-format.md)、[内容补全包模板](../../shared/import-templates/content-pack-v1/README.md)、[第三周任务卡](TASK-S1-W3-01.md)、[第二周周报](WEEK2-REPORT.md)、[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md)、[需求 v1.5](../product/requirements-v1.5.md)、[设计方案 v0.5](../product/design-proposal-v0.5.md)、[UI 总体方案](../design/ui-overall/README.md)
 
 ## 1. S2 目标（样板 = 物理选必一第一、二章，本地已有 264 题）
@@ -47,9 +47,9 @@
 ### 2.3 服务端已具备（S1 三周收口，2026-12-29）
 
 - 迁移 0001～0004（31 表）：sources、knowledge_nodes/edges、questions、rubric/question_types 表骨架、audit_logs、jobs、users/sessions、assets/figures、ingest_*、teaching_paths、AI 8 表骨架。
-- 59 个 HTTP 操作：health/capabilities、sources（6）、knowledge（10）、questions（5）、reviews（7，Bearer + 审计 + 自审禁止，已支持 5 类目标含 `rubric`/`question_type`）、jobs（5 + JobWorker）、auth（4）、ingest（14）、teaching-paths（6）。
-- 导入模板与通用导入器（`shared/import-templates/`、`tools/import_template/`，`--rehash` 兼容旧口径）；P1 评测骨架；备份/恢复；静态 OpenAPI（41 paths / 59 operations + 统一 422）；全量 2894 passed。
-- **S2 要补的通道**：rubric/question_type 目前只有表与把关台审核目标，没有写入通道与读接口；写入走 S2-A 内容补全包导入器，读接口由 S2-B 新增。
+- 63 个 HTTP 操作（S1 59 + S2 4 个读接口）：health/capabilities、sources（6）、knowledge（10）、questions（5）、reviews（7，Bearer + 审计 + 自审禁止，已支持 5 类目标含 `rubric`/`question_type`）、jobs（5 + JobWorker）、auth（4）、ingest（14）、teaching-paths（6）、rubrics（2）、question-types（2）。
+- 导入模板与通用导入器（`shared/import-templates/`、`tools/import_template/`，`--rehash` 兼容旧口径）；P1 评测骨架；备份/恢复；静态 OpenAPI（41 paths / 59 operations + 统一 422）；全量 3115 passed（S2 技术准备后）。
+- **S2 已补的通道（2026-12-30）**：写入走 `tools/content_pack/import_content_pack.py`（S2-A，q1-content-v1 校验/导入器，202 测试）；读接口 `GET /api/v1/rubrics`、`/rubrics/{id}`、`/api/v1/question-types`、`/question-types/{id}`（S2-B，18 测试）；静态 OpenAPI 45 paths / 63 operations / 111 schemas / 59 个 422；备份 counts 含 rubrics/question_types。
 
 ## 3. 缺口与待办（S2 重点，全部围绕第一、二章 264 题）
 
@@ -57,7 +57,7 @@
 2. **题型卡（question_types）缺失**：`question_types` 表无行、题目 `question_types=[]`；S2 每章建 5–10 张（名称、适用形式、知识点、思考方式、题眼信号、相似点、做题流程、易错与规范、难度区间、考频、典型题、来源）并关联题目；`typical_question_ids` 引用已 approved 题；经审核 approved。
 3. **新题型条目缺失**：5–8 个（第一、二章合计），按“新在哪/考什么/怎么做”整理为本地清单（S2 不落库），来源题指向已 approved 题。
 4. **知识树与教学路径**：补 `prerequisite` 关系（新增必修一/必修二力学前置锚点节点 + 边；选必一前置不挂必修三；每章 knowledge_point 覆盖 ≥80%）；补 `textbook_mapping`/`curriculum_basis`（需依据教材/课标，不臆造）；本地库创建物理教学路径配置并 apply。
-5. **标准格式落地**：q1-content-v1 校验器与导入器（S2-A）；`rubrics`/`question_types` 读接口与 OpenAPI（S2-B）。
+5. **标准格式落地（2026-12-30 已完成）**：q1-content-v1 校验器与导入器（S2-A，`tools/content_pack/`，202 测试）；`rubrics`/`question_types` 读接口与 OpenAPI（S2-B，4 个读接口，18 测试，静态 OpenAPI 45 paths / 63 operations / 111 schemas / 59 个 422）。
 6. **账号与分工**：本地库 `users` 目前为空（首个注册用户为 admin）；S2 建至少 2 个 admin（含审核者）与 1 个 member（录入者），记录操作；自审禁止；不伪称用户审核。
 7. **备份与恢复**：每批导入前后做备份/演练（`.cache/backups/`、`.cache/s2_drill/`，不入库）。
 8. **内容质量口径**：rubric/题型卡以答案册解析与主书为依据，人工复核；AI 起草标 `ai_info`；原书不自洽/存疑题按规范登记，不强行赋分；不把 AI 起草冒充官方评分参考或用户审核。
@@ -68,7 +68,7 @@
 
 | 周 | 重点 | 产出/验收 |
 | --- | --- | --- |
-| S2 第 1 周（S2a 上半，2027-01-14～01-20） | S2-A 校验器/导入器 + 测试；S2-B 读接口 + OpenAPI；S2-C 第一章 rubric 起草（43 题）；G0 基线/账号/备份 | S2-A/B 测试全绿；第一章 rubric 包校验通过 |
+| S2 第 1 周（S2a 上半，2027-01-14～01-20） | S2-A 校验器/导入器 + 测试；S2-B 读接口 + OpenAPI；S2-C 第一章 rubric 起草（43 题）；G0 基线/账号/备份（**2026-12-30 已完成 S2-A/B、G0 只读备份演练；rubric 起草待文件处理对话**） | S2-A/B 测试全绿；第一章 rubric 包校验通过 |
 | S2 第 2 周（S2a 下半，01-21～01-27） | 第一章 rubric 抽检、导入、审核发布；第二章 rubric 起草（24 + ≥6 题）；第一章题型卡 5–8 张起草；`test_s2_acceptance.py` | 第一章 rubric/题型卡 approved；第二章包校验通过 |
 | S2 第 3 周（S2b 上半，01-28～02-03） | 第二章 rubric 导入审核；第二章题型卡 5–10 张；新题型 5–8 条；锚点节点与 prerequisite 边；教学路径 apply | 第二章 rubric approved；题型卡每章达标；前置覆盖 ≥80% |
 | S2 第 4 周（S2b 中，02-04～02-10） | S2-V 独立抽检；全链路 API 核对；备份/恢复 drill；S2 验收报告初稿 | 抽检通过；恢复库一致 |

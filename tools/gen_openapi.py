@@ -35,13 +35,16 @@ _OPENAPI_METHODS: frozenset[str] = frozenset(
 )
 
 STATIC_DESCRIPTION = (
-    "S1 服务端 API 契约（2026-12-29 契约补齐；与运行时 create_app().openapi() 的 paths × methods "
-    "完全一致）。\n"
-    "覆盖 9 组路由共 59 个 HTTP 操作：health/capabilities、sources、"
-    "knowledge-nodes/knowledge-edges、questions、reviews、jobs、auth、"
+    "S1/S2 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types "
+    "公开读接口；与运行时 create_app().openapi() 的 paths × methods 完全一致）。\n"
+    "覆盖 11 组路由共 63 个 HTTP 操作：health/capabilities、sources、"
+    "knowledge-nodes/knowledge-edges、questions、rubrics、question-types、reviews、jobs、auth、"
     "ingest（assets/figures/ingest）、teaching-paths；接口前缀 /api/v1。\n"
     '统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", '
     '"details": {}}}；请求参数校验失败（422）统一引用 ErrorResponse。\n'
+    "rubrics 与 question-types 仅提供公开只读的列表/详情（id 升序游标分页）；写入由 "
+    "q1-content-v1 内容补全包导入器负责，审核走 /api/v1/reviews/{target_type}/{target_id}/"
+    "submit|decide。\n"
     "自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）"
     "可在显式配置后允许推送主库。\n"
     "本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关。"
@@ -59,6 +62,14 @@ TAGS: list[dict[str, str]] = [
         "description": "知识库：知识节点与知识关系（前置/后继/包含等）",
     },
     {"name": "questions", "description": "题库：题目 CRUD、内容哈希去重与变式关系"},
+    {
+        "name": "rubrics",
+        "description": "评分细则：公开只读列表/详情（过滤 + 游标分页）；审核走把关台",
+    },
+    {
+        "name": "question-types",
+        "description": "题型卡：公开只读列表/详情（status 过滤 + 游标分页）；审核走把关台",
+    },
     {"name": "reviews", "description": "把关台：提交/审核/归档/撤回与审计日志查询"},
     {"name": "jobs", "description": "任务队列：创建、查询、取消与重试"},
     {"name": "auth", "description": "本地账户与会话：注册、登录、退出与当前用户"},

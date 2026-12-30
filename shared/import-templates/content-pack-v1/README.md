@@ -68,9 +68,11 @@ S2 附加约束：`id` 为 `qt-phy-xb1-ch1-<slug>` / `qt-phy-xb1-ch2-<slug>`（�
 .\.venv\Scripts\python.exe tools/content_pack/import_content_pack.py --package shared/import-templates/content-pack-v1/sample-content-pack --db <测试库路径>
 ```
 
-- 校验成功输出 `{"ok": true, "errors": [], "counts": {...}}`，失败 `ok=false` 并带 `errors[{file,line,code,message}]`，退出码 1；`message` 不含题干/答案/原文。
-- 示例包要配合 `sample-import/` 使用：先 `tools/import_template/import_entities.py --package shared/import-templates/sample-import --db <测试库路径> --files-dir <测试资产目录>`，再导入本示例包。**不要对真实本地库 `server/data/q1.db` 使用示例包**。
-- 导入器只写 `--db` 指定 SQLite，不写仓库文件；真实包与本地库放 `corpus/s2/`、`server/data/`（gitignore），不入库。
+- 校验成功输出一行 JSON `{"ok": true, "errors": [], "counts": {"rubrics": 2, "question_types": 1, "question_links": 2}, "db_checked": true}`（未给 `--db` 时 `db_checked` 为 `false`；`--db` 只读，不迁移、不建库、不写库）；失败 `ok=false` 并带 `errors[{file,line,code,message}]`，退出码 1；`file` 为包内相对路径（manifest 错误为 `manifest.json`，数据库级错误为空串），`line` 为物理行号（1 起；非行级为 0），`message` 只含字段路径/规则，不含题干/答案/原文/字段值。
+- 导入成功输出一行 JSON `{"ok": true, "dry_run": false, "imported": {"rubrics": 2, "question_types": 1, "question_links": 2, "audit_logs": 2}, "skipped": {"rubrics": 0, "question_types": 0, "question_links": 0}, "updated_questions": 2}`；重复导入时 `imported` 全 0、`skipped` 为 `{"rubrics": 2, "question_types": 1, "question_links": 2}`、`updated_questions` 为 0（不改 `version`、不写审计）。`--dry-run` 输出同一结构且 `dry_run: true`，其中 `imported`/`updated_questions` 为计划计数，不写库、不迁移、不建库/文件；失败输出 `{"ok": false, "errors": [...]}`，退出码 1。
+- 稳定错误码：`PACKAGE_NOT_FOUND`、`MANIFEST_INVALID`、`UNSUPPORTED_FORMAT_VERSION`、`UNSAFE_PATH`、`COUNTS_MISMATCH`、`ENTITY_FILE_MISSING`、`INVALID_JSON`、`DUPLICATE_KEY`、`UNKNOWN_FIELD`、`SCHEMA_INVALID`、`DUPLICATE_ID`、`BROKEN_REF`、`TARGET_NOT_APPROVED`、`POINTS_MISMATCH`、`INVALID_STATUS`、`CONFLICT_EXISTING_RUBRIC`、`CONFLICT_EXISTING_ROW`、`SCHEMA_MISMATCH`（导入时 `PRAGMA table_info` 与迁移列清单不一致）、`IMPORT_FAILED`（事务内断言失败或兜底，已整体回滚）、`DATABASE_ERROR`（`--db` 不可读）、`VALIDATION_FAILED`（校验器兜底）。
+- 示例包要配合 `sample-import/` 使用：先 `tools/import_template/import_entities.py --package shared/import-templates/sample-import --db <测试库路径> --files-dir <测试资产目录>`，再通过把关台把 3 道题审到 `approved`（`sample-import` 导入后是 `draft`，未 `approved` 的题会被 `TARGET_NOT_APPROVED` 拒绝；测试 `server/tests/test_content_pack.py` 用 member 提交 → admin 审核的 API 流程完成），然后校验/导入本示例包。**不要对真实本地库 `server/data/q1.db` 使用示例包**。
+- 导入器只写 `--db` 指定 SQLite（目标库须已存在且可读；校验阶段 `--db` 只读，缺库/缺表直接失败，不新建库），不写仓库文件、不写 files-dir；真实包与本地库放 `corpus/s2/`、`server/data/`（gitignore），不入库。真实导入复用 `server/app/db` 的 `connect` + `apply_migrations`，单事务 `BEGIN IMMEDIATE`；`question_links` 只更新题目的 `rubric`/`question_types`/`version`/`updated_at` 并写一条 `action="link_content"` 审计，不改题干、选项、答案、解析、`content_hash`、`status`。
 
 ## 5. 与 q1-import-v1 的关系
 

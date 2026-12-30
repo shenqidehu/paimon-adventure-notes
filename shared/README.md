@@ -85,6 +85,7 @@ AI 5 个 Schema（只有表骨架与契约校验；**无 CRUD/API、无管理后
 | `samples/teaching-paths/math-senior.json` | 高中数学样板：`人教A版必修第二册`/`必修第二册` → `normal`（第六章 平面向量及其应用）。 |
 
 - 工具入口：`tools/import_template/validate_import_package.py <包目录>`（标准库校验，输出 JSON 报告，exit 0/1）；`tools/import_template/import_entities.py --package <包目录> --db <sqlite> --files-dir <资产目录> [--dry-run] [--rehash]`，或 `--entities-dir <dir> --root <dir>`（直接读 `*.jsonl` 实体目录，如 `corpus/entities` + `corpus`）。
+- S2 内容补全包工具入口（2026-12-30 已实现）：`tools/content_pack/validate_content_pack.py <包目录> [--db <sqlite>]`（只读校验，输出 JSON，exit 0/1）；`tools/content_pack/import_content_pack.py --package <包目录> --db <sqlite> [--dry-run]`（先校验；单事务、幂等；写 draft；关联更新 questions 的 rubric/question_types/version/updated_at 并写 link_content 审计；不改 content_hash/status）。示例包需先把 `sample-import` 的题审核到 approved。
 - 真实样板（用户上传数据，仅本地个人库）：`corpus/entities/questions.jsonl` 第一章 157 题（2026-12-28 00:16 导入）+ 第二章新增 107 题（00:50 左右导入）＝ **264 题**、5 张题目图像、sources 645 / knowledge_nodes 141 / knowledge_edges 139 / audit_logs 264；已导入 `server/data/q1.db` 与 `server/data/files`（gitignore，不入库）；导入时 `--rehash` 把旧口径 `content_hash` 按现行 D5 口径重算（第一章 157 + 第二章 107）。**公开仓库不包含该数据的任何内容。**
 
 ### 1.6 第三周补齐（2026-12-29，S1-W3）
@@ -136,17 +137,18 @@ python tools/check_links.py
 - 2026-12-31 第一周收口实测（在仓库根执行）：`pytest server/tests/test_contracts.py -q` → `60 passed`；全量 `pytest server/tests -q` → `2533 passed`（约 3～8 分钟；含 1 条第三方 `StarletteDeprecationWarning`，不影响）；`python tools/check_links.py` 通过；`tools/check_env.py` → 通过 12 / 警告 1（当时工作区有未提交改动，预期）/ 失败 0；`ruff check` → `All checks passed!`，`ruff format --check` → `43 files already formatted`。
 - 契约测试（`server/tests/test_contracts.py`，离线）覆盖：12 个 Schema 的元模式校验（`Draft202012Validator.check_schema`）与 `$schema`/`$id` 命名；每个 Schema 的合法示例全部通过；缺顶层必填字段被拒；`prompt_template` 两分支各自必填字段逐项删除被拒；未知字段被拒；全部 AI Schema 各层级 `properties` 不含 `api_key` 且原始文本无明文 `api_key` 字段定义，向 `ai_provider_config` 示例塞入 `api_key` 被拒；`memory_item` 的项目级/账号级条件约束；`ai_baseline_package` 种子记忆只读；OpenAPI YAML 关键结构文本断言（不导入 PyYAML）。
 - 实现侧测试见 `server/tests/` 其余文件：表骨架 `test_db.py` 17、`test_db_business.py` 360、`test_db_ai.py` 33；五组业务 API `test_sources_api.py` 256、`test_knowledge_api.py` 485、`test_questions_api.py` 481、`test_reviews_api.py` 409、`test_jobs.py` 366；周验收 `test_week1_acceptance.py` 10；明细见 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md) 第 3.3 节。
-- 说明：`.venv` 未安装 PyYAML 与 `rfc3339-validator`，因此契约测试只使用标准库 + `pytest` + `jsonschema`；`date-time` 的 `format` 已在 Schema 中声明，但本环境未强制由可选校验器执行。
+- 说明：`.venv` 已装 PyYAML 6.0.2（第三周加入 dev 依赖）；未装 `rfc3339-validator`；契约测试用标准库 + `pytest` + `jsonschema` + PyYAML。
 
 ## 5. 第一、二周已落 / 后续待落（2026-12-28）
 
 - **第一周已落（2026-12-25～12-31，D1～D7）**：12 个 JSON Schema（基础 7 + AI 5）与 `test_contracts.py` 60 条；`q1-server-v1.yaml` 静态骨架（仅 health/capabilities）；服务端迁移 `0001_init`～`0003_ai_skeleton`（25 表）、35 个 HTTP 操作、全量 `2533 passed`。详见 [STATUS](../docs/plans/STATUS.md) 与 [第一周周报](../docs/plans/WEEK1-REPORT-20261231.md)。
 - **第二周已落（2026-12-27～28，W2-01）**：`import-templates/`（`manifest.schema.json`、README、自建 `sample-import/`）、`samples/teaching-paths/{physics,math}-senior.json`、`tools/import_template/{validate_import_package,import_entities}.py`；服务端迁移 `0004_week2_pipeline`（6 表，共 31 表）、新增 24 个 HTTP 操作（账户/会话 4、录入管线与资产 14、教学路径配置 6，合计 59）、全量 `2813 passed`；真实第一章样板仅本地导入 `server/data/`（不入库）。详见 [第二周周报](../docs/plans/WEEK2-REPORT.md) 与 [第二周任务卡](../docs/plans/TASK-S1-W2-01.md)。
 - **第三周已落（2026-12-29，W3-01）**：静态 `openapi/q1-server-v1.yaml` 补齐 41 paths / 59 operations / 102 schemas + 1 response（NotFound） + 55 个 422 统一 `ErrorResponse`（`tools/gen_openapi.py --check` 幂等）；`import-templates/manifest.schema.json` 纳入契约测试；`contracts-v3.md` 顶部实现状态注记；`samples/eval-p1/` P1 评测黄金样例骨架 + `tools/eval_p1.py`；`test_week3_contracts.py` 31 条 + `test_eval_p1.py` 26 条；全量 `2894 passed`。详见 [S1 验收报告](../docs/plans/S1-ACCEPTANCE-REPORT.md)。
+- **S2 技术准备已落（2026-12-30，TASK-S2-01-A/B/D 部分）**：`tools/content_pack/` 校验/导入器（202 测试）；服务端 `GET /api/v1/rubrics`、`/rubrics/{id}`、`/api/v1/question-types`、`/question-types/{id}` 4 个公开读操作（18 测试），静态 OpenAPI **45 paths / 63 operations / 111 schemas + 1 response + 59 个 422**；备份 counts 加 `rubrics`/`question_types`（旧备份缺这两键兼容）；`test_s2_acceptance.py` 1 条自建示例全链路；全量 **3115 passed**。S2-C 文件处理待另开对话。
 - **后续待落**：
-  - S2 样板内容与全链路（**2026-12-30 再缩：物理选必一第一、二章（264 题）补 rubric/题型卡/新题型/前置关系与教学路径；第三、四章、疑难破、增分测评卷移出 S2**；数学平面向量移出一阶段样板；见 [S2 准备清单](../docs/plans/S2-PREP.md)、[TASK-S2-01](../docs/plans/TASK-S2-01.md)、[规范 08](../docs/standards/08-content-processing-format.md) 与 [content-pack-v1 模板](import-templates/content-pack-v1/README.md)）；真实 OCR/多模态 P1 评测素材待用户提供并脱敏。
+  - S2 样板内容与全链路（**技术准备已落；S2-C 文件处理待另开对话**；2026-12-30 再缩：物理选必一第一、二章（264 题）补 rubric/题型卡/新题型/前置关系与教学路径；第三、四章、疑难破、增分测评卷移出 S2**；数学平面向量移出一阶段样板；见 [S2 准备清单](../docs/plans/S2-PREP.md)、[TASK-S2-01](../docs/plans/TASK-S2-01.md)、[规范 08](../docs/standards/08-content-processing-format.md) 与 [content-pack-v1 模板](import-templates/content-pack-v1/README.md)）；真实 OCR/多模态 P1 评测素材待用户提供并脱敏。
   - 打印协议（ESC/POS 位图分片）、错误码表、事件定义：S1 起按 `/api/v1` 落地，当前未排期到日。
-  - 静态 OpenAPI 为运行时生成：后续路由变更后需重跑 `tools/gen_openapi.py`；`question_type`/`rubric` 等后续实体的 Schema/OpenAPI 按任务卡再落。
+  - 静态 OpenAPI 为运行时生成：后续路由变更后需重跑 `tools/gen_openapi.py`；`question_type`/`rubric` 的读接口与 Schema 已落（S2-B），写接口仍走导入器。
 - 后续实体按任务卡再落 Schema/OpenAPI：`Attempt`/`GradingReport`、`ReviewItem`、`Achievement`、`SelectionList`、`PrintJob`、`LibraryManifest`/`SyncState`、`PersonalOverride`、`ExportPackage`/`ImportJob`/`BackupPackage`、`Share`/`Contribution`、`Printer`、`Agent`/`AgentTask`、`ToolPolicy`/`MemorySettings`/`AIUsageLog`/`AIEvalCase`/`AIEvalResult` 等。
 - 已有 Schema 的破坏性变更须新建版本（新 `$id`/新文件名或版本化路径），不原地改语义；契约未明确字段/枚举先在 README 第 3 节登记。
 

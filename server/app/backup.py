@@ -64,6 +64,8 @@ COUNT_TABLES: tuple[str, ...] = (
     "audit_logs",
     "jobs",
     "users",
+    "rubrics",
+    "question_types",
 )
 
 _CHUNK_SIZE = 1024 * 1024
@@ -165,6 +167,24 @@ def _collect_counts(conn: sqlite3.Connection) -> dict[str, int]:
     except sqlite3.Error as exc:
         raise BackupError("DB_CORRUPT", "无法统计数据库表行数") from exc
     return counts
+
+
+def _counts_match_manifest(counts: dict[str, int], manifest_counts: dict[str, int]) -> bool:
+    """manifest.counts 与数据库实际统计一致（兼容缺少后加表的旧备份）。
+
+    旧版备份的 manifest.counts 可能不含后来加入统计的表（S2 的 rubrics /
+    question_types）；只对这两个键允许缺失。其余统计表缺失或任一计数不同都视为
+    不一致。新备份的 counts 含全部表，等价于逐表严格比较。
+    """
+    optional_for_old_backups = frozenset({"rubrics", "question_types"})
+    for table in COUNT_TABLES:
+        if table not in manifest_counts:
+            if table in optional_for_old_backups:
+                continue
+            return False
+        if counts.get(table) != manifest_counts[table]:
+            return False
+    return True
 
 
 def _inspect_database(conn: sqlite3.Connection) -> tuple[list[int], dict[str, int]]:
@@ -615,7 +635,7 @@ def _verify_zip(zf: zipfile.ZipFile) -> dict[str, Any]:
             if versions != manifest["db"]["schema_migrations"]:
                 raise BackupError("DB_CORRUPT", "数据库迁移版本与 manifest 不一致")
             _check_references(conn, manifest_shas)
-            if "counts" in manifest and counts != manifest["counts"]:
+            if "counts" in manifest and not _counts_match_manifest(counts, manifest["counts"]):
                 raise BackupError("COUNTS_MISMATCH", "manifest.counts 与数据库实际统计不一致")
         except sqlite3.Error as exc:
             raise BackupError("DB_CORRUPT", "无法打开或检查备份数据库") from exc
@@ -1040,7 +1060,7 @@ def drill_backup(
             source_conn.close()
     if restored_counts != source_counts:
         raise BackupError("COUNTS_MISMATCH", "恢复后的库计数与源库不一致")
-    if "counts" in manifest and manifest["counts"] != restored_counts:
+    if "counts" in manifest and not _counts_match_manifest(restored_counts, manifest["counts"]):
         raise BackupError("COUNTS_MISMATCH", "恢复后的库计数与 manifest 不一致")
 
     restored_blobs = _collect_blobs(restored_files)

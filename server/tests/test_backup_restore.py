@@ -146,6 +146,8 @@ def _make_source(root: Path, *, keep_open: bool = False) -> dict[str, Any]:
         "audit_logs": 1,
         "jobs": 1,
         "users": 1,
+        "rubrics": 0,
+        "question_types": 0,
     }
     return {
         "db": db_path,

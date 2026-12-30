@@ -3,9 +3,10 @@ info:
   title: 派蒙的冒险笔记 服务端
   version: 0.1.0
   description: |-
-    S1 服务端 API 契约（2026-12-29 契约补齐；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
-    覆盖 9 组路由共 59 个 HTTP 操作：health/capabilities、sources、knowledge-nodes/knowledge-edges、questions、reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths；接口前缀 /api/v1。
+    S1/S2 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types 公开读接口；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
+    覆盖 11 组路由共 63 个 HTTP 操作：health/capabilities、sources、knowledge-nodes/knowledge-edges、questions、rubrics、question-types、reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths；接口前缀 /api/v1。
     统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", "details": {}}}；请求参数校验失败（422）统一引用 ErrorResponse。
+    rubrics 与 question-types 仅提供公开只读的列表/详情（id 升序游标分页）；写入由 q1-content-v1 内容补全包导入器负责，审核走 /api/v1/reviews/{target_type}/{target_id}/submit|decide。
     自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）可在显式配置后允许推送主库。
     本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关。
 servers:
@@ -20,6 +21,10 @@ tags:
   description: 知识库：知识节点与知识关系（前置/后继/包含等）
 - name: questions
   description: 题库：题目 CRUD、内容哈希去重与变式关系
+- name: rubrics
+  description: 评分细则：公开只读列表/详情（过滤 + 游标分页）；审核走把关台
+- name: question-types
+  description: 题型卡：公开只读列表/详情（status 过滤 + 游标分页）；审核走把关台
 - name: reviews
   description: 把关台：提交/审核/归档/撤回与审计日志查询
 - name: jobs
@@ -1040,6 +1045,195 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/rubrics:
+    get:
+      tags:
+      - rubrics
+      summary: 列出评分细则
+      description: |-
+        按可选过滤条件列出评分细则：``id`` 升序、游标分页（公开，无需登录）。
+
+        ``question_id`` 精确过滤；``status`` 为 6 项审核状态枚举；``limit`` 范围 1..200
+        （默认 50）；``cursor`` 为上一页返回的 ``next_cursor``（上一页最后一项的 ``id``），
+        下一页取 ``id > cursor``；末页 ``next_cursor`` 为 null。多个过滤条件同时给出时取
+        交集。非法枚举、越界 ``limit`` 由请求校验返回 422 ``VALIDATION_ERROR``。只读接口，
+        不修改任何数据。
+      operationId: list_rubrics_api_v1_rubrics_get
+      parameters:
+      - name: question_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 按题目 ID 精确过滤
+          title: Question Id
+        description: 按题目 ID 精确过滤
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ContentStatus'
+          - type: 'null'
+          description: 按审核状态过滤（6 项枚举）
+          title: Status
+        description: 按审核状态过滤（6 项枚举）
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubricListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/rubrics/{rubric_id}:
+    get:
+      tags:
+      - rubrics
+      summary: 获取评分细则
+      description: 按 ID 获取评分细则（公开）；不存在返回 404 ``RUBRIC_NOT_FOUND``（``details={}``）。
+      operationId: get_rubric_api_v1_rubrics__rubric_id__get
+      parameters:
+      - name: rubric_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Rubric Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubricOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/question-types:
+    get:
+      tags:
+      - question-types
+      summary: 列出题型卡
+      description: |-
+        按可选过滤条件列出题型卡：``id`` 升序、游标分页（公开，无需登录）。
+
+        ``status`` 为 6 项审核状态枚举；``limit`` 范围 1..200（默认 50）；``cursor`` 为上一页
+        返回的 ``next_cursor``（上一页最后一项的 ``id``），下一页取 ``id > cursor``；末页
+        ``next_cursor`` 为 null。非法枚举、越界 ``limit`` 由请求校验返回 422
+        ``VALIDATION_ERROR``。只读接口，不修改任何数据。
+      operationId: list_question_types_api_v1_question_types_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ContentStatus'
+          - type: 'null'
+          description: 按审核状态过滤（6 项枚举）
+          title: Status
+        description: 按审核状态过滤（6 项枚举）
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionTypeListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/question-types/{question_type_id}:
+    get:
+      tags:
+      - question-types
+      summary: 获取题型卡
+      description: 按 ID 获取题型卡（公开）；不存在返回 404 ``QUESTION_TYPE_NOT_FOUND``（``details={}``）。
+      operationId: get_question_type_api_v1_question_types__question_type_id__get
+      parameters:
+      - name: question_type_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Question Type Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionTypeOut'
         '422':
           description: 请求参数校验失败（统一错误格式）
           content:
@@ -3051,6 +3245,33 @@ components:
       - features
       title: CapabilitiesResponse
       description: '``GET /api/v1/capabilities`` 的响应模型。'
+    ContentStatus:
+      type: string
+      enum:
+      - draft
+      - pending_review
+      - approved
+      - approved_with_changes
+      - rejected
+      - archived
+      title: ContentStatus
+      description: 内容审核状态（6 项，rubric 与 question_type 共用，与两份 Schema 的枚举一致）。
+    DifficultyRange:
+      properties:
+        min:
+          $ref: '#/components/schemas/QuestionDifficulty'
+        max:
+          $ref: '#/components/schemas/QuestionDifficulty'
+      additionalProperties: false
+      type: object
+      required:
+      - min
+      - max
+      title: DifficultyRange
+      description: |-
+        难度区间：``min``/``max`` 均为 5 项难度枚举，两个子字段全部必填。
+
+        响应模型只校验枚举取值；``min`` 不高于 ``max`` 的区间顺序由内容包校验器负责。
     ExamFrequency:
       type: string
       enum:
@@ -4332,6 +4553,27 @@ components:
       - items
       title: PendingListOut
       description: 待审列表（游标分页；合并查询时按 ``(target_type, target_id)`` 升序）。
+    PitfallsAndNorms:
+      properties:
+        common_mistakes:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Common Mistakes
+        normative_requirements:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Normative Requirements
+      additionalProperties: false
+      type: object
+      required:
+      - common_mistakes
+      - normative_requirements
+      title: PitfallsAndNorms
+      description: 易错与规范：``common_mistakes`` 与 ``normative_requirements`` 两个数组全部必填。
     QuestionAiInfo-Input:
       properties:
         generated:
@@ -4719,6 +4961,122 @@ components:
       - other
       title: QuestionSubject
       description: 学科（10 项，与 knowledge_node.subject 同值）。
+    QuestionTypeListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/QuestionTypeOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: QuestionTypeListOut
+      description: 题型卡列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    QuestionTypeOut:
+      properties:
+        id:
+          type: string
+          minLength: 1
+          title: Id
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        subject:
+          $ref: '#/components/schemas/QuestionSubject'
+        applicable_forms:
+          items:
+            $ref: '#/components/schemas/QuestionForm'
+          type: array
+          title: Applicable Forms
+        knowledge_points:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Knowledge Points
+        thinking_methods:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Thinking Methods
+        question_signals:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Question Signals
+        similarity_points:
+          $ref: '#/components/schemas/SimilarityPoints'
+        solution_flow:
+          items:
+            $ref: '#/components/schemas/SolutionFlowStep'
+          type: array
+          title: Solution Flow
+        pitfalls_and_norms:
+          $ref: '#/components/schemas/PitfallsAndNorms'
+        difficulty_range:
+          $ref: '#/components/schemas/DifficultyRange'
+        exam_frequency:
+          $ref: '#/components/schemas/ExamFrequency'
+        typical_question_ids:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Typical Question Ids
+        status:
+          $ref: '#/components/schemas/ContentStatus'
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        sources:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Sources
+        ai_info:
+          $ref: '#/components/schemas/QuestionAiInfo-Output'
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - subject
+      - applicable_forms
+      - knowledge_points
+      - thinking_methods
+      - question_signals
+      - similarity_points
+      - solution_flow
+      - pitfalls_and_norms
+      - difficulty_range
+      - exam_frequency
+      - typical_question_ids
+      - status
+      - version
+      - sources
+      - ai_info
+      - created_at
+      - updated_at
+      title: QuestionTypeOut
+      description: 题型卡完整响应表示：与 ``question_type.schema.json`` 的 19 个字段一一对应。
     QuestionUpdate:
       properties:
         subject:
@@ -4983,6 +5341,86 @@ components:
       - rubric
       title: ReviewTargetType
       description: 可审核目标类型（5 项，白名单；其余目标类型由把关台拒绝为 422）。
+    RubricListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RubricOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: RubricListOut
+      description: 评分细则列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+    RubricOut:
+      properties:
+        id:
+          type: string
+          minLength: 1
+          title: Id
+        question_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Question Id
+        scoring_points:
+          items:
+            $ref: '#/components/schemas/ScoringPoint'
+          type: array
+          minItems: 1
+          title: Scoring Points
+        total_points:
+          type: number
+          minimum: 0.0
+          title: Total Points
+        basis_sources:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Basis Sources
+        status:
+          $ref: '#/components/schemas/ContentStatus'
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        ai_info:
+          $ref: '#/components/schemas/QuestionAiInfo-Output'
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - question_id
+      - scoring_points
+      - total_points
+      - basis_sources
+      - status
+      - version
+      - ai_info
+      - created_at
+      - updated_at
+      title: RubricOut
+      description: |-
+        评分细则完整响应表示：与 ``rubric.schema.json`` 的 10 个字段一一对应。
+
+        ``question_id`` 可为 null（通用评分细则/尚未绑定）；``scoring_points`` 至少 1 项；
+        ``total_points`` 为非负有限数值；``basis_sources`` 的每一项至少 1 个字符；
+        ``version`` 为不小于 1 的整数；``created_at``/``updated_at`` 为带时区的 ISO 8601
+        时间（JSON 输出 UTC 毫秒字符串）。
     ScoringPoint:
       properties:
         id:
@@ -5048,6 +5486,71 @@ components:
       - user
       title: SessionOut
       description: 登录成功响应：明文令牌只在此处出现一次；``token_type`` 恒为 ``"bearer"``。
+    SimilarityPoints:
+      properties:
+        stem_structure:
+          type: string
+          title: Stem Structure
+        known_asked:
+          type: string
+          title: Known Asked
+        key_conditions:
+          type: string
+          title: Key Conditions
+        asking_style:
+          type: string
+          title: Asking Style
+        common_traps:
+          items:
+            type: string
+          type: array
+          title: Common Traps
+      additionalProperties: false
+      type: object
+      required:
+      - stem_structure
+      - known_asked
+      - key_conditions
+      - asking_style
+      - common_traps
+      title: SimilarityPoints
+      description: |-
+        相似点：五个子字段全部必填（与 Schema 的 ``required`` 一致）。
+
+        ``stem_structure``/``known_asked``/``key_conditions``/``asking_style`` 为字符串
+        （Schema 未设 ``minLength``，不额外收紧）；``common_traps`` 为字符串数组。
+    SolutionFlowStep:
+      properties:
+        step:
+          type: integer
+          minimum: 1.0
+          title: Step
+        action:
+          type: string
+          minLength: 1
+          title: Action
+        basis:
+          type: string
+          minLength: 1
+          title: Basis
+        pitfall:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pitfall
+      additionalProperties: false
+      type: object
+      required:
+      - step
+      - action
+      - basis
+      - pitfall
+      title: SolutionFlowStep
+      description: |-
+        做题流程的一步：``step``/``action``/``basis``/``pitfall`` 四个子字段全部必填。
+
+        ``step`` 为不小于 1 的整数；``action``/``basis`` 至少 1 个字符；``pitfall`` 可为
+        null，但必须显式出现。
     SourceCreate:
       properties:
         level:

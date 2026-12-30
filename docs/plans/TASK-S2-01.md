@@ -1,6 +1,6 @@
 # TASK-S2-01 S2 样板内容任务卡（物理选必一第一、二章：标准格式落地、评分细则、题型卡、前置关系与全链路）
 
-- 状态：todo（2026-12-30 建卡；S2a 2027-01-14～01-27、S2b 2027-01-28～02-17，未开工）
+- 状态：done（2026-12-31：S2-A/B 技术准备 2026-12-30 完成；S2-C 第一、二章内容处理、S2-D 真实本地库导入/审核/教学路径 apply、S2-V 独立复核与二次复验关闭、S2-E 收尾均完成；全量测试 3115 passed；未提交未推送）
 - 负责人：Lead（建卡、标准格式、内容抽检、导入审核、验收、收尾）；Implementer（S2-A 内容补全包工具、S2-B 服务端读接口）；内容处理（S2-C 第一、二章内容包）；Verifier（S2-V 独立复核）
 - 关联：[路线图 v1.4](../product/roadmap-v1.4.md)（2026-12-30 调整）、[S2 准备清单](S2-PREP.md)、[规范 08 内容处理标准格式](../standards/08-content-processing-format.md)、[内容补全包模板](../../shared/import-templates/content-pack-v1/README.md)、[导入模板 q1-import-v1](../../shared/import-templates/README.md)、[rubric.schema.json](../../shared/schemas/rubric.schema.json)、[question_type.schema.json](../../shared/schemas/question_type.schema.json)、[question.schema.json](../../shared/schemas/question.schema.json)、[第三周任务卡](TASK-S1-W3-01.md)（前序）、[STATUS](STATUS.md)、[规范 03](../standards/03-engineering-standards.md)、[规范 04](../standards/04-security-and-privacy.md)、[规范 05](../standards/05-multi-agent-collaboration.md)、[规范 06](../standards/06-session-startup-and-handoff.md)
 
@@ -48,7 +48,7 @@
 
 ---
 
-## TASK-S2-01-A 内容补全包校验器与导入器（Implementer impl-content-pack，todo）
+## TASK-S2-01-A 内容补全包校验器与导入器（Implementer impl-content-pack，done 2026-12-30）
 
 **允许写的路径**：新建 `tools/content_pack/__init__.py`、`tools/content_pack/common.py`（可选）、`tools/content_pack/validate_content_pack.py`、`tools/content_pack/import_content_pack.py`、`server/tests/test_content_pack.py`；仅在必须修 schema/示例时改 `shared/import-templates/content-pack-v1/manifest.schema.json`、`shared/import-templates/content-pack-v1/sample-content-pack/`（保持自建、与规范 08 一致）；可更新 `shared/import-templates/content-pack-v1/README.md` 的命令/错误码说明（仅此模板说明，不动规范 08）。不改 `server/app/`、不改 `docs/standards/`、不改其他文件。
 
@@ -82,9 +82,9 @@
 
 ---
 
-## TASK-S2-01-B 服务端读接口：rubrics / question-types（Implementer impl-s2-api，todo）
+## TASK-S2-01-B 服务端读接口：rubrics / question-types（Implementer impl-s2-api，done 2026-12-30）
 
-**允许写的路径**：新建 `server/app/repositories/rubrics.py`（或 `content.py`）、`server/app/repositories/question_types.py`、`server/app/api/rubrics.py`、`server/app/api/question_types.py`、`server/app/schemas/rubrics.py`（如需要）、`server/app/schemas/question_types.py`（如需要）、`server/tests/test_s2_content_api.py`；修改 `server/app/api/__init__.py`、`server/app/main.py`（仅挂路由）、`shared/openapi/q1-server-v1.yaml`（用 `tools/gen_openapi.py` 重新生成）、`server/tests/test_week3_contracts.py`（仅更新操作数/路径数/422 计数等常量与分组映射，保持语义）。不改 `server/app/repositories/reviews.py`、不改把关台行为、不改其他文件。
+**允许写的路径**：新建 `server/app/repositories/rubrics.py`（或 `content.py`）、`server/app/repositories/question_types.py`、`server/app/api/rubrics.py`、`server/app/api/question_types.py`、`server/app/schemas/rubrics.py`（如需要）、`server/app/schemas/question_types.py`（如需要）、`server/tests/test_s2_content_api.py`；修改 `server/app/api/__init__.py`、`server/app/main.py`（仅挂路由）、`tools/gen_openapi.py`（仅 STATIC_DESCRIPTION/TAGS 等描述更新）、`shared/openapi/q1-server-v1.yaml`（用 `tools/gen_openapi.py` 重新生成）、`server/tests/test_week3_contracts.py`（仅更新操作数/路径数/422 计数等常量与分组映射，保持语义）。不改 `server/app/repositories/reviews.py`、不改把关台行为、不改其他文件。
 
 **规格**：
 
@@ -106,7 +106,7 @@
 
 ---
 
-## TASK-S2-01-C 第一、二章内容处理（内容处理，todo；产出仅本地）
+## TASK-S2-01-C 第一、二章内容处理（内容处理，done 2026-12-31；产出仅本地）
 
 **允许写的路径**：`corpus/s2/<batch-id>/`（本地、gitignore）；不改 `corpus/entities/`、`corpus/review/`、`corpus/books/`、`tools/data_prep/`、`server/data/`、`docs/`、`shared/`（交接给 Lead 汇总）。可读 `corpus/`、`server/data/q1.db`（只读）、本地资料（只读，按 Lead 安排）。
 
@@ -126,7 +126,7 @@
 
 ---
 
-## TASK-S2-01-D Lead：导入、审核、全链路与 S2 验收（todo）
+## TASK-S2-01-D Lead：导入、审核、全链路与 S2 验收（done 2026-12-31；真实本地库导入审核、API 核对、备份/恢复演练、S2 验收报告均完成）
 
 - **G0**：先做本地库备份演练：`tools/backup_restore.py drill --db server/data/q1.db --files-dir server/data/files --work-dir .cache/s2_drill/<run>/`（不改真实库，重跑换目录）；记录基线计数（264/141/139/645/264/5/5）。建本地账号：至少 2 个 admin（含首个注册用户）+ 1 个 member；账号标识写入本地报告，不写密码。备份到 `.cache/backups/`（不入库）。
 - **G3/G4**：对 `corpus/s2/...` 跑校验器；派 `verifier-s2` 抽检（全部实验题 rubric + 每章 ≥5 道计算题 + ≥20% 总抽检；题型卡 100%；新题型 100%）；打回修正后复验。
@@ -135,14 +135,16 @@
 - 新建 `server/tests/test_s2_acceptance.py`（`tmp_path`，用 `sample-import` + `sample-content-pack` 自建示例）：导入题目 → 导入内容包 → member 提交 rubric/题型卡 → admin 审核 approved → 读接口（`GET /questions/{id}` 带 rubric/question_types、`GET /rubrics/{id}`、`GET /question-types/{id}`）→ 备份 → verify → restore → 恢复库读接口一致；不读真实库。
 - 全流程不伪称用户审核：审核人是本地 admin 账号；报告写清账号标识与授权来源（用户 2026-12-30 指示建卡与标准格式，实际审核待执行时记录）。
 
-## TASK-S2-01-V 独立复核（Verifier verifier-s2，todo）
+## TASK-S2-01-V 独立复核（Verifier verifier-s2，done 2026-12-31：两路只读复核 → Lead 修订 → 二次复验通过，必须修复项 0）
 
 只读复核 S2-A/B 代码与测试、S2-C 内容包（抽检：全部实验题 rubric、每章 ≥5 道计算题、≥20% 总量；题型卡 100%；新题型 100%）；核对真实库导入/审核结果（只读查询或副本）；跑全量 pytest、ruff、`tools/gen_openapi.py --check`、`tools/check_env.py`、`python tools/check_links.py`、`.cache/md_check.py`；安全扫描（公开改动无真实题干/答案/解析/图像/真实题目 ID 清单/密钥/本机个人信息/绝对路径泄露）；输出“通过 / 必须修复项 / 建议”。
 
-## TASK-S2-01-E Lead 收尾（todo）
+## TASK-S2-01-E Lead 收尾（done 2026-12-31）
 
 文档同步（STATUS/CHANGELOG/S2-PREP/START-HERE/AGENTS/README/roadmap/验收报告）；全量测试 + ruff + 链接/格式检查；本地备份留档；不自动 commit/push（用户明确要求时再提交推送）。
 
 ## 执行记录
 
+- **2026-12-31 S2-C/D/V/E 完成（done，未提交未推送）**：用户 2026-12-31 指示“技术文档已更新，重新规矩并开工”“根据 S2 任务卡对本地物理数据进行处理”。① **S2-C 内容处理（本地 `corpus/s2/s2-c12-20261230-01/`，gitignored 不入库）**：Lead 导出 75 题工作底稿 → 12 个起草子代理分组精读写 rubric（逐组自检 PASS）→ Lead 汇总并归纳：rubrics 75（ch1 43 = solution 32 + experiment 11；ch2 32 = solution 16 + experiment 8 + choice 6 + fill_blank 2；覆盖全部 67 道 solution+experiment）；question_types 16（每章 8）；question_links 75；`new-question-types.jsonl` 7（ch1 4、ch2 3，附件不落库）；`graph/` 增量包：15 个自建前置锚点（必修一 6、必修二 8、初中浮力 1）+ 85 条 prerequisite 边（锚点→章内 22、章内先修 63；knowledge_point 覆盖 75/75 = 100%；无必修三前置）+ 自建归纳出处 1（携带已有节点 83 = 75 kp + 6 method + 2 章节点、已有页级出处 117，与库一致 skip）。全部 AI 起草/归纳、`ai_info.generated=true`、`validated=false`，notes 注明“AI 起草，未经人工复核；依据答案册解析推导，非官方评分参考；原书未标注分值，按…赋分”；`reports/evidence.md`（依据与风险/OCR 登记：74 条 notes 含提示）、`reports/validation.json`、`reports/qa.md`。校验：`validate_content_pack.py`（不带库与 `--db` 只读）`ok: true`、0 errors、counts 75/16/75；graph 校验 `ok: true`、0 errors（sources 118、nodes 98、edges 85）。② **S2-D 导入审核（真实库）**：备份 pre-import（ok true）→ 内容包 `--dry-run` → 导入 imported rubrics 75 / question_types 16 / question_links 75 / audit_logs 75、updated_questions 75 → graph 导入（sources +1、nodes +15、edges +85；skip sources 117、nodes 83）→ 幂等重跑全 skip；本地账号 `s2_admin_01`（首位 admin）、`s2_admin_02`（注册后 SQL 提升 admin，审核人）、`s2_member_01`（member，提交人）；member 提交 107 目标 → admin2 approved 107/107（rubric 75、question_type 16、锚点 15、自建 source 1；无自审）；audit_logs 264 → 554（submit_review 107、approve 107、link_content 75、apply_teaching_path 1）；新建物理教学路径 `tp_000fd95b92b54f1db6b87ad2c697c142`（`is_default=true`，9 条 volume_rules：选必一 normal、必修三 skip、选必二 pending）并 apply（applied 0、unchanged 155、version 2）。③ **S2-V 独立复核**：两个只读子代理——verifier-s2-rubrics 抽检 43/75（57.3%：19/19 实验 + 21 计算 + 3 选择/填空）：必须修复 1（方向笔误）、一般 4；verifier-s2-cards 100% 复核：结构合规，必须修复 4（题型卡 3 处内容 + 1 处误关联）、一般若干。Lead 修订（包与库同步、不改 status/version/分值/哈希；追加 22 条勘误审计：rubric 5、question sync 5、question_type 10（含二次复验 N1 修复 1）、link 1、anchor 1）；两路二次复验：rubric **通过、无必须修复项**；cards 原 4 项到位但发现修订新引入 N1（pitfall 重复拼接）→ Lead 修复 → **N1 关闭，复验通过（必须修复项 0）**。④ **验收**：API 核对（真实库与恢复库）questions approved 两页 264（200+64）、75 带 rubric 与 question_types、rubrics 75（schema 75/75）、question_types 16（schema 16/16，8+8）、draft 0、edges 224（contains 139 + prerequisite 85）、404 正常；基线逐列对比：questions 仅 rubric/question_types/version/updated_at 四列 75 题变化、**content_hash 264/264 相同**、其余字段/189 题/已有节点/源/边/旧审计均未变；audit_logs 最终 576；integrity ok、FK 0；最终备份 `s2-post-review-20261231-01.zip`（audit 576）verify ok、drill ok（`.cache/s2_drill/s2-final-20261231-02`，restored counts 一致 = 576、checks 全 true）、恢复库 API 与当前库代表对象全等。⑤ **验证**：全量 `pytest server/tests -q` → **3115 passed in 485.31s (0:08:05)**；ruff check/format 通过；gen_openapi --check 通过；check_links 1227 links / 93 md；md_check 145 files issues 0；check_env 12/1/0。⑥ **文档**：新增 `docs/plans/S2-ACCEPTANCE-REPORT.md`；更新 `TASK-S2-01.md`（本项）、`STATUS.md`、`CHANGELOG.md`、`START-HERE.md`、`S2-PREP.md`、`AGENTS.md`、`README.md` 摘要。未创建 git commit/push；第三、四章等仍移出 S2。
+- **2026-12-30 技术准备完成（doing）**：用户指示“现在开工，完成 S2 数据处理的前置技术准备，文件处理我会单开对话”。① **S2-A（impl-content-pack，done）**：`tools/content_pack/{__init__,common,validate_content_pack,import_content_pack}.py` + `server/tests/test_content_pack.py` **202 条**；示例包（先把 sample-import 的 3 题经把关台审核为 approved）校验/导入/幂等/dry-run/只读校验/坏例/冲突整体回滚全过；不改 `content_hash`/`status`；不改 `shared/import-templates/content-pack-v1/README.md` 之外的非允许文件（README 仅第 4 节命令/输出/错误码/示例需先审批说明）。② **S2-B（impl-s2-api，done）**：`server/app/schemas/{rubrics,question_types}.py`、`server/app/repositories/{rubrics,question_types}.py`、`server/app/api/{rubrics,question_types}.py` + `server/tests/test_s2_content_api.py` **18 条**；4 个公开读接口（`GET /api/v1/rubrics`、`/rubrics/{id}`、`/api/v1/question-types`、`/question-types/{id}`）；`tools/gen_openapi.py` 描述/标签更新并重生成静态 OpenAPI（**45 paths / 63 operations / 111 schemas + 1 response / 59 个 422**）；`test_week3_contracts.py` 更新为 63/45/59/11 组；审核走既有把关台（未改 `reviews.py`）。③ **Lead 整合**：`server/app/backup.py` counts 加 `rubrics`/`question_types`（**11 表**；旧备份缺这两键兼容、其余键缺失仍报错）；`server/tests/test_backup_restore.py` counts 期望更新；新建 `server/tests/test_s2_acceptance.py` **1 条**（自建示例：题目审核 → 内容包导入 → rubric/题型卡审核 → 读接口 → 备份/校验/恢复 → 恢复库可读）；G0 真实库只读备份演练 `tools/backup_restore.py drill --db server/data/q1.db --files-dir server/data/files --work-dir .cache/s2_drill/g0-20261230` → `ok: true`，counts `{assets:5,figures:5,questions:264,sources:645,knowledge_nodes:141,knowledge_edges:139,audit_logs:264,jobs:0,users:0}`；只读基线：264 题全 approved、rubrics 0、question_types 0、users 0、teaching_paths 0。④ **验证**：全量 `pytest server/tests -q` → **3115 passed in 365.83s**；`ruff check --no-cache server/app server/tests` 通过、`ruff format --check` 76 files；`ruff check/format --config server/pyproject.toml tools/content_pack tools/gen_openapi.py` 通过（5 files）；`tools/gen_openapi.py --check` 通过。⑤ **未做/待另开对话**：S2-C 第一、二章内容处理（rubric/题型卡/新题型/锚点节点与 prerequisite 边/教学路径）待用户另开对话；真实本地库未导入任何内容包、未建账号；S2-V 独立复核待内容完成后；S2 验收报告待 S2-C 完成后写。⑥ 未 commit/push（按硬规则）。
 - **2026-12-30 建卡（todo）**：用户指示“写 S2 任务卡，样板内容再缩为选修一第一二章，然后写一套处理的标准格式”。本轮只做文档与模板：新增规范 08（`docs/standards/08-content-processing-format.md`）、内容补全包模板与自建示例（`shared/import-templates/content-pack-v1/`）、本任务卡；同步 roadmap v1.4 / S2-PREP / STATUS / START-HERE / AGENTS / README / CHANGELOG 等文档的样板范围（第三、四章、疑难破、增分测评卷移出 S2）。**未开工**：未写服务端/工具代码、未改本地库、未导入、未审核、未提交未推送。

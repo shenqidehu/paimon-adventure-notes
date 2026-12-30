@@ -18,8 +18,10 @@ from app.api import (
     ingest_router,
     jobs_router,
     knowledge_router,
+    question_types_router,
     questions_router,
     reviews_router,
+    rubrics_router,
     sources_router,
     teaching_paths_router,
 )
@@ -200,7 +202,8 @@ def create_app() -> FastAPI:
     S1 注册 ``/api/v1/health``、``/api/v1/capabilities``、出处簿（sources）、知识库
     （knowledge-nodes / knowledge-edges）、题库（questions）、把关台（reviews）、任务队列
     （jobs）、账户/会话（auth）、录入管线与资产（ingest）与教学路径配置（teaching-paths）
-    路由；不注册 V3 其他功能路由。
+    路由；S2 增加评分细则（rubrics）与题型卡（question-types）公开只读路由；不注册
+    V3 其他功能路由。
     """
     settings: Settings = load_settings()
     application = FastAPI(
@@ -213,6 +216,8 @@ def create_app() -> FastAPI:
     application.include_router(sources_router, prefix=API_V1_PREFIX)
     application.include_router(knowledge_router, prefix=API_V1_PREFIX)
     application.include_router(questions_router, prefix=API_V1_PREFIX)
+    application.include_router(rubrics_router, prefix=API_V1_PREFIX)
+    application.include_router(question_types_router, prefix=API_V1_PREFIX)
     application.include_router(reviews_router, prefix=API_V1_PREFIX)
     application.include_router(jobs_router, prefix=API_V1_PREFIX)
     application.include_router(auth_router, prefix=API_V1_PREFIX)

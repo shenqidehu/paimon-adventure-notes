@@ -29,15 +29,17 @@ SAMPLE_IMPORT_MANIFEST = ROOT / "shared" / "import-templates" / "sample-import" 
 TEACHING_PATHS_DIR = ROOT / "shared" / "samples" / "teaching-paths"
 
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-EXPECTED_OPERATION_COUNT = 59
-EXPECTED_PATH_COUNT = 41
-EXPECTED_VALIDATION_ERROR_OPERATIONS = 55
+EXPECTED_OPERATION_COUNT = 63
+EXPECTED_PATH_COUNT = 45
+EXPECTED_VALIDATION_ERROR_OPERATIONS = 59
 ERROR_RESPONSE_REF = "#/components/schemas/ErrorResponse"
 EXPECTED_GROUP_COUNTS = {
     "system": 2,
     "sources": 6,
     "knowledge": 10,
     "questions": 5,
+    "rubrics": 2,
+    "question-types": 2,
     "reviews": 7,
     "jobs": 5,
     "auth": 4,
@@ -84,6 +86,10 @@ def _route_group(path: str) -> str:
         return "knowledge"
     if path.startswith("/api/v1/questions"):
         return "questions"
+    if path.startswith("/api/v1/rubrics"):
+        return "rubrics"
+    if path.startswith("/api/v1/question-types"):
+        return "question-types"
     if path.startswith("/api/v1/reviews"):
         return "reviews"
     if path.startswith("/api/v1/jobs"):
@@ -216,7 +222,7 @@ def test_static_paths_and_methods_match_runtime_exactly(
         assert ("422" in static_op["responses"]) == ("422" in runtime_op["responses"])
 
 
-def test_static_covers_nine_route_groups_with_59_operations(
+def test_static_covers_eleven_route_groups_with_63_operations(
     static_schema: dict[str, Any], runtime_schema: dict[str, Any]
 ) -> None:
     for schema in (static_schema, runtime_schema):
@@ -231,6 +237,8 @@ def test_static_covers_nine_route_groups_with_59_operations(
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/assets")) == 3
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/figures")) == 1
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/ingest")) == 10
+    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/rubrics")) == 2
+    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/question-types")) == 2
 
 
 def test_every_operation_has_summary_tags_operation_id_and_responses(
