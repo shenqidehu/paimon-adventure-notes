@@ -1,6 +1,6 @@
 # S2 准备清单（物理选必一第一、二章样板 + 全链路，2027-01 起）
 
-- 状态：done（**2026-12-31 S2 完成**：2026-12-30 技术准备（S2-A/B + 自建示例验收 + G0 只读备份演练）；2026-12-31 S2-C 第一、二章内容处理（本地 `corpus/s2/s2-c12-20261230-01/`：rubrics 75、题型卡 16、新题型附件 7、锚点 15 + prerequisite 边 85 覆盖 100%、教学路径）、S2-D 真实本地库导入审核与教学路径 apply、S2-V 独立复核与二次复验通过、S2-E 收尾；见 [S2 验收报告](S2-ACCEPTANCE-REPORT.md)。** 2026-12-30 按用户决定再缩范围：样板 = 物理人教版 2019 选择性必修第一册第一、二章；第三、四章、疑难破、增分测评卷移出 S2；数学平面向量已移出）
+- 状态：done（**2026-12-31 S2 完成并推送 `origin main`（`3ad33ca`）**：2026-12-30 技术准备（S2-A/B + 自建示例验收 + G0 只读备份演练）；2026-12-31 S2-C 第一、二章内容处理（本地 `corpus/s2/s2-c12-20261230-01/`：rubrics 75、题型卡 16、新题型附件 7、锚点 15 + prerequisite 边 85 覆盖 100%、教学路径）、S2-D 真实本地库导入审核与教学路径 apply、S2-V 独立复核与二次复验通过、S2-E 收尾；见 [S2 验收报告](S2-ACCEPTANCE-REPORT.md)。** 2026-12-30 按用户决定再缩范围：样板 = 物理人教版 2019 选择性必修第一册第一、二章；第三、四章、疑难破、增分测评卷移出 S2；数学平面向量已移出）
 - 关联：[S1 验收报告](S1-ACCEPTANCE-REPORT.md)、[总体规划 v1.4](../product/roadmap-v1.4.md)（2026-12-30 调整）、[S2 任务卡 TASK-S2-01](TASK-S2-01.md)、[规范 08 内容处理标准格式](../standards/08-content-processing-format.md)、[内容补全包模板](../../shared/import-templates/content-pack-v1/README.md)、[第三周任务卡](TASK-S1-W3-01.md)、[第二周周报](WEEK2-REPORT.md)、[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md)、[需求 v1.5](../product/requirements-v1.5.md)、[设计方案 v0.5](../product/design-proposal-v0.5.md)、[UI 总体方案](../design/ui-overall/README.md)
 
 ## 1. S2 目标（样板 = 物理选必一第一、二章，本地已有 264 题）

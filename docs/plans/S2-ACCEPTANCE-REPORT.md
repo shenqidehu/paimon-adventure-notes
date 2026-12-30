@@ -3,7 +3,7 @@
 - 日期：2026-12-30 建卡开工；2026-12-31 完成真实本地库内容处理、导入与审核（S2-C/S2-D）、S2-V 独立复核与修订闭环
 - 任务卡：[TASK-S2-01](TASK-S2-01.md)；规范：[规范 08](../standards/08-content-processing-format.md)、[内容补全包模板](../../shared/import-templates/content-pack-v1/README.md)
 - 批次：`corpus/s2/s2-c12-20261230-01/`（本地、gitignore、不入库、不对外分发）
-- 结论：**S2-C 文件处理、S2-D 导入审核、S2-V 独立复核（必须修复项已修订并复验关闭）与 S2-E 文档同步全部完成，S2 任务卡置 done。** 未创建 git commit/push（用户明确要求时再提交推送）。
+- 结论：**S2-C 文件处理、S2-D 导入审核、S2-V 独立复核（必须修复项已修订并复验关闭）与 S2-E 文档同步全部完成，S2 任务卡置 done。** 已按用户 2026-12-31 指示提交推送 `origin main`（`3ad33ca`，`2d7281f..3ad33ca`；推送记录见 STATUS 交接日志）。
 
 > 隐私边界：本报告只写统计、流程、账号标识与验证结果；**不写**真实题干、选项、答案、解析、图像、真实题目 ID 清单或本机个人信息。真实题目、内容包、报告明细（`reports/evidence.md`、`reports/validation.json`、`reports/qa.md`）与备份仅存本地 `corpus/s2/`、`.cache/`（均已 gitignore）。
 
@@ -133,12 +133,12 @@ API 核对（TestClient 对真实库 `server/data/q1.db`，只读查询）：
 6. **教学路径 apply 结果**：库内只有选必一 141 节点、新增必修一 6、必修二 8、初中浮力 1 节点（均 normal）；必修三/选必二在库内无节点，故 skip/pending 仅体现在配置规则中，apply 时 `applied=0, unchanged=155`（初中节点 stage=junior 不在 senior 范围）。配置状态为 `draft`（既有教学路径 API 无发布流转，S1 已登记）。
 7. **锚点与先修边为自建归纳**：15 锚点与 85 边为 AI 按教材知识结构归纳，出处为自建 `self_authored` 来源（level C），未复制课标/教材原文；不把必修三设为前置（带电梯的等效单摆等节点以前置“等效单摆”章内节点挂接，电场力知识不作锚点）。
 8. **本地账号与审核**：本地库新增 3 个账号（2 admin + 1 member）与审核审计；密码仅存本地 `.cache/`；账号为脚本创建，`s2_admin_02` 由 SQL 提升 admin，`display_name` 为脚本占位文本；不代表真实用户账号或用户本人审核。
-9. **未提交/未推送**：工作区包含 S2 技术准备（前序）与本轮文档改动，均未提交未推送；本地 `corpus/s2/`、`.cache/`、`server/data/` 已 gitignore，不入库。
+9. **已提交/已推送（2026-12-31）**：S2 技术准备（前序）与本轮文档/代码改动已随 `3ad33ca` 推送 `origin main`（`2d7281f..3ad33ca`）；本地 `corpus/s2/`、`.cache/`、`server/data/` 已 gitignore，不入库。
 10. 后续：第三章及之后、疑难破、增分测评卷另立任务；UI 生产界面按已批准方案另批推进；真实 P1 评测素材待用户提供。
 
 ## 10. 下一步
 
-- 等待用户审阅本报告与 S2-V 独立复核意见，并决定是否提交/推送本轮改动与 S2 技术准备。
+- 本报告与 S2-V 独立复核意见待用户审阅；S2 技术准备与本轮文档/代码已按用户 2026-12-31 指示提交推送（`3ad33ca`）。下一步计划见 [PLAN-20261231-下一步与双端v0.1预览版.md](PLAN-20261231-下一步与双端v0.1预览版.md)（双端 v0.1 预览版在 S3 验收通过后生成）。
 - 若用户要求：按独立复核“建议”项完善赋分尺度/补图核对；或另立第三、四章任务卡沿用 q1-content-v1 流程。
 
 ## 11. 验证命令与真实输出摘要
@@ -172,13 +172,13 @@ backup_restore.py drill --db server/data/q1.db --files-dir server/data/files --w
 
 ```text
 .venv/Scripts/python.exe -m pytest server/tests -q
-  -> 3115 passed in 485.31s (0:08:05)    （本轮未改代码/测试；S1 2894 + S2-A 202 + S2-B 18 + S2-D 验收 1）
+  -> 3115 passed in 485.31s (0:08:05)    （本轮未改代码/测试；S1 2894 + S2-A 202 + S2-B 18 + S2-D 验收 1；收尾复跑 3115 passed in 439.94s）
 .venv/Scripts/python.exe -m ruff check --no-cache server/app server/tests   -> All checks passed!
 .venv/Scripts/python.exe -m ruff format --check server/app server/tests      -> 76 files already formatted
 .venv/Scripts/python.exe -m ruff check --no-cache --config server/pyproject.toml tools/content_pack -> All checks passed!
 .venv/Scripts/python.exe tools/gen_openapi.py --check   -> OpenAPI check passed
-.venv/Scripts/python.exe tools/check_links.py           -> checked 1227 relative links in 93 markdown files
-.venv/Scripts/python.exe .cache/md_check.py             -> markdown files: 145, issues: 0
+.venv/Scripts/python.exe tools/check_links.py           -> checked 1246 relative links in 94 markdown files
+.venv/Scripts/python.exe .cache/md_check.py             -> markdown files: 146, issues: 0
 .venv/Scripts/python.exe tools/check_env.py             -> 通过 12 / 警告 1（工作区有未提交改动，预期）/ 失败 0
 ```
 
