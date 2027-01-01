@@ -13,6 +13,7 @@
 ### Release（2027-01-01 晚，v0.1.0-preview 发布）
 
 - 用户批准效果图并指示发布 v0.1、全量推送（补充「先做完后再发布也行」）：先完成 P1/P2 + PC 修复，再重建 APK / desktop release / 便携包并更新 SHA-256；全部改动全量 commit 并 push `origin main`；tag `v0.1.0-preview`；GitHub Release 附件。服务端未改（pytest 3347 passed 沿用）。
+- 发布提交 **`c561589`**（182 files, +78,231/−2,607）；tag `v0.1.0-preview`；GitHub Release：https://github.com/shenqidehu/paimon-adventure-notes/releases/tag/v0.1.0-preview （附件：APK 14,598,972 B、Windows 便携 zip 25,680,971 B、SHA256SUMS、RELEASE-NOTES、V0.1-RELEASE-REPORT）。
 
 ### Added（2027-01-01，S3 收口：5 子代理 + Lead 整合 + S3-V 复核；v0.1 预览候选）
 
