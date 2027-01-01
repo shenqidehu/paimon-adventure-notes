@@ -618,13 +618,14 @@ def _insert_bulk_audit_row(db_path: Path, log_id: str, index: int) -> None:
 
 
 def test_review_targets_whitelist_mapping() -> None:
-    """REVIEW_TARGETS 是 5 类目标到表的硬编码映射（顺序固定）。"""
+    """REVIEW_TARGETS 是 6 类目标到表的硬编码映射（顺序固定；S3-D 增 new_question_type）。"""
     assert REVIEW_TARGETS == {
         "source": "sources",
         "knowledge_node": "knowledge_nodes",
         "question": "questions",
         "question_type": "question_types",
         "rubric": "rubrics",
+        "new_question_type": "new_question_types",
     }
     assert list(REVIEW_TARGETS) == [
         "source",
@@ -632,17 +633,19 @@ def test_review_targets_whitelist_mapping() -> None:
         "question",
         "question_type",
         "rubric",
+        "new_question_type",
     ]
-    assert len(set(REVIEW_TARGETS.values())) == 5
+    assert len(set(REVIEW_TARGETS.values())) == 6
 
 
-def test_review_target_type_enum_has_five_values() -> None:
+def test_review_target_type_enum_has_six_values() -> None:
     assert [item.value for item in ReviewTargetType] == [
         "source",
         "knowledge_node",
         "question",
         "question_type",
         "rubric",
+        "new_question_type",
     ]
 
 
@@ -666,10 +669,10 @@ def test_review_status_enum_has_six_values() -> None:
 
 
 def test_audit_enums_and_columns_match_schema() -> None:
-    """审计查询用的 13 项类型 / 8 项结论 / 11 列与 JSON Schema 一致。"""
+    """审计查询用的 14 项类型 / 8 项结论 / 11 列与 JSON Schema 一致。"""
     schema_props = AUDIT_SCHEMA["properties"]
     assert list(AUDIT_TARGET_TYPES) == schema_props["target_type"]["enum"]
-    assert len(AUDIT_TARGET_TYPES) == 13
+    assert len(AUDIT_TARGET_TYPES) == 14
     assert list(AUDIT_DECISIONS) == schema_props["decision"]["enum"]
     assert len(AUDIT_DECISIONS) == 8
     assert list(AUDIT_COLUMNS) == list(AUDIT_FIELDS)

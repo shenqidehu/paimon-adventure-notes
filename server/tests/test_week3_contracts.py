@@ -29,22 +29,31 @@ SAMPLE_IMPORT_MANIFEST = ROOT / "shared" / "import-templates" / "sample-import" 
 TEACHING_PATHS_DIR = ROOT / "shared" / "samples" / "teaching-paths"
 
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-EXPECTED_OPERATION_COUNT = 63
-EXPECTED_PATH_COUNT = 45
-EXPECTED_VALIDATION_ERROR_OPERATIONS = 59
+EXPECTED_OPERATION_COUNT = 154
+EXPECTED_PATH_COUNT = 105
+EXPECTED_VALIDATION_ERROR_OPERATIONS = 139
 ERROR_RESPONSE_REF = "#/components/schemas/ErrorResponse"
 EXPECTED_GROUP_COUNTS = {
     "system": 2,
     "sources": 6,
-    "knowledge": 10,
+    "knowledge": 13,
     "questions": 5,
-    "rubrics": 2,
-    "question-types": 2,
+    "rubrics": 4,
+    "question-types": 4,
     "reviews": 7,
     "jobs": 5,
     "auth": 4,
     "ingest": 14,
-    "teaching-paths": 6,
+    "teaching-paths": 7,
+    "notes": 8,
+    "backups": 4,
+    "print": 7,
+    "ai": 34,
+    "echo": 6,
+    "practice": 5,
+    "grading": 7,
+    "selection-sheets": 8,
+    "new-question-types": 4,
 }
 
 
@@ -82,7 +91,9 @@ def _route_group(path: str) -> str:
         return "system"
     if path.startswith("/api/v1/sources"):
         return "sources"
-    if path.startswith(("/api/v1/knowledge-nodes", "/api/v1/knowledge-edges")):
+    if path.startswith(
+        ("/api/v1/knowledge-nodes", "/api/v1/knowledge-edges", "/api/v1/knowledge-summary-cards")
+    ):
         return "knowledge"
     if path.startswith("/api/v1/questions"):
         return "questions"
@@ -100,6 +111,24 @@ def _route_group(path: str) -> str:
         return "ingest"
     if path.startswith("/api/v1/teaching-paths"):
         return "teaching-paths"
+    if path.startswith("/api/v1/notes"):
+        return "notes"
+    if path.startswith("/api/v1/backups"):
+        return "backups"
+    if path.startswith("/api/v1/print"):
+        return "print"
+    if path.startswith(("/api/v1/admin/ai", "/api/v1/ai/", "/api/v1/me/")):
+        return "ai"
+    if path.startswith("/api/v1/echo"):
+        return "echo"
+    if path.startswith("/api/v1/practice"):
+        return "practice"
+    if path.startswith("/api/v1/grading"):
+        return "grading"
+    if path.startswith("/api/v1/selection-sheets"):
+        return "selection-sheets"
+    if path.startswith("/api/v1/new-question-types"):
+        return "new-question-types"
     raise AssertionError(f"unexpected path: {path}")
 
 
@@ -222,7 +251,7 @@ def test_static_paths_and_methods_match_runtime_exactly(
         assert ("422" in static_op["responses"]) == ("422" in runtime_op["responses"])
 
 
-def test_static_covers_eleven_route_groups_with_63_operations(
+def test_static_covers_fifteen_route_groups_with_124_operations(
     static_schema: dict[str, Any], runtime_schema: dict[str, Any]
 ) -> None:
     for schema in (static_schema, runtime_schema):
@@ -232,13 +261,13 @@ def test_static_covers_eleven_route_groups_with_63_operations(
         assert sum(counts.values()) == EXPECTED_OPERATION_COUNT
         assert all(path.startswith("/api/v1/") for _method, path in ops)
     static_paths = list(_operations(static_schema))
-    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/knowledge-nodes")) == 5
+    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/knowledge-nodes")) == 6
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/knowledge-edges")) == 5
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/assets")) == 3
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/figures")) == 1
     assert sum(1 for _, path in static_paths if path.startswith("/api/v1/ingest")) == 10
-    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/rubrics")) == 2
-    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/question-types")) == 2
+    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/rubrics")) == 4
+    assert sum(1 for _, path in static_paths if path.startswith("/api/v1/question-types")) == 4
 
 
 def test_every_operation_has_summary_tags_operation_id_and_responses(

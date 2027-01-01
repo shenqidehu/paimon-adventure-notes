@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 01 | [目录与命名规范](01-directory-and-naming.md) | 顶层目录职责、文件分类、命名规则、归档与素材管理 |
 | 02 | [文档与版本规范](02-documentation-and-versioning.md) | 文档头部、版本号、ADR、任务卡、变更日志 |
-| 03 | [工程规范](03-engineering-standards.md) | Python/Kotlin/固件/TS 约定、API 契约、配置、日志、测试、Git |
+| 03 | [工程规范](03-engineering-standards.md) | Python/Rust 客户端/固件/TS（历史原型）约定、API 契约、配置、日志、测试、Git |
 | 04 | [安全与隐私规范](04-security-and-privacy.md) | 密钥、敏感素材、日志脱敏、出网边界、版权与声明 |
 | 05 | [多 Agent 协作规范](05-multi-agent-collaboration.md) | 角色、任务卡、文件所有权、交接格式、验收 |
 | 06 | [新会话开工与交接规范](06-session-startup-and-handoff.md) | 新对话必读顺序、开工自检、任务领取、收工交接、上下文压缩恢复 |

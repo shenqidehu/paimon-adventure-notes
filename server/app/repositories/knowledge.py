@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from app.db.transaction import transaction
@@ -296,6 +296,23 @@ def get_node(conn: sqlite3.Connection, node_id: str) -> dict[str, object] | None
     """按 ID 读取知识节点；不存在时返回 ``None``。"""
     row = conn.execute(f"{_SELECT_NODE_SQL} WHERE id = ?", (node_id,)).fetchone()
     return _decode_node_row(row) if row is not None else None
+
+
+def get_nodes_by_ids(
+    conn: sqlite3.Connection, node_ids: Sequence[str]
+) -> dict[str, dict[str, object]]:
+    """按 ID 批量读取知识节点（只读），返回 ``id -> 行字典`` 映射。
+
+    重复 ID 只查询一次；不存在的 ID 不出现在结果中（由调用方决定如何报告缺失）。
+    ID 列表为空时不执行查询、返回空字典。SQL 只用 ``?`` 占位符绑定，调用方应控制
+    单次 ID 数量（API 层限制为 1..200，远低于 SQLite 变量上限）。
+    """
+    unique_ids = list(dict.fromkeys(node_ids))
+    if not unique_ids:
+        return {}
+    placeholders = ", ".join("?" for _ in unique_ids)
+    rows = conn.execute(f"{_SELECT_NODE_SQL} WHERE id IN ({placeholders})", unique_ids).fetchall()
+    return {str(row["id"]): _decode_node_row(row) for row in rows}
 
 
 def node_exists(conn: sqlite3.Connection, node_id: str) -> bool:
@@ -899,6 +916,7 @@ __all__ = [
     "edge_exists",
     "get_edge",
     "get_node",
+    "get_nodes_by_ids",
     "list_edges",
     "list_nodes",
     "new_edge_id",

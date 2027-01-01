@@ -1,0 +1,122 @@
+/* 派蒙的冒险笔记 · P0 效果图适配层（docs/design/ui-p0）
+ * 说明：本目录为待审 P0 效果图，审批前不用于生产 UI 实现。
+ * 设计 token 与组件类全部来自 ../ui-overall/design-system.css（只复制、不改值）；
+ * 本文件只做「独立成图」的适配：固定画布尺寸、去掉外部设备壳/投影、状态栏三段式、
+ * 1440×900 窗体内的紧凑排版，以及个别页面内联的修正（见 README「与总体方案的偏差」）。
+ * 不引入任何图片、字体文件、CDN 或网络资源；全部 CSS 几何 + 内联 SVG 原创图形。
+ */
+
+/* ============ 手机端画布：390×844（截图为 @2x = 780×1688） ============ */
+body.p0-m{width:390px;height:844px;overflow:hidden;background:#050817;position:relative}
+body.p0-m .phone{width:390px;height:844px;border:0;border-radius:0;box-shadow:none;flex:none}
+body.p0-m .phone::after{display:none}
+body.p0-m .statusbar{padding:8px 18px 0;height:32px;align-items:flex-start;font-size:10.5px;line-height:1.5;gap:8px}
+body.p0-m .statusbar .plan{flex:1 1 auto;text-align:center;font-family:var(--sans);font-size:9.5px;line-height:1.65;color:var(--dim);letter-spacing:.01em;white-space:nowrap}
+body.p0-m .statusbar .who{font-size:10.5px;white-space:nowrap}
+body.p0-m .phone-body{top:32px}
+body.p0-m .phone.full .phone-body{bottom:0}
+body.p0-m .tabbar{height:74px}
+body.p0-m .tabbar .tab{font-size:10.5px;line-height:1.3}
+body.p0-m .legend{font-size:10px;line-height:1.5;padding:5px 9px;gap:3px 9px}
+body.p0-m .legend i{width:13px}
+
+/* 手机端的紧凑工具类（不改组件基调，仅收内边距） */
+.p0-m .m-pad{padding:8px 16px 0}
+.p0-m .m-stack{display:flex;flex-direction:column;gap:8px}
+.p0-m .card.m{padding:11px 12px}
+.p0-m .card.s{padding:8px 10px}
+.p0-m .inputbar{padding:8px 14px}
+.p0-m .inputbar .inp{padding:8px 11px;font-size:12.5px}
+.p0-m .lst .row2{padding:6px 0;gap:8px}
+.p0-m .lst .row2 .tx .t1{font-size:13px;line-height:1.55}
+.p0-m .lst .row2 .tx .t2{font-size:11.5px;line-height:1.5;margin-top:1px}
+.p0-m .t135{font-size:13px;line-height:1.62}
+.p0-m .sub{font-size:12px;line-height:1.6}
+.p0-m .btn.sm{padding:6px 12px;font-size:12px}
+.p0-m .btn.xs{padding:3px 9px;font-size:11px}
+.p0-m .pill{font-size:10.5px;padding:2px 9px}
+.p0-m .chip{font-size:11px;padding:2px 9px}
+.p0-m .k{font-size:10.5px}
+.p0-m .note-line{padding:6px 10px;font-size:11.5px;line-height:1.55}
+.p0-m .why{font-size:11px;line-height:1.55;margin-top:6px}
+.p0-m .field .lb{font-size:11.5px}
+.p0-m .field .hint{font-size:11px}
+.p0-m .inp.sm{padding:6px 10px;font-size:12.5px}
+.p0-m .diff{font-size:12px;line-height:1.55}
+.p0-m .diff .ln{padding:2px 8px}
+.p0-m .hr{margin:10px 0}
+/* 手机笔记正文：--sans 14.5 / 1.75（规范 §6.2） */
+.p0-m .note-body{font-size:14.5px;line-height:1.75;color:var(--ink);margin:4px 0 0}
+/* 专注态：沙漏的沙用天蓝半透明，保持「全屏唯一金色 = 环上 3px 当前点」 */
+.p0-m .hourglass .sand{fill:rgba(124,196,255,.30)}
+.p0-m .hourglass path{stroke-width:1.4}
+/* 专注态：进度线上当前位置的金点收紧为 3px（规范 §6.1 / §6.4） */
+body.p0-m .focus .pline2 .cur{width:3px;height:3px;top:-1px}
+
+/* ============ 电脑端画布：1440×900（截图为 @2x = 2880×1800） ============ */
+body.p0-d{width:1440px;height:900px;overflow:hidden;background:#050817;position:relative}
+body.p0-d .win{width:1440px;height:900px;border:0;border-radius:0;box-shadow:none;flex:none}
+body.p0-d .win-titlebar{padding:6px 14px;font-size:11.5px;min-height:32px}
+body.p0-d .win-titlebar .right{gap:8px}
+/* 左侧栏：整体方案 18 项导航在 900 高内完整显示（只收紧行距/内边距，不删项） */
+body.p0-d .sidebar{padding:8px 0}
+body.p0-d .sidebar .grp{padding:7px 16px 2px;font-size:10.5px;line-height:1.4}
+body.p0-d .sidebar .it{padding:5px 16px;font-size:13px;line-height:1.5}
+body.p0-d .sidebar .foot{padding:8px 16px;font-size:11px;line-height:1.55}
+body.p0-d .main-head{padding:9px 20px;min-height:52px;gap:10px}
+body.p0-d .main-head h3{font-size:21px}
+body.p0-d .main-head .crumb{font-size:11.5px}
+body.p0-d .main-head .tools{gap:6px;flex:0 0 auto}
+body.p0-d .toolbar{padding:5px 20px;gap:6px}
+body.p0-d .statusline{padding:5px 20px;font-size:11px;gap:14px;min-height:27px}
+body.p0-d .statusline .plan{margin-left:auto;color:var(--dim);white-space:nowrap}
+body.p0-d .win .pill{font-size:10.5px;padding:2px 9px}
+body.p0-d .win .btn.sm{padding:5px 11px;font-size:12px}
+body.p0-d .win .btn.xs{padding:3px 9px;font-size:11px}
+body.p0-d .win .panel.m{padding:12px 14px}
+body.p0-d .win .section-h{margin-bottom:6px}
+body.p0-d .win .section-h h4{font-size:13.5px}
+body.p0-d .win .section-h .more{font-size:11px}
+body.p0-d .win .sub{font-size:12px;line-height:1.6}
+body.p0-d .win .why{font-size:11px;line-height:1.55;margin-top:5px}
+body.p0-d .win .t135{font-size:13px;line-height:1.65}
+body.p0-d .win .t12{font-size:11.5px}
+body.p0-d .win .lst .row2{padding:6px 0;gap:8px}
+body.p0-d .win .lst.tight .row2{padding:4px 0}
+body.p0-d .win .panel.tight .lst .row2{padding:4px 0}
+body.p0-d .win .lst .row2 .tx .t1{font-size:13px;line-height:1.5}
+body.p0-d .win .lst .row2 .tx .t2{font-size:11.5px;line-height:1.5;margin-top:1px}
+body.p0-d .win .tbl{font-size:12.5px}
+body.p0-d .win .tbl th{font-size:10.5px;padding:5px 9px}
+body.p0-d .win .tbl td{padding:5px 9px;line-height:1.5}
+body.p0-d .win .tbl td.num,body.p0-d .win .tbl .id{font-size:11.5px}
+body.p0-d .win .tbl .pill{font-size:10px;padding:1px 8px}
+body.p0-d .win .rulebar{font-size:11.5px;padding:6px 10px;gap:6px 12px}
+body.p0-d .win .note-line{font-size:11.5px;line-height:1.55;padding:6px 10px}
+body.p0-d .win .inp{font-size:12.5px;padding:6px 10px;border-radius:10px}
+body.p0-d .win .inp.sm{font-size:12px;padding:5px 9px}
+body.p0-d .win .field{gap:3px}
+body.p0-d .win .field .lb{font-size:11.5px}
+body.p0-d .win .field .hint{font-size:10.5px}
+body.p0-d .win .kv{font-size:12px;line-height:1.6}
+body.p0-d .win .hr{margin:8px 0}
+body.p0-d .win .wf .s3,body.p0-d .win .flowbar .st2{font-size:11.5px}
+body.p0-d .win .flowbar{padding:5px 20px}
+body.p0-d .win .chip{font-size:11px;padding:2px 9px}
+body.p0-d .win .tl .ev{padding:3px 0}
+body.p0-d .win .tl .ev .t{font-size:12px}
+body.p0-d .win .tl .ev .m{font-size:11px}
+body.p0-d .paimon-head{padding:9px 12px}
+body.p0-d .paimon-body{padding:10px 12px;gap:8px}
+body.p0-d .bubble{font-size:12.5px;line-height:1.65;padding:7px 10px}
+body.p0-d .bubble .basis{font-size:11px}
+body.p0-d .win .empty{padding:18px 14px;font-size:12.5px}
+body.p0-d .field .inp.sm,body.p0-d .field .inp{line-height:1.5}
+.p0-d .d-pad{padding:12px 20px}
+.p0-d .d-grid{display:grid;gap:14px}
+.p0-d .d-head{display:flex;align-items:center;gap:8px}
+.p0-d .panel.flush{background:rgba(9,17,42,.55)}
+/* 电脑端笔记页（D-03 / D-04）：正文 --sans 14.5 / 1.75 */
+.p0-d .note-body{font-size:14px;line-height:1.75;color:var(--ink);margin:4px 0 0}
+.p0-d .ai-note{color:var(--violet)}
+.p0-d .ai-note .u{border-bottom:1px solid rgba(183,156,255,.6)}

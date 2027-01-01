@@ -16,6 +16,8 @@
 - :class:`TeachingPathOut`：与表 13 个对外字段一一对应；``is_default`` 为布尔。
 - :class:`TeachingPathListOut`：``id`` 升序游标分页列表。
 - :class:`ApplyNodeChange` / :class:`ApplyResultOut`：应用配置到知识节点后的逐节点结果。
+- :class:`ApplyPreviewNodeChange` / :class:`ApplyPreviewOut`：apply 只读预览的逐节点计算
+  结果（不写库、不推进版本、不写审计）。
 
 时间字段为存库的 UTC ISO 8601 毫秒字符串，原样读写。
 """
@@ -193,6 +195,39 @@ class ApplyResultOut(_StrictModel):
     nodes: list[ApplyNodeChange]
 
 
+class ApplyPreviewNodeChange(_StrictModel):
+    """单个知识节点在 apply 预览中的计算结果（只读，不写节点）。
+
+    ``from_path``/``from_note`` 为节点当前值；``to_path``/``to_note`` 为按配置规则计算出的
+    目标值（``to_note`` 可为 null）；``changed=False`` 表示目标标记与目标备注都与当前值
+    一致、实际 apply 不会改写该节点。
+    """
+
+    node_id: str
+    name: str
+    volume: str | None
+    from_path: TeachingPathKind
+    to_path: TeachingPathKind
+    from_note: str | None
+    to_note: str | None
+    changed: bool
+
+
+class ApplyPreviewOut(_StrictModel):
+    """apply 只读预览结果（不写库、不写审计、不推进版本）。
+
+    ``version`` 为配置当前版本号（不是 apply 后的版本）；``would_change`` 为将改写的节点数，
+    ``unchanged`` 为不会变的节点数，``nodes`` 为本次配置 ``subject`` + ``stage`` 范围内全部
+    匹配节点按 id 升序的逐项计算结果。实际写入以 ``POST .../apply`` 的返回为准。
+    """
+
+    id: str
+    version: int
+    would_change: int
+    unchanged: int
+    nodes: list[ApplyPreviewNodeChange]
+
+
 __all__ = [
     "DESCRIPTION_MAX_LENGTH",
     "NAME_MAX_LENGTH",
@@ -200,6 +235,8 @@ __all__ = [
     "NOTE_MAX_LENGTH",
     "VOLUME_MAX_LENGTH",
     "ApplyNodeChange",
+    "ApplyPreviewNodeChange",
+    "ApplyPreviewOut",
     "ApplyResultOut",
     "NodeOverride",
     "Stage",

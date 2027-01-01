@@ -945,15 +945,19 @@ def test_public_reads_do_not_require_authentication(env: ContentEnv) -> None:
 
 
 def test_runtime_openapi_exposes_read_only_content_operations(env: ContentEnv) -> None:
-    """运行时 OpenAPI：4 个新操作均为 GET、无 security、422 引用 ErrorResponse。"""
+    """运行时 OpenAPI：S2 只读 GET 操作保持（无 security、422 引用 ErrorResponse）。
+
+    S3 起（2026-12-31）同一路径新增写操作（POST 创建草稿 / PATCH 更新草稿，需 Bearer）；
+    这里只收紧 GET 的既有契约，允许同路径出现写方法。
+    """
     response = env.client.get("/openapi.json")
     assert response.status_code == 200
     schema = response.json()
     paths = schema["paths"]
-    assert set(paths["/api/v1/rubrics"]) == {"get"}
-    assert set(paths["/api/v1/rubrics/{rubric_id}"]) == {"get"}
-    assert set(paths["/api/v1/question-types"]) == {"get"}
-    assert set(paths["/api/v1/question-types/{question_type_id}"]) == {"get"}
+    assert {"get", "post"} <= set(paths["/api/v1/rubrics"])
+    assert {"get", "patch"} <= set(paths["/api/v1/rubrics/{rubric_id}"])
+    assert {"get", "post"} <= set(paths["/api/v1/question-types"])
+    assert {"get", "patch"} <= set(paths["/api/v1/question-types/{question_type_id}"])
     expected_tags = {
         "/api/v1/rubrics": "rubrics",
         "/api/v1/rubrics/{rubric_id}": "rubrics",

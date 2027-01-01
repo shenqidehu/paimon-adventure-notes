@@ -26,6 +26,10 @@ from app.schemas.knowledge import (
     KnowledgeNodeListOut,
     KnowledgeNodeOut,
     KnowledgeNodeUpdate,
+    KnowledgeSummaryCardBatchOut,
+    KnowledgeSummaryCardBatchQuery,
+    KnowledgeSummaryCardListOut,
+    KnowledgeSummaryCardOut,
     NodeStatus,
     NodeType,
     RelationType,
@@ -279,6 +283,121 @@ def delete_knowledge_node(
     if not repo.delete_node(db, node_id):
         raise _node_not_found()
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------------------
+# 知识总结卡正文（只读；S3-01-A，供手机 M-02 与电脑 D-03）
+# ---------------------------------------------------------------------------
+
+
+def _summary_card(row: dict[str, object]) -> KnowledgeSummaryCardOut:
+    """把知识节点行裁剪为只读总结卡正文：``description`` 五字段 + 版本/状态/出处签。
+
+    总库节点的 ``description`` 由 :func:`app.repositories.knowledge.get_node` 解码为
+    对象；此处不写库、不改节点，只做只读投影。``description`` 缺子字段等外部坏行
+    与既有节点读接口同口径（严格模型校验失败 → 统一 500，不泄露内部细节）。
+    """
+    return KnowledgeSummaryCardOut(
+        node_id=str(row["id"]),
+        name=str(row["name"]),
+        node_type=row["node_type"],
+        subject=row["subject"],
+        stage=row["stage"],
+        status=row["status"],
+        version=int(row["version"]),
+        description=row["description"],
+        sources=row["sources"],
+        updated_at=str(row["updated_at"]),
+    )
+
+
+@router.get(
+    "/knowledge-nodes/{node_id}/summary-card",
+    response_model=KnowledgeSummaryCardOut,
+    summary="获取知识节点总结卡正文",
+)
+def get_knowledge_summary_card(
+    node_id: str,
+    db: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> KnowledgeSummaryCardOut:
+    """按节点 ID 读取总结卡正文（概念 / 公式定理 / 适用条件 / 常见误区 / 备注）。
+
+    只读接口（与既有知识节点读接口同口径，不要求认证）；不存在返回 404
+    ``KNOWLEDGE_NODE_NOT_FOUND``。路径为 ``/knowledge-nodes/{node_id}/summary-card``
+    （两段），不会被既有的 ``/knowledge-nodes/{node_id}`` 抢先匹配。
+    """
+    row = repo.get_node(db, node_id)
+    if row is None:
+        raise _node_not_found()
+    return _summary_card(row)
+
+
+@router.get(
+    "/knowledge-summary-cards",
+    response_model=KnowledgeSummaryCardListOut,
+    summary="列出/聚合知识总结卡正文",
+)
+def list_knowledge_summary_cards(
+    db: Annotated[sqlite3.Connection, Depends(get_db)],
+    subject: Annotated[Subject | None, Query(description="按学科过滤")] = None,
+    stage: Annotated[Stage | None, Query(description="按学段过滤")] = None,
+    node_type: Annotated[NodeType | None, Query(description="按节点类型过滤")] = None,
+    status: Annotated[NodeStatus | None, Query(description="按审核状态过滤")] = None,
+    parent_id: Annotated[str | None, Query(description="按父节点 ID 过滤（直接子节点）")] = None,
+    root_only: Annotated[
+        bool, Query(description="只返回根节点（parent_id 为空）；不能与 parent_id 同时给出")
+    ] = False,
+    limit: Annotated[int, Query(ge=1, le=200, description="每页条数（1..200，默认 50）")] = 50,
+    cursor: Annotated[str | None, Query(description="上一页返回的 next_cursor")] = None,
+) -> KnowledgeSummaryCardListOut:
+    """按可选过滤条件聚合知识节点的总结卡正文（只读）。
+
+    路径与既有的 ``/knowledge-nodes/{node_id}`` 动态路由不冲突（独立静态前缀
+    ``/knowledge-summary-cards``），可安全供客户端批量拉取/导出使用。过滤口径与
+    ``GET /knowledge-nodes`` 一致（``subject``/``stage``/``node_type``/``status``/
+    ``parent_id``/``root_only``），``node_id`` 升序、游标分页（``limit`` 默认 50，
+    范围 1..200）；``root_only=true`` 与 ``parent_id`` 同时给出 → 422 ``INVALID_FILTER``。
+    """
+    if root_only and parent_id is not None:
+        raise UnprocessableError("INVALID_FILTER", _INVALID_FILTER_MESSAGE, {"field": "root_only"})
+    rows, next_cursor = repo.list_nodes(
+        db,
+        subject=subject.value if subject is not None else None,
+        stage=stage.value if stage is not None else None,
+        node_type=node_type.value if node_type is not None else None,
+        status=status.value if status is not None else None,
+        parent_id=parent_id,
+        root_only=root_only,
+        limit=limit,
+        cursor=cursor,
+    )
+    return KnowledgeSummaryCardListOut(
+        items=[_summary_card(row) for row in rows],
+        next_cursor=next_cursor,
+    )
+
+
+@router.post(
+    "/knowledge-summary-cards/query",
+    response_model=KnowledgeSummaryCardBatchOut,
+    summary="按节点 ID 批量查询知识总结卡正文",
+)
+def query_knowledge_summary_cards(
+    body: KnowledgeSummaryCardBatchQuery,
+    db: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> KnowledgeSummaryCardBatchOut:
+    """按节点 ID 批量查询总结卡正文（只读；POST 仅用于携带 ID 列表，不写库）。
+
+    请求体 ``{"node_ids": [...]}``：1..200 个非空 ID（去重并保留首次出现顺序；空数组、
+    超过 200 个或含空串 → 422 ``VALIDATION_ERROR``）。返回的 ``items`` 按请求顺序排列，
+    不存在的 ID 放入 ``missing_ids``（不报 404、不泄露节点是否存在以外的信息）。
+    静态路径 ``/knowledge-summary-cards/query`` 与 ``/knowledge-nodes/{node_id}`` 不冲突。
+    """
+    ordered_ids = list(dict.fromkeys(body.node_ids))
+    rows = repo.get_nodes_by_ids(db, ordered_ids)
+    items = [_summary_card(rows[node_id]) for node_id in ordered_ids if node_id in rows]
+    missing_ids = [node_id for node_id in ordered_ids if node_id not in rows]
+    return KnowledgeSummaryCardBatchOut(items=items, missing_ids=missing_ids)
 
 
 # ---------------------------------------------------------------------------

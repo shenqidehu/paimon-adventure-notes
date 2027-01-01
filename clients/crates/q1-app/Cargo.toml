@@ -1,0 +1,15 @@
+[package]
+name = "q1-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+q1-core = { workspace = true }
+q1-ui = { workspace = true }
+eframe = { workspace = true }
+egui = { workspace = true }
+serde_json = { workspace = true }

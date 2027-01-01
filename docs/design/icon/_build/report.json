@@ -1,0 +1,77 @@
+{
+ "at": "2026-12-31T17:03:52.430Z",
+ "browser": "Edg/159.0.4402.78",
+ "page": "icon-board.html",
+ "width": 1520,
+ "height": 7592,
+ "check": {
+  "external": [],
+  "scripts": 0,
+  "svgs": 148,
+  "dupIds": [],
+  "badSizes": [],
+  "safeViolations": []
+ },
+ "shots": [
+  {
+   "file": "icon-board.png",
+   "w": 1520,
+   "h": 7592,
+   "bytes": 2373632
+  },
+  {
+   "file": "icon-board-1.png",
+   "w": 1520,
+   "h": 561,
+   "bytes": 360010
+  },
+  {
+   "file": "icon-board-2.png",
+   "w": 1520,
+   "h": 1340,
+   "bytes": 415449
+  },
+  {
+   "file": "icon-board-3.png",
+   "w": 1520,
+   "h": 1340,
+   "bytes": 408633
+  },
+  {
+   "file": "icon-board-4.png",
+   "w": 1520,
+   "h": 622,
+   "bytes": 164330
+  },
+  {
+   "file": "icon-board-5.png",
+   "w": 1520,
+   "h": 1433,
+   "bytes": 387809
+  },
+  {
+   "file": "icon-board-6.png",
+   "w": 1520,
+   "h": 648,
+   "bytes": 82153
+  },
+  {
+   "file": "icon-board-7.png",
+   "w": 1520,
+   "h": 541,
+   "bytes": 164661
+  },
+  {
+   "file": "icon-board-8.png",
+   "w": 1520,
+   "h": 266,
+   "bytes": 70265
+  },
+  {
+   "file": "icon-board-9.png",
+   "w": 1520,
+   "h": 285,
+   "bytes": 97698
+  }
+ ]
+}

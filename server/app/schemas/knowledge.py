@@ -352,6 +352,47 @@ class KnowledgeEdgeListOut(_StrictModel):
     next_cursor: str | None = None
 
 
+class KnowledgeSummaryCardOut(_StrictModel):
+    """知识总结卡正文（S3-01-A，供手机 M-02 与电脑 D-03 只读）。
+
+    内容取自总库节点 ``description`` 的五个子字段（概念 / 公式定理 / 适用条件 /
+    常见误区 / 备注），并带只读元信息：节点名称与类型、学科与学段、审核状态、
+    内容版本号、出处签（``sources``）与更新时间。本模型只读，不提供任何写入；
+    总库内容修改仍走既有节点 PATCH 与把关台流程。
+    """
+
+    node_id: str
+    name: str
+    node_type: NodeType
+    subject: Subject
+    stage: Stage
+    status: NodeStatus
+    version: int
+    description: NodeDescription
+    sources: list[str]
+    updated_at: str
+
+
+class KnowledgeSummaryCardListOut(_StrictModel):
+    """知识总结卡聚合列表：``items`` 按 ``node_id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+
+    items: list[KnowledgeSummaryCardOut]
+    next_cursor: str | None = None
+
+
+class KnowledgeSummaryCardBatchQuery(_StrictModel):
+    """按节点 ID 批量查询总结卡正文的请求体：1..200 个非空 ID（服务端去重并保留顺序）。"""
+
+    node_ids: list[NonEmptyItem] = Field(min_length=1, max_length=200)
+
+
+class KnowledgeSummaryCardBatchOut(_StrictModel):
+    """批量查询结果：``items`` 按请求中的首次出现顺序排列；不存在的 ID 放入 ``missing_ids``。"""
+
+    items: list[KnowledgeSummaryCardOut]
+    missing_ids: list[str] = Field(default_factory=list)
+
+
 __all__ = [
     "ExamFrequency",
     "KnowledgeEdgeCreate",
@@ -362,6 +403,10 @@ __all__ = [
     "KnowledgeNodeListOut",
     "KnowledgeNodeOut",
     "KnowledgeNodeUpdate",
+    "KnowledgeSummaryCardBatchOut",
+    "KnowledgeSummaryCardBatchQuery",
+    "KnowledgeSummaryCardListOut",
+    "KnowledgeSummaryCardOut",
     "NodeDescription",
     "NodeStatus",
     "NodeType",

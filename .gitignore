@@ -12,6 +12,8 @@ credentials*
 # 用户素材与原始资料：仅本地保留，不入库
 docs/research/intake/
 docs/research/sources/
+# 用户提供的图标原始 zip（派生素材已整理在 assets/icons/；原件仅本地保留、不入库）
+/派蒙的冒险笔记-图标-*.zip
 
 # 本地依赖与工具缓存
 .tools/
@@ -32,11 +34,21 @@ build/
 out/
 *.log
 
+# Rust / Cargo 与 Android 本地构建（2026-12-31 客户端改 Rust 自研）
+/target/
+**/target/
+# 预览签名材料仅本地，不入库
+android/keystore/
+*.p12
+
 # 运行期数据（SQLite 主库/WAL/临时文件）
 server/data/
 *.db
 *.db-wal
 *.db-shm
+
+# pytest 临时目录（TEMP 指向项目根时会生成，删除后可重建）
+/pytest-of-*/
 
 # 编辑器/系统
 .idea/

@@ -1,4 +1,6 @@
-# 派蒙的冒险笔记 · 介绍网页（v0.4 文案同步，星空 UI 沿用 v0.1）
+# 派蒙的冒险笔记 · 介绍网页（v0.4 文案同步，星空 UI 沿用 v0.1；2027-01-01 接入 favicon）
+
+> 2027-01-01：按用户指示接入项目图标（主图标 cel-shading-curious，`assets/icons/`）：根与 `website/` 各放 `favicon.ico`、`icon-192.png`，`<head>` 增 `icon` 与 `apple-touch-icon` 链接（根 `index.html` 与 `website/index.html` 保持逐字节一致）；其余 UI/文案未改。
 
 - 状态：**v0.4 文案同步（2026-12-28）——用户指示“更新网页（不大改 UI，无需审核）”，只改文字节点，不改 CSS/SVG/布局；随第二周收口提交推送**
 - 日期：2026-12-28

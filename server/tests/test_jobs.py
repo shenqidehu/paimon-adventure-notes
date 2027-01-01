@@ -36,7 +36,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.db import apply_migrations, connect
+from app.db import apply_migrations, connect, load_migrations
 from app.errors import AppError, ConflictError, UnprocessableError
 from app.repositories import jobs as jobs_repo
 from app.repositories.jobs import (
@@ -3734,7 +3734,7 @@ def test_worker_concurrent_first_run_once_on_new_db(tmp_path: Path) -> None:
                     "SELECT version FROM schema_migrations ORDER BY version"
                 ).fetchall()
             ]
-            assert versions == [1, 2, 3, 4]
+            assert versions == [migration.version for migration in load_migrations()]
         finally:
             conn.close()
 

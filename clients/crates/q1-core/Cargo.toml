@@ -1,0 +1,18 @@
+[package]
+name = "q1-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# 阻塞式 HTTP 客户端，仅启用纯 Rust TLS（rustls + ring + webpki-roots），不链接系统 OpenSSL。
+reqwest = { version = "0.12", default-features = false, features = [
+  "blocking",
+  "json",
+  "rustls-tls",
+] }

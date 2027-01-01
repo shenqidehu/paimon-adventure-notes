@@ -1,0 +1,35 @@
+[package]
+name = "q1-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# 依赖特性说明（2026-12-31 对照 egui 0.38 官方 hello_android 与 eframe 0.38.1 源码核对）：
+# - eframe 的 features 由根 Cargo.toml 的 workspace.dependencies 统一给出：
+#   default-features = false, features = ["default_fonts", "glow", "android-native-activity"]；
+#   不启用 accesskit —— eframe 0.38.1 在 `target_os = "android" + feature = "android-native-activity"`
+#   下对 accesskit 直接 compile_error!（见 eframe/src/lib.rs 的 compile_error 分支），
+#   accesskit 只兼容 android-game-activity 后端；
+# - winit 启用 ["android-native-activity", "rwh_06"]：android_main 的 AndroidApp 参数与
+#   android-activity 的 NativeActivity 胶水来自这里；
+# - android_logger 0.15 负责把 log facade 写入 logcat（tag = q1-android，见 src/lib.rs）。
+# 本 crate 只做壳层（日志/入口）；页面与设计系统在 q1-app / q1-ui，生产 UI 须等审批。
+
+[dependencies]
+# host 目标（Windows 上 `cargo test -p q1-android`）只用 log 里的 LevelFilter 做日志级别选择。
+log = { workspace = true }
+
+# q1-app / eframe / winit / android_logger 只在 Android 目标下被 android_main 使用：
+# 放在 target cfg 依赖区，host 上不把整棵 eframe/q1-app 依赖树带进来（也避免 cargo 的
+# unused_dependencies 警告）。
+[target.'cfg(target_os = "android")'.dependencies]
+q1-app = { workspace = true }
+eframe = { workspace = true }
+winit = { workspace = true }
+android_logger = { workspace = true }

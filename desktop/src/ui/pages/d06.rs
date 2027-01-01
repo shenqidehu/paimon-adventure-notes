@@ -1,0 +1,632 @@
+//! D-06 录入校对工位：三栏 318 / 1fr / 300（原图对照 / 结构化字段 / 校验提示）。
+//!
+//! 状态：待校对（pending）/ 已校对（edited）/ 锁定（submitted）/ 丢弃（discarded）可切换（本地状态）；
+//! 字段只读时不再接收输入；状态只能经把关台流转；提交审核需 rubric.scoring_points 已填。
+
+use egui::{Align2, Color32, Sense, Stroke, Ui};
+use q1_ui::theme::{DANGER, DIM, GOLD, INK, INK2, LINE, MUTED, OK, PANEL2, SKY, WARN};
+use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
+
+use crate::ui::Canvas;
+use crate::ui::demo;
+use crate::ui::kit::{self, NoteKind};
+use crate::ui::state::{DesktopState, INNER_X0, ItemState, Page};
+
+const BODY_Y: f32 = 108.0;
+const BODY_H: f32 = 764.0;
+const COL1_X: f32 = INNER_X0;
+const COL1_W: f32 = 318.0;
+const COL2_X: f32 = COL1_X + COL1_W + 14.0;
+const COL2_W: f32 = 538.0;
+const COL3_X: f32 = COL2_X + COL2_W + 14.0;
+const COL3_W: f32 = 300.0;
+
+/// 绘制 D-06。
+pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let elapsed = st.screen_elapsed;
+
+    // ---------- 流程条（位置指示，当前站 7s 呼吸） ----------
+    kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
+        let p = ui.painter().clone();
+        kit::flow_bar(
+            &p,
+            c,
+            INNER_X0,
+            82.0,
+            1184.0,
+            &demo::PROOF_FLOW,
+            st.time,
+            reduce,
+        );
+    });
+
+    // ---------- 左栏：原图对照 ----------
+    kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL1_X, BODY_Y, COL1_W, BODY_H), 15.0);
+        let ix = COL1_X + 14.0;
+        let iw = COL1_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            BODY_Y + 24.0,
+            iw,
+            "原图对照",
+            "第 2 页 / 共 3 页",
+        );
+        // 答卷照片示意：题号框「人工框选」+ 姓名班级打码块「录入时已切掉」
+        kit::paper(
+            &p,
+            c,
+            ix,
+            BODY_Y + 42.0,
+            iw,
+            208.0,
+            "题 2 · 人工框选",
+            "姓名班级 · 录入时已切掉",
+            100.0,
+            56.0,
+        );
+        // 识别器提示（warn）
+        let note = "识别器：mock · 置信度 0.00 · bbox=null\n题号框没有服务端坐标，由人工拖出并如实标注「人工框选」；姓名班级位置固定打码，不提供「显示原文」。";
+        let nh = kit::note_h(&p, c, note, iw, 10.5).max(50.0);
+        let mut y = BODY_Y + 42.0 + 208.0 + 10.0;
+        kit::note_line(&p, c, ix, y, iw, nh, note, NoteKind::Warn, 10.5);
+        y += nh + 12.0;
+        // 条目列表
+        let cur = st.current_item;
+        for i in 0..3 {
+            let ry = y + i as f32 * 44.0;
+            let row = c.rect(ix, ry, iw, 40.0);
+            let id = ui.scope_id().with(("d06-item", i));
+            let resp = ui.interact(row, id, Sense::click());
+            let active = cur == i;
+            if active {
+                p.rect_filled(row, q1_ui::theme::cr(8.0), with_alpha(GOLD, 20));
+            } else if resp.hovered() {
+                p.rect_filled(row, q1_ui::theme::cr(8.0), with_alpha(SKY, 16));
+            }
+            let state = st.item_states[i];
+            let (dotc, sub_t, pill_fg, pill_bg) = match state {
+                ItemState::Locked => (OK, "已提交 · 锁定", MUTED, with_alpha(PANEL2, 200)),
+                ItemState::Edited => (GOLD, "已校对 · 字段圆点全亮", GOLD, with_alpha(GOLD, 22)),
+                ItemState::Pending => (SKY, "待校对 · 字段圆点全亮", SKY, with_alpha(SKY, 22)),
+                ItemState::Discarded => (
+                    DANGER,
+                    "已丢弃 · 不可改不可提交",
+                    DANGER,
+                    with_alpha(DANGER, 22),
+                ),
+            };
+            let (sub_t, pill_fg, pill_bg) = if active {
+                match state {
+                    ItemState::Locked => ("已提交 · 锁定", pill_fg, pill_bg),
+                    ItemState::Discarded => ("已丢弃 · 当前", pill_fg, pill_bg),
+                    ItemState::Edited => ("已校对 · 当前", pill_fg, pill_bg),
+                    ItemState::Pending => ("待校对 · 当前", pill_fg, pill_bg),
+                }
+            } else {
+                (sub_t, pill_fg, pill_bg)
+            };
+            widgets::dot_label(&p, c.pt(ix + 8.0, ry + 14.0), dotc, "", c.px(11.0), dotc);
+            text(
+                &p,
+                c.pt(ix + 20.0, ry + 14.0),
+                Align2::LEFT_CENTER,
+                format!("题 {}", i + 1),
+                c.px(12.5),
+                if active { INK } else { MUTED },
+            );
+            text(
+                &p,
+                c.pt(ix + 20.0, ry + 30.0),
+                Align2::LEFT_CENTER,
+                sub_t,
+                c.px(10.5),
+                MUTED,
+            );
+            let label = match state {
+                ItemState::Locked => "锁定",
+                ItemState::Edited => {
+                    if active {
+                        "当前"
+                    } else {
+                        "已校对"
+                    }
+                }
+                ItemState::Pending => "待校对",
+                ItemState::Discarded => "丢弃",
+            };
+            let pw = kit::pill_w(label, 10.5);
+            widgets::pill(
+                &p,
+                c.rect(ix + iw - pw, ry + 9.0, pw, 21.0),
+                label,
+                pill_fg,
+                pill_bg,
+                Some(with_alpha(pill_fg, 110)),
+                c.px(10.5),
+            );
+            if resp.clicked() {
+                st.select_item(i);
+            }
+        }
+        let why = "条目状态：待校对 → 已校对 → 提交审核锁定；丢弃后不可改不可提交。题 1 已提交审核，只读 + 锁标。";
+        kit::para(&p, c, ix, y + 3.0 * 44.0 + 8.0, iw, why, 10.5, DIM, 16.5);
+    });
+
+    // ---------- 中栏：结构化字段 ----------
+    let can_edit = st.proof_can_edit();
+    let state_now = st.item_state();
+    kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL2_X, BODY_Y, COL2_W, BODY_H), 15.0);
+        let ix = COL2_X + 14.0;
+        let iw = COL2_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            BODY_Y + 24.0,
+            iw,
+            "结构化字段",
+            "PATCH /api/v1/ingest/items/{id} · 按 payload 真实字段顺序",
+        );
+        let mut y = BODY_Y + 42.0;
+        // 题干
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "题干 stem.text",
+            true,
+            !st.stem_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.stem_input,
+            "必填",
+            12.0,
+            can_edit,
+        );
+        y += 40.0;
+        // 公式 + 图
+        let fig_w = 120.0;
+        let col_w = (iw - 10.0 - fig_w).max(80.0);
+        field_label(&p, c, ix, y, "公式 stem.latex", false, true, "");
+        field_label(
+            &p,
+            c,
+            ix + col_w + 10.0,
+            y,
+            "图 stem.figure_refs",
+            false,
+            true,
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            col_w,
+            30.0,
+            &mut st.formula_input,
+            "",
+            12.0,
+            can_edit,
+        );
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix + col_w + 10.0,
+            y,
+            fig_w,
+            30.0,
+            &mut st.figure_input,
+            "",
+            12.0,
+            can_edit,
+        );
+        y += 40.0;
+        // 选项 + 答案
+        let ans_w = 118.0;
+        let opt_w = (iw - 10.0 - ans_w).max(80.0);
+        field_label(&p, c, ix, y, "选项 options", false, true, "");
+        field_label(
+            &p,
+            c,
+            ix + opt_w + 10.0,
+            y,
+            "答案 answer",
+            true,
+            !st.answer_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            opt_w,
+            30.0,
+            &mut st.options_input,
+            "",
+            12.0,
+            can_edit,
+        );
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix + opt_w + 10.0,
+            y,
+            ans_w,
+            30.0,
+            &mut st.answer_input,
+            "必填",
+            12.0,
+            can_edit,
+        );
+        y += 40.0;
+        // 解析
+        field_label(&p, c, ix, y, "解析 analysis.steps", false, true, "");
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.analysis_input,
+            "",
+            12.0,
+            can_edit,
+        );
+        y += 40.0;
+        // 评分细则（未填 warn）
+        let rubric_filled = !st.rubric_input.trim().is_empty();
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "评分细则 rubric.scoring_points",
+            true,
+            rubric_filled,
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.rubric_input,
+            "未填 · 提交时会拦（服务端必填口径）",
+            12.0,
+            can_edit,
+        );
+        if !rubric_filled {
+            text(
+                &p,
+                c.pt(ix + 2.0, y + 39.0),
+                Align2::LEFT_CENTER,
+                "未填 · 提交时会拦（422 INGEST_PAYLOAD_INCOMPLETE）",
+                c.px(10.5),
+                WARN,
+            );
+            y += 64.0;
+        } else {
+            y += 40.0;
+        }
+        // 知识点 / 题型 / 思考方式 / 素养
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "知识点 / 题型 / 思考方式 / 素养",
+            false,
+            true,
+            "",
+        );
+        y += 16.0;
+        let mut cx = ix;
+        for (i, tag) in demo::PROOF_TAGS.iter().enumerate() {
+            let gold = i < 2;
+            let (fg, bg) = if gold {
+                (GOLD, with_alpha(GOLD, 22))
+            } else {
+                (MUTED, with_alpha(PANEL2, 200))
+            };
+            cx += kit::pill_at(
+                &p,
+                c,
+                cx,
+                y + 9.0,
+                tag,
+                fg,
+                bg,
+                Some(with_alpha(fg, 110)),
+                10.5,
+            ) + 5.0;
+        }
+        let _ = kit::pill_at(
+            &p,
+            c,
+            cx,
+            y + 9.0,
+            "＋",
+            MUTED,
+            with_alpha(PANEL2, 200),
+            Some(LINE),
+            10.5,
+        );
+        y += 30.0;
+        // 难度 + 归属
+        let half = (iw - 10.0) * 0.5;
+        field_label(&p, c, ix, y, "难度 difficulty", false, true, "");
+        field_label(
+            &p,
+            c,
+            ix + half + 10.0,
+            y,
+            "归属 ownership",
+            false,
+            true,
+            "",
+        );
+        y += 14.0;
+        let mut diff_txt = "basic · 基础".to_string();
+        let mut own_txt = "local · 本地".to_string();
+        let _ = kit::text_field(ui, c, ix, y, half, 30.0, &mut diff_txt, "", 12.0, false);
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix + half + 10.0,
+            y,
+            half,
+            30.0,
+            &mut own_txt,
+            "",
+            12.0,
+            false,
+        );
+        y += 40.0;
+        // 出处签
+        field_label(&p, c, ix, y, "出处签 sources", false, true, "");
+        y += 15.0;
+        let sw = kit::pill_at(
+            &p,
+            c,
+            ix,
+            y + 9.0,
+            "A 级 · 自编示例 · 定位：第 2 页 / 题 2",
+            SKY,
+            with_alpha(SKY, 20),
+            Some(with_alpha(SKY, 90)),
+            10.5,
+        );
+        let _ = kit::pill_at(
+            &p,
+            c,
+            ix + sw + 5.0,
+            y + 9.0,
+            "＋",
+            MUTED,
+            with_alpha(PANEL2, 200),
+            Some(LINE),
+            10.5,
+        );
+        y += 28.0;
+        // 状态（只读）
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "状态 status",
+            false,
+            true,
+            "只读 · 状态只能经把关台流转（PATCH 传 status 一律 422）",
+        );
+        y += 14.0;
+        let mut sv = state_now.status_value().to_string();
+        let _ = kit::text_field(ui, c, ix, y, iw, 30.0, &mut sv, "", 12.0, false);
+        let _ = (can_edit, INK2, INK, LINE);
+    });
+
+    // ---------- 右栏：校验提示 ----------
+    let rubric_filled = !st.rubric_input.trim().is_empty();
+    let can_submit = st.proof_can_submit();
+    kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL3_X, BODY_Y, COL3_W, BODY_H), 15.0);
+        let ix = COL3_X + 14.0;
+        let iw = COL3_W - 28.0;
+        kit::section(&p, c, ix, BODY_Y + 24.0, iw, "校验提示", "两组分开");
+        let mut y = BODY_Y + 44.0;
+        kit::klabel(&p, c, ix, y, "服务端会拦（现状已有）");
+        y += 12.0;
+        for (title, desc, danger) in demo::PROOF_SERVER_CHECKS {
+            let dotc = if danger { DANGER } else { WARN };
+            widgets::dot_label(&p, c.pt(ix + 4.0, y + 10.0), dotc, "", c.px(10.5), dotc);
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 10.0),
+                Align2::LEFT_CENTER,
+                title,
+                c.px(12.0),
+                INK,
+            );
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 26.0),
+                Align2::LEFT_CENTER,
+                desc,
+                c.px(10.5),
+                MUTED,
+            );
+            y += 40.0;
+        }
+        y += 4.0;
+        kit::klabel(&p, c, ix, y, "本地预检（概念扩展，服务端尚无）");
+        y += 12.0;
+        for (title, desc) in demo::PROOF_LOCAL_CHECKS {
+            widgets::dot_label(&p, c.pt(ix + 4.0, y + 10.0), SKY, "", c.px(10.5), SKY);
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 10.0),
+                Align2::LEFT_CENTER,
+                title,
+                c.px(12.0),
+                INK,
+            );
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 26.0),
+                Align2::LEFT_CENTER,
+                desc,
+                c.px(10.5),
+                MUTED,
+            );
+            y += 38.0;
+        }
+        y += 6.0;
+        // 提交前不完整字段提示
+        let (msg, kind) = if rubric_filled {
+            ("必填字段齐全 · 可提交审核", NoteKind::Ok)
+        } else {
+            ("提交前不完整字段：rubric.scoring_points", NoteKind::Warn)
+        };
+        let nh = kit::note_h(&p, c, msg, iw, 11.0).max(30.0);
+        kit::note_line(&p, c, ix, y, iw, nh, msg, kind, 11.0);
+        y += nh + 12.0;
+        // 按钮
+        let bw = (iw - 8.0) * 0.5;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            y,
+            bw,
+            32.0,
+            "保存校对",
+            ButtonKind::Ghost,
+            reduce,
+            can_edit,
+        ) {
+            st.save_proof();
+        }
+        if kit::btn(
+            ui,
+            c,
+            ix + bw + 8.0,
+            y,
+            bw,
+            32.0,
+            "丢弃条目",
+            ButtonKind::Danger,
+            reduce,
+            can_edit,
+        ) {
+            st.discard_item();
+        }
+        y += 40.0;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            34.0,
+            "提交审核",
+            ButtonKind::Primary,
+            reduce,
+            can_submit,
+        ) {
+            st.submit_proof();
+        }
+        y += 44.0;
+        let why = match state_now {
+            ItemState::Locked => {
+                "条目已提交审核 · 锁定只读（409 INGEST_ITEM_LOCKED）：状态只能经把关台流转。"
+            }
+            ItemState::Discarded => "条目已丢弃 · 不可改不可提交（409 INGEST_ITEM_DISCARDED）。",
+            _ if !st.server_connected => "未连接服务端 · 仅本地编辑；提交审核需连接服务端。",
+            _ => {
+                "提交后单事务建草稿题 → pending_review（version=2）→ 写审计 → 条目锁定。需另一位管理员审核。"
+            }
+        };
+        let why_col = if state_now == ItemState::Locked || state_now == ItemState::Discarded {
+            WARN
+        } else {
+            DIM
+        };
+        kit::para(&p, c, ix, y, iw, why, 10.5, why_col, 16.5);
+        let _ = (OK, Page::Proofread, with_alpha(GOLD, 10));
+    });
+}
+
+/// 字段标签：名称 + 必填标记 + 完成圆点 + 可选 hint。
+#[allow(clippy::too_many_arguments)]
+fn field_label(
+    p: &egui::Painter,
+    c: &Canvas,
+    x: f32,
+    y: f32,
+    label: &str,
+    required: bool,
+    done: bool,
+    hint: &str,
+) {
+    let r = text(p, c.pt(x, y), Align2::LEFT_CENTER, label, c.px(12.0), MUTED);
+    let mut cx = (r.right() - c.origin.x) / c.scale + 6.0;
+    if required {
+        text(
+            p,
+            c.pt(cx, y),
+            Align2::LEFT_CENTER,
+            "必填",
+            c.px(10.5),
+            WARN,
+        );
+        cx += kit::est_w("必填", 10.5) + 6.0;
+    }
+    // 完成圆点：未完成 = warn 实心；已完成 = 空心细圈
+    if done {
+        p.circle_stroke(
+            c.pt(cx + 3.0, y),
+            c.px(3.0),
+            Stroke::new(c.px(1.0), with_alpha(DIM, 200)),
+        );
+    } else {
+        p.circle_filled(c.pt(cx + 3.0, y), c.px(3.0), WARN);
+    }
+    if !hint.is_empty() {
+        text(
+            p,
+            c.pt(cx + 12.0, y),
+            Align2::LEFT_CENTER,
+            hint,
+            c.px(10.5),
+            DIM,
+        );
+    }
+    let _ = (INK, OK, Color32::TRANSPARENT);
+}

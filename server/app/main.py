@@ -25,6 +25,11 @@ from app.api import (
     sources_router,
     teaching_paths_router,
 )
+from app.api.s3_ai import router as s3_ai_router
+from app.api.s3_content import router as s3_content_router
+from app.api.s3_d import router as s3_d_router
+from app.api.s3_notes import router as s3_notes_router
+from app.api.s3_ops import router as s3_ops_router
 from app.config import Settings, load_settings
 from app.errors import AppError
 
@@ -223,6 +228,12 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix=API_V1_PREFIX)
     application.include_router(ingest_router, prefix=API_V1_PREFIX)
     application.include_router(teaching_paths_router, prefix=API_V1_PREFIX)
+    # S3（2026-12-31）：服务端补齐模块（严格导入；缺模块/导入失败直接暴露，不再容错跳过）。
+    application.include_router(s3_content_router, prefix=API_V1_PREFIX)
+    application.include_router(s3_notes_router, prefix=API_V1_PREFIX)
+    application.include_router(s3_ai_router, prefix=API_V1_PREFIX)
+    application.include_router(s3_ops_router, prefix=API_V1_PREFIX)
+    application.include_router(s3_d_router, prefix=API_V1_PREFIX)
     application.add_exception_handler(AppError, _app_exception_handler)
     application.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     application.add_exception_handler(RequestValidationError, _validation_exception_handler)

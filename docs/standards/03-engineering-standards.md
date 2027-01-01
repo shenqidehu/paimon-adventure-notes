@@ -5,8 +5,9 @@
 | 模块 | 语言/框架 | 说明 |
 | --- | --- | --- |
 | Windows 服务端 `server/` | Python + FastAPI + SQLite（WAL） | 已实现（S1 第一周 D1～D7：FastAPI 应用、SQLite WAL 与迁移 0001～0003、12 个 JSON Schema + OpenAPI 骨架、35 个 HTTP 操作、2533 passed；第二周待开工） |
-| Windows 桌面壳 `desktop/` | Tauri 2 + Vue 3 | 后续；S3 起 |
-| Android `android/` | Kotlin + Jetpack Compose | 后续；S3 起；minSdk 26+ |
+| Windows 桌面壳 `desktop/` | **Rust + egui/eframe（自研 UI，原生 exe；无 Tauri/WebView2/Vue/TS/pywebview）** | 2026-12-31 用户指示改；后续；S3 起；`cargo build --release` |
+| Android `android/` | **Rust + egui/eframe（OpenGL ES + NativeActivity，自研 UI；无 Java/Kotlin/Gradle；APK 无 classes.dex）** | 2026-12-31 用户指示改；后续；S3 起；minSdk 26+ / targetSdk 36；`cargo-ndk` + `aapt2` + `zipalign` + 纯 Rust `apksigner` |
+| 客户端共享层 `clients/` | **Rust（`q1-core`/`q1-ui`/`q1-app`）** | S3 起；`android/`、`desktop/` 共用核心/UI 基元；不写平台专属逻辑进共享层 |
 | 固件 `firmware/` | C++/ESP-IDF 或 Arduino（待 ADR） | 2027-01-25 后开工 |
 | 脚本 `tools/` | Python 3.12 | 研究/运维脚本 |
 

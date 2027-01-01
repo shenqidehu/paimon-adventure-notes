@@ -2,12 +2,12 @@
 
 模型严格对应任务卡 TASK-S1-D6-01 的口径，所有模型 ``extra="forbid"`` 拒绝未知字段：
 
-- :class:`ReviewTargetType`：5 类可审核目标（``source``/``knowledge_node``/``question``/
-  ``question_type``/``rubric``），与仓储白名单映射 :data:`app.repositories.reviews.REVIEW_TARGETS`
-  的键一致。
+- :class:`ReviewTargetType`：6 类可审核目标（``source``/``knowledge_node``/``question``/
+  ``question_type``/``rubric``/``new_question_type``），与仓储白名单映射
+  :data:`app.repositories.reviews.REVIEW_TARGETS` 的键一致。
 - :class:`ReviewDecision`：审核决定（``approved``/``approved_with_changes``/``rejected``）。
 - :class:`ReviewStatus`：审核状态（6 项，与各实体表 ``status`` CHECK 一致）。
-- :class:`AuditTargetType` / :class:`AuditDecision`：审计查询过滤可用的 13 项对象类型与
+- :class:`AuditTargetType` / :class:`AuditDecision`：审计查询过滤可用的 14 项对象类型与
   8 项结论枚举，与 ``shared/schemas/audit_log.schema.json`` 一致。
 - :class:`AuditLogOut`：11 个字段与 ``audit_log.schema.json`` 一一对应；``created_at`` 使用
   :data:`app.schemas.sources.DateTimeUTC`，输出 UTC ISO 8601 毫秒字符串（以 ``+00:00`` 结尾）。
@@ -29,13 +29,14 @@ REVIEW_COMMENT_MAX_LENGTH: int = 2000
 
 
 class ReviewTargetType(StrEnum):
-    """可审核目标类型（5 项，白名单；其余目标类型由把关台拒绝为 422）。"""
+    """可审核目标类型（6 项，白名单；其余目标类型由把关台拒绝为 422）。"""
 
     SOURCE = "source"
     KNOWLEDGE_NODE = "knowledge_node"
     QUESTION = "question"
     QUESTION_TYPE = "question_type"
     RUBRIC = "rubric"
+    NEW_QUESTION_TYPE = "new_question_type"
 
 
 class ReviewDecision(StrEnum):
@@ -58,7 +59,7 @@ class ReviewStatus(StrEnum):
 
 
 class AuditTargetType(StrEnum):
-    """审计记录可过滤的对象类型（13 项，与 ``audit_log.schema.json`` 一致）。"""
+    """审计记录可过滤的对象类型（14 项，与 ``audit_log.schema.json`` 一致）。"""
 
     SOURCE = "source"
     KNOWLEDGE_NODE = "knowledge_node"
@@ -72,6 +73,7 @@ class AuditTargetType(StrEnum):
     PROMPT_VERSION = "prompt_version"
     MEMORY_ITEM = "memory_item"
     AI_BASELINE_PACKAGE = "ai_baseline_package"
+    NEW_QUESTION_TYPE = "new_question_type"
     OTHER = "other"
 
 
@@ -109,7 +111,7 @@ class AuditLogOut(_StrictModel):
     """审计记录响应模型：11 个字段与 ``audit_log.schema.json`` 一一对应。
 
     ``target_type``/``action``/``decision`` 以字符串承载（契约枚举由数据库 CHECK 与写入
-    路径保证）；这样审计查询可读回 13 类对象类型与 8 项结论中的任意历史记录。
+    路径保证）；这样审计查询可读回 14 类对象类型与 8 项结论中的任意历史记录。
     """
 
     id: str
@@ -143,13 +145,22 @@ class AuditLogListOut(_StrictModel):
 
 
 class PendingItemOut(_StrictModel):
-    """待审列表中的一项（各可审核实体的精简视图）。"""
+    """待审列表中的一项（各可审核实体的精简视图）。
+
+    默认响应只含 5 个既有字段：``target_type``/``target_id``/``status``/``version``/
+    ``updated_at``。只有请求 ``GET /reviews/pending?include_meta=true`` 时才附带 S3 新增的
+    可选摘要字段 ``title``/``summary``（可能为 null，取决于实体内容是否可提取）；未请求时
+    这两个键不出现在 JSON 中（路由使用 ``response_model_exclude_unset=True``），因此既有
+    客户端与既有测试看到的响应结构完全不变。
+    """
 
     target_type: ReviewTargetType
     target_id: str
     status: ReviewStatus
     version: int
     updated_at: DateTimeUTC
+    title: str | None = None
+    summary: str | None = None
 
 
 class PendingListOut(_StrictModel):

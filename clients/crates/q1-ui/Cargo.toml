@@ -1,0 +1,11 @@
+[package]
+name = "q1-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+egui = { workspace = true }

@@ -12,7 +12,7 @@
     POST /reviews/{target_type}/{target_id}/withdraw  200  撤回（提交者本人或 admin）
     GET  /reviews/audit-logs                          200  审计记录列表（过滤 + 游标分页）
     GET  /reviews/audit-logs/{log_id}                 200 / 404
-    GET  /reviews/pending                             200  待审列表（可选 target_type + 游标分页）
+    GET  /reviews/pending                             200  待审列表（可选类型/摘要，见下）
 
 状态机：``submit`` 为 ``draft|rejected|archived`` → ``pending_review``；``decide`` 为
 ``pending_review`` → ``approved|approved_with_changes|rejected``；``archive`` 为
@@ -57,7 +57,7 @@ _AUDIT_LOG_NOT_FOUND_MESSAGE = "Audit log not found"
 def list_audit_logs(
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     target_type: Annotated[
-        AuditTargetType | None, Query(description="按对象类型过滤（13 项枚举）")
+        AuditTargetType | None, Query(description="按对象类型过滤（14 项枚举）")
     ] = None,
     target_id: Annotated[str | None, Query(description="按对象 ID 精确过滤")] = None,
     action: Annotated[str | None, Query(description="按动作精确过滤（自由字符串）")] = None,
@@ -67,7 +67,7 @@ def list_audit_logs(
 ) -> AuditLogListOut:
     """按过滤条件列出审计记录：``id`` 升序、游标分页（``limit`` 默认 50，范围 1..200）。
 
-    ``target_type``（13 项）、``decision``（8 项）与越界 ``limit`` 非法时由请求校验返回
+    ``target_type``（14 项）、``decision``（8 项）与越界 ``limit`` 非法时由请求校验返回
     422 ``VALIDATION_ERROR``；``action`` 为自由字符串精确过滤；多个过滤条件同时给出时取
     交集。``cursor`` 为上一页返回的 ``next_cursor``（上一页最后一条的 ``id``）。
     """
@@ -98,27 +98,43 @@ def get_audit_log(
     return AuditLogOut.model_validate(row)
 
 
-@router.get("/reviews/pending", response_model=PendingListOut, summary="待审列表")
+@router.get(
+    "/reviews/pending",
+    response_model=PendingListOut,
+    response_model_exclude_unset=True,
+    summary="待审列表",
+)
 def list_pending(
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     target_type: Annotated[
         str | None,
-        Query(description="按对象类型过滤（可选 5 类可审核对象，见路由说明）"),
+        Query(description="按对象类型过滤（可选 6 类可审核对象，见路由说明）"),
     ] = None,
     limit: Annotated[int, Query(ge=1, le=200, description="每页条数（1..200，默认 50）")] = 50,
     cursor: Annotated[str | None, Query(description="上一页返回的 next_cursor")] = None,
+    include_meta: Annotated[
+        bool,
+        Query(description="是否附加 title/summary 摘要字段（默认 false，保持旧响应结构）"),
+    ] = False,
 ) -> PendingListOut:
     """列出待审（``pending_review``）目标；读路由不要求身份（不读取 ``Authorization``）。
 
     - 给定 ``target_type``：只查该表，按 ``target_id`` 升序；``cursor``/``next_cursor``
       为上一页最后一项的 ``target_id``。非法 ``target_type`` → 422
       ``INVALID_REVIEW_TARGET_TYPE``（``details={"field": "target_type"}``）。
-    - 未给定 ``target_type``：合并 5 张可审核表，按 ``(target_type, target_id)`` 字典序
+    - 未给定 ``target_type``：合并 6 张可审核表，按 ``(target_type, target_id)`` 字典序
       升序；``cursor``/``next_cursor`` 为不透明字符串（base64url(JSON)），非法游标 → 422
       ``VALIDATION_ERROR``。
     - 越界 ``limit`` → 422 ``VALIDATION_ERROR``。
+
+    - S3 摘要：``include_meta=true`` 时每一项额外返回 ``title``/``summary``（可为 null，
+      从对应实体只读提取并截断，供批阅台待审列表显示）；默认 ``false`` 时响应项仍只有
+      5 个既有字段（``response_model_exclude_unset`` 不输出未设置的摘要字段），保持向后
+      兼容。摘要字段不影响排序、游标分页、``version`` 或任何数据库内容。
     """
-    rows, next_cursor = repo.list_pending(db, target_type, limit=limit, cursor=cursor)
+    rows, next_cursor = repo.list_pending(
+        db, target_type, limit=limit, cursor=cursor, include_meta=include_meta
+    )
     return PendingListOut(
         items=[PendingItemOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,

@@ -34,12 +34,17 @@ from app.backup import (
     restore_backup,
     verify_backup,
 )
-from app.db import apply_migrations, connect
+from app.db import apply_migrations, connect, load_migrations
 from app.storage import ContentAddressedStore
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CLI = REPO_ROOT / "tools" / "backup_restore.py"
 NOW = "2026-12-29T00:00:00+00:00"
+
+
+def _all_migration_versions() -> list[int]:
+    """当前完整迁移注册表的版本号（S3 起迁移不再止于 0004；备份/演练基于全量库）。"""
+    return [migration.version for migration in load_migrations()]
 
 
 # ---------------------------------------------------------------------------
@@ -54,7 +59,7 @@ def _make_source(root: Path, *, keep_open: bool = False) -> dict[str, Any]:
     files_dir = base / "files"
     conn = connect(db_path)
     try:
-        assert apply_migrations(conn) == [1, 2, 3, 4]
+        assert apply_migrations(conn) == _all_migration_versions()
         store = ContentAddressedStore(files_dir)
         blob_a = b"self-made-blob-A"
         blob_b = b"self-made-blob-B-" + bytes(range(32))
@@ -255,7 +260,7 @@ def test_backup_verify_restore_roundtrip(tmp_path: Path, pack: dict[str, Any]) -
     assert manifest["db"]["file"] == "q1.db"
     assert manifest["db"]["size_bytes"] > 0
     assert len(manifest["db"]["sha256"]) == 64
-    assert manifest["db"]["schema_migrations"] == [1, 2, 3, 4]
+    assert manifest["db"]["schema_migrations"] == _all_migration_versions()
     assert [item["sha256"] for item in manifest["files"]] == sorted([pack["sha_a"], pack["sha_b"]])
     assert {item["sha256"]: item["size_bytes"] for item in manifest["files"]} == {
         pack["sha_a"]: len(pack["blob_a"]),
@@ -306,12 +311,7 @@ def test_backup_verify_restore_roundtrip(tmp_path: Path, pack: dict[str, Any]) -
         ]
         assert conn.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
-        ).fetchall() == [
-            (1,),
-            (2,),
-            (3,),
-            (4,),
-        ]
+        ).fetchall() == [(version,) for version in _all_migration_versions()]
     finally:
         conn.close()
 
@@ -361,7 +361,7 @@ def test_backup_without_files_dir_or_blobs(tmp_path: Path) -> None:
     db_path = tmp_path / "nofiles" / "q1.db"
     conn = connect(db_path)
     try:
-        assert apply_migrations(conn) == [1, 2, 3, 4]
+        assert apply_migrations(conn) == _all_migration_versions()
         conn.execute(
             "INSERT INTO sources (id, level, source_type, name, entered_by, usage_scope, "
             "created_at, updated_at) "
@@ -710,7 +710,7 @@ def test_restore_target_exists_and_force_replaces(tmp_path: Path, pack: dict[str
     target_files = target_root / "files"
     conn = connect(target_db)
     try:
-        assert apply_migrations(conn) == [1, 2, 3, 4]
+        assert apply_migrations(conn) == _all_migration_versions()
         conn.execute(
             "INSERT INTO sources (id, level, source_type, name, entered_by, usage_scope, "
             "created_at, updated_at) "
@@ -928,7 +928,7 @@ def test_drill_backup_ok_and_source_unchanged(tmp_path: Path) -> None:
         checks = report["checks"]
         assert checks["integrity_check"] == "ok"
         assert checks["foreign_key_check"] == "ok"
-        assert checks["schema_migrations"] == [1, 2, 3, 4]
+        assert checks["schema_migrations"] == _all_migration_versions()
         assert checks["counts_match_source"] is True
         assert checks["counts_match_manifest"] is True
         assert checks["db_sha256_matches_manifest"] is True

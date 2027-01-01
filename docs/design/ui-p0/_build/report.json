@@ -1,0 +1,312 @@
+{
+ "at": "2026-12-31T04:21:28.825Z",
+ "browser": "Edg/159.0.4402.78",
+ "pages": [
+  {
+   "id": "mobile-m01",
+   "file": "mobile-m01.html",
+   "png": "mobile-m01.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 304540,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m02",
+   "file": "mobile-m02.html",
+   "png": "mobile-m02.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 382512,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m03",
+   "file": "mobile-m03.html",
+   "png": "mobile-m03.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 545508,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m04",
+   "file": "mobile-m04.html",
+   "png": "mobile-m04.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 240311,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m05",
+   "file": "mobile-m05.html",
+   "png": "mobile-m05.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 208748,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m06",
+   "file": "mobile-m06.html",
+   "png": "mobile-m06.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 385502,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m07",
+   "file": "mobile-m07.html",
+   "png": "mobile-m07.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 419863,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m08",
+   "file": "mobile-m08.html",
+   "png": "mobile-m08.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 200779,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "mobile-m09",
+   "file": "mobile-m09.html",
+   "png": "mobile-m09.png",
+   "logical": "390x844",
+   "scale": 2,
+   "bytes": 135114,
+   "check": {
+    "vw": 390,
+    "vh": 844,
+    "docScrollW": 390,
+    "docScrollH": 844,
+    "bodyScrollW": 390,
+    "bodyScrollH": 844,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d01",
+   "file": "desktop-d01.html",
+   "png": "desktop-d01.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 789507,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d02",
+   "file": "desktop-d02.html",
+   "png": "desktop-d02.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 739580,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d03",
+   "file": "desktop-d03.html",
+   "png": "desktop-d03.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 673442,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d04",
+   "file": "desktop-d04.html",
+   "png": "desktop-d04.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 565073,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d05",
+   "file": "desktop-d05.html",
+   "png": "desktop-d05.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 661750,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d06",
+   "file": "desktop-d06.html",
+   "png": "desktop-d06.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 713776,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d07",
+   "file": "desktop-d07.html",
+   "png": "desktop-d07.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 748328,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  },
+  {
+   "id": "desktop-d08",
+   "file": "desktop-d08.html",
+   "png": "desktop-d08.png",
+   "logical": "1440x900",
+   "scale": 2,
+   "bytes": 690444,
+   "check": {
+    "vw": 1440,
+    "vh": 900,
+    "docScrollW": 1440,
+    "docScrollH": 900,
+    "bodyScrollW": 1440,
+    "bodyScrollH": 900,
+    "overflow": [],
+    "clipped": []
+   }
+  }
+ ]
+}

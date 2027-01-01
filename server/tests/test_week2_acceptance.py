@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import apply_migrations, connect, rollback_last
+from app.db import apply_migrations, connect, load_migrations, rollback_last
 from app.main import create_app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -155,20 +155,24 @@ def _error_code(resp: Any) -> str:
 
 
 def test_week2_migration_0004_roundtrip(tmp_path: Path) -> None:
-    """默认注册表 0001→0004：6 张新表出现；回滚 0004 只删新表；重放成功。"""
+    """S2 周验收（历史子集 0001→0004）：6 张新表出现；回滚 0004 只删新表；重放成功。
+
+    S3 起默认注册表新增 0005+ 迁移；本历史验收固定为当时的 0001～0004 子集。
+    """
     conn = connect(tmp_path / "week2-migrations.db")
+    legacy = [migration for migration in load_migrations() if migration.version <= 4]
     try:
-        assert apply_migrations(conn) == [1, 2, 3, 4]
+        assert apply_migrations(conn, migrations=legacy) == [1, 2, 3, 4]
         assert WEEK2_TABLES <= _tables(tmp_path / "week2-migrations.db")
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert apply_migrations(conn) == []
+        assert apply_migrations(conn, migrations=legacy) == []
 
-        assert rollback_last(conn) == 4
+        assert rollback_last(conn, migrations=legacy) == 4
         after = _tables(tmp_path / "week2-migrations.db")
         assert not (WEEK2_TABLES & after)
         assert {"questions", "sources", "knowledge_nodes", "jobs", "users", "sessions"} <= after
 
-        assert apply_migrations(conn) == [4]
+        assert apply_migrations(conn, migrations=legacy) == [4]
         assert WEEK2_TABLES <= _tables(tmp_path / "week2-migrations.db")
     finally:
         conn.close()

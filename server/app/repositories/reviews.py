@@ -4,7 +4,7 @@
 
 设计要点
 --------
-- **目标表白名单**：:data:`REVIEW_TARGETS` 把 5 类可审核目标映射到硬编码表名
+- **目标表白名单**：:data:`REVIEW_TARGETS` 把 6 类可审核目标映射到硬编码表名
   （``source``→``sources``、``knowledge_node``→``knowledge_nodes``、``question``→
   ``questions``、``question_type``→``question_types``、``rubric``→``rubrics``）。
   SQL 中的表名只来自该映射；所有值一律通过 ``?`` 参数绑定；未知 ``target_type`` 抛
@@ -78,12 +78,14 @@ from app.errors import (
 from app.repositories.sources import now_utc_iso
 
 #: 可审核目标类型 → 表名（硬编码白名单；SQL 表名只来自此映射）。
+#: 共 6 类：5 个既有内容实体 + S3-D 新题型落库（``new_question_type``）。
 REVIEW_TARGETS: dict[str, str] = {
     "source": "sources",
     "knowledge_node": "knowledge_nodes",
     "question": "questions",
     "question_type": "question_types",
     "rubric": "rubrics",
+    "new_question_type": "new_question_types",
 }
 
 #: ``audit_logs`` 表的全部列（11 列，顺序与 ``0002_business_core.up.sql`` 一致）。
@@ -101,7 +103,7 @@ AUDIT_COLUMNS: tuple[str, ...] = (
     "created_at",
 )
 
-#: ``audit_logs.target_type`` 的 13 项枚举（与 ``audit_log.schema.json`` 一致）。
+#: ``audit_logs.target_type`` 的 14 项枚举（与 ``audit_log.schema.json`` 一致）。
 AUDIT_TARGET_TYPES: tuple[str, ...] = (
     "source",
     "knowledge_node",
@@ -115,6 +117,7 @@ AUDIT_TARGET_TYPES: tuple[str, ...] = (
     "prompt_version",
     "memory_item",
     "ai_baseline_package",
+    "new_question_type",
     "other",
 )
 
@@ -229,7 +232,7 @@ def get_target(
 
     表名只来自 :data:`REVIEW_TARGETS` 白名单映射，``target_id`` 参数化绑定。未知
     ``target_type`` 抛 422 ``INVALID_REVIEW_TARGET_TYPE``。``source`` 的 ``version`` 为
-    审计链维护的整数审核版本号（不读取其 TEXT 版次字符串列）；其余 4 表读取表内整数
+    审计链维护的整数审核版本号（不读取其 TEXT 版次字符串列）；其余 5 表读取表内整数
     ``version``。
     """
     table = _table_for(target_type)
@@ -595,26 +598,194 @@ def _decode_pending_cursor(cursor: str) -> tuple[str, str]:
     return target_type, target_id
 
 
+#: 待审摘要 ``title`` 的最大字符数（超出截断并追加省略号）。
+_PENDING_TITLE_MAX_LENGTH = 80
+#: 待审摘要 ``summary`` 的最大字符数（超出截断并追加省略号）。
+_PENDING_SUMMARY_MAX_LENGTH = 200
+
+
+def _collapse_pending_text(value: object, max_length: int) -> str | None:
+    """把待审摘要源文本折叠空白并截断到 ``max_length``；非字符串或空白返回 None。"""
+    if not isinstance(value, str):
+        return None
+    normalized = " ".join(value.split())
+    if not normalized:
+        return None
+    if len(normalized) <= max_length:
+        return normalized
+    return normalized[: max_length - 1].rstrip() + "…"
+
+
+def _decode_pending_json(raw: object) -> object:
+    """把 JSON 文本列解析为 Python 对象；非文本原样返回，坏 JSON 返回 None。"""
+    if not isinstance(raw, str):
+        return raw
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def _attach_pending_meta(conn: sqlite3.Connection, items: list[dict[str, object]]) -> None:
+    """为待审列表项只读附加 ``title``/``summary``（原地写入字典，不写库）。
+
+    按 ``target_type`` 分组后用参数化 ``IN (...)`` 批量读取对应实体的标题/摘要来源；
+    表名与列名只来自本模块硬编码分支，值一律通过 ``?`` 绑定。各类型摘要来源：
+
+    - ``source``：``title=name``，``summary="{level} 级 · {source_type}"``。
+    - ``knowledge_node``：``title=name``，``summary=description.concept``。
+    - ``question``：``title``/``summary`` 均取 ``stem.text``（分别截断到 80/200 字符）。
+    - ``question_type``：``title=name``，``summary`` 依次尝试
+      ``similarity_points.stem_structure`` → ``question_signals[0]`` → ``thinking_methods`` 拼接。
+    - ``rubric``：``title="评分细则 · {question_id}"``（无绑定为“通用评分细则”），
+      ``summary="{n} 个采分点 · 总分 {total_points:g} · {第一个采分点描述}"``。
+
+    读取不到的项或无法提取的字段为 ``None``；摘要文本只做空白折叠与截断，不改原表数据。
+    """
+    if not items:
+        return
+    grouped: dict[str, list[str]] = {}
+    for item in items:
+        grouped.setdefault(str(item["target_type"]), []).append(str(item["target_id"]))
+    meta: dict[tuple[str, str], tuple[str | None, str | None]] = {}
+    for target_type_name, ids in grouped.items():
+        placeholders = ", ".join("?" for _ in ids)
+        if target_type_name == "source":
+            rows = conn.execute(
+                f"SELECT id, name, level, source_type FROM sources WHERE id IN ({placeholders})",
+                ids,
+            ).fetchall()
+            for row in rows:
+                title = _collapse_pending_text(row["name"], _PENDING_TITLE_MAX_LENGTH)
+                summary = _collapse_pending_text(
+                    f"{row['level']} 级 · {row['source_type']}", _PENDING_SUMMARY_MAX_LENGTH
+                )
+                meta[("source", str(row["id"]))] = (title, summary)
+        elif target_type_name == "knowledge_node":
+            rows = conn.execute(
+                f"SELECT id, name, description FROM knowledge_nodes WHERE id IN ({placeholders})",
+                ids,
+            ).fetchall()
+            for row in rows:
+                description = _decode_pending_json(row["description"])
+                concept = description.get("concept") if isinstance(description, dict) else None
+                title = _collapse_pending_text(row["name"], _PENDING_TITLE_MAX_LENGTH)
+                summary = _collapse_pending_text(concept, _PENDING_SUMMARY_MAX_LENGTH)
+                meta[("knowledge_node", str(row["id"]))] = (title, summary)
+        elif target_type_name == "question":
+            rows = conn.execute(
+                f"SELECT id, stem FROM questions WHERE id IN ({placeholders})", ids
+            ).fetchall()
+            for row in rows:
+                stem = _decode_pending_json(row["stem"])
+                text = stem.get("text") if isinstance(stem, dict) else None
+                meta[("question", str(row["id"]))] = (
+                    _collapse_pending_text(text, _PENDING_TITLE_MAX_LENGTH),
+                    _collapse_pending_text(text, _PENDING_SUMMARY_MAX_LENGTH),
+                )
+        elif target_type_name == "question_type":
+            rows = conn.execute(
+                "SELECT id, name, thinking_methods, question_signals, similarity_points "
+                f"FROM question_types WHERE id IN ({placeholders})",
+                ids,
+            ).fetchall()
+            for row in rows:
+                summary = None
+                similarity = _decode_pending_json(row["similarity_points"])
+                if isinstance(similarity, dict):
+                    summary = _collapse_pending_text(
+                        similarity.get("stem_structure"), _PENDING_SUMMARY_MAX_LENGTH
+                    )
+                if summary is None:
+                    signals = _decode_pending_json(row["question_signals"])
+                    if isinstance(signals, list) and signals:
+                        summary = _collapse_pending_text(signals[0], _PENDING_SUMMARY_MAX_LENGTH)
+                if summary is None:
+                    methods = _decode_pending_json(row["thinking_methods"])
+                    if isinstance(methods, list):
+                        joined = " · ".join(method for method in methods if isinstance(method, str))
+                        summary = _collapse_pending_text(joined, _PENDING_SUMMARY_MAX_LENGTH)
+                meta[("question_type", str(row["id"]))] = (
+                    _collapse_pending_text(row["name"], _PENDING_TITLE_MAX_LENGTH),
+                    summary,
+                )
+        elif target_type_name == "rubric":
+            rows = conn.execute(
+                "SELECT id, question_id, scoring_points, total_points FROM rubrics "
+                f"WHERE id IN ({placeholders})",
+                ids,
+            ).fetchall()
+            for row in rows:
+                question_id = row["question_id"]
+                raw_title = (
+                    f"评分细则 · {question_id}"
+                    if isinstance(question_id, str) and question_id
+                    else "通用评分细则"
+                )
+                title = _collapse_pending_text(raw_title, _PENDING_TITLE_MAX_LENGTH)
+                scoring_points = _decode_pending_json(row["scoring_points"])
+                total_points = row["total_points"]
+                has_total = isinstance(total_points, (int, float)) and not isinstance(
+                    total_points, bool
+                )
+                summary = None
+                if isinstance(scoring_points, list):
+                    parts = [f"{len(scoring_points)} 个采分点"]
+                    if has_total:
+                        parts.append(f"总分 {float(total_points):g}")
+                    first = scoring_points[0] if scoring_points else None
+                    if isinstance(first, dict) and isinstance(first.get("description"), str):
+                        parts.append(str(first["description"]))
+                    summary = _collapse_pending_text(" · ".join(parts), _PENDING_SUMMARY_MAX_LENGTH)
+                elif has_total:
+                    summary = _collapse_pending_text(
+                        f"总分 {float(total_points):g}", _PENDING_SUMMARY_MAX_LENGTH
+                    )
+                meta[("rubric", str(row["id"]))] = (title, summary)
+        elif target_type_name == "new_question_type":
+            rows = conn.execute(
+                "SELECT id, title, category, how_to_solve, test_what, new_where "
+                f"FROM new_question_types WHERE id IN ({placeholders})",
+                ids,
+            ).fetchall()
+            for row in rows:
+                title = _collapse_pending_text(row["title"], _PENDING_TITLE_MAX_LENGTH)
+                summary = None
+                for column in ("category", "how_to_solve", "test_what", "new_where"):
+                    summary = _collapse_pending_text(row[column], _PENDING_SUMMARY_MAX_LENGTH)
+                    if summary is not None:
+                        break
+                meta[("new_question_type", str(row["id"]))] = (title, summary)
+    for item in items:
+        key = (str(item["target_type"]), str(item["target_id"]))
+        title, summary = meta.get(key, (None, None))
+        item["title"] = title
+        item["summary"] = summary
+
+
 def list_pending(
     conn: sqlite3.Connection,
     target_type: str | None = None,
     *,
     limit: int,
     cursor: str | None = None,
+    include_meta: bool = False,
 ) -> tuple[list[dict[str, object]], str | None]:
     """列出待审（``status='pending_review'``）的可审核目标，返回 ``(items, next_cursor)``。
 
     - 给定 ``target_type``：只查对应白名单表，按 ``target_id``（即主键 ``id``）升序；
       ``cursor`` 为上一页最后一项的 ``target_id``（空串视为未提供）；``next_cursor`` 为
       本页最后一项的 ``target_id``。
-    - 未给定 ``target_type``：合并 5 张表（表名只来自 :data:`REVIEW_TARGETS`），按
+    - 未给定 ``target_type``：合并全部可审核目标表（表名只来自 :data:`REVIEW_TARGETS`），按
       ``(target_type, target_id)`` 字典序升序；``cursor`` 为不透明字符串
       （:func:`_encode_pending_cursor` 生成的 base64url(JSON)），非法游标抛 422
       ``VALIDATION_ERROR``；``next_cursor`` 同格式，末页为 ``None``。
     - 未知 ``target_type`` 抛 422 ``INVALID_REVIEW_TARGET_TYPE``（``details={"field":
       "target_type"}``）。
 
-    每一项为 ``{"target_type", "target_id", "status", "version", "updated_at"}``。
+    每一项为 ``{"target_type", "target_id", "status", "version", "updated_at"}``；
+    ``include_meta=True`` 时每项额外带 ``title`` 与 ``summary``（S3 待审摘要，可为 None，
+    从对应实体的标题/题干/描述等字段只读提取并按字符数截断；不改变原表数据）。
     """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
@@ -659,9 +830,13 @@ def list_pending(
             for row in rows
         ]
         if len(items) <= limit:
-            return items, None
-        page = items[:limit]
-        return page, str(page[-1]["target_id"])
+            page, next_cursor = items, None
+        else:
+            page = items[:limit]
+            next_cursor = str(page[-1]["target_id"])
+        if include_meta:
+            _attach_pending_meta(conn, page)
+        return page, next_cursor
 
     branches: list[str] = []
     params = []
@@ -703,10 +878,14 @@ def list_pending(
         for row in rows
     ]
     if len(items) <= limit:
-        return items, None
-    page = items[:limit]
-    last = page[-1]
-    return page, _encode_pending_cursor(str(last["target_type"]), str(last["target_id"]))
+        page, next_cursor = items, None
+    else:
+        page = items[:limit]
+        last = page[-1]
+        next_cursor = _encode_pending_cursor(str(last["target_type"]), str(last["target_id"]))
+    if include_meta:
+        _attach_pending_meta(conn, page)
+    return page, next_cursor
 
 
 __all__ = [

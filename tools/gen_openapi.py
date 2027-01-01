@@ -35,16 +35,24 @@ _OPENAPI_METHODS: frozenset[str] = frozenset(
 )
 
 STATIC_DESCRIPTION = (
-    "S1/S2 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types "
-    "公开读接口；与运行时 create_app().openapi() 的 paths × methods 完全一致）。\n"
-    "覆盖 11 组路由共 63 个 HTTP 操作：health/capabilities、sources、"
-    "knowledge-nodes/knowledge-edges、questions、rubrics、question-types、reviews、jobs、auth、"
-    "ingest（assets/figures/ingest）、teaching-paths；接口前缀 /api/v1。\n"
+    "S1/S2/S3 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / "
+    "question-types 读接口；2026-12-31 S3 增补内容草稿写接口、待审摘要、"
+    "教学路径 apply 预览、知识总结卡与个人笔记、备份/恢复 HTTP 与打印基础、"
+    "AI 配置/提示词版本/记忆/项目级基线；S3-D 增补回响四阶、练习会话、批阅台、"
+    "选题单组卷与新题型落库；"
+    "与运行时 create_app().openapi() 的 paths × methods 完全一致）。\n"
+    "覆盖 20 组路由共 154 个 HTTP 操作：health/capabilities（meta）、sources、"
+    "knowledge（知识节点/关系、总结卡与聚合）、questions、rubrics、question-types、"
+    "reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths、"
+    "notes、backups、print、ai（admin/ai、/ai/baseline、/me/memories）、"
+    "echo、practice、grading、selection-sheets、new-question-types；"
+    "接口前缀 /api/v1。\n"
     '统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", '
     '"details": {}}}；请求参数校验失败（422）统一引用 ErrorResponse。\n'
-    "rubrics 与 question-types 仅提供公开只读的列表/详情（id 升序游标分页）；写入由 "
-    "q1-content-v1 内容补全包导入器负责，审核走 /api/v1/reviews/{target_type}/{target_id}/"
-    "submit|decide。\n"
+    "rubrics 与 question-types 在公开只读列表/详情（id 升序游标分页）基础上，"
+    "S3 新增草稿写接口（POST 创建 / PATCH 更新；status 仅经把关台流转）；"
+    "批量导入由 q1-content-v1 内容补全包导入器负责，"
+    "审核走 /api/v1/reviews/{target_type}/{target_id}/submit|decide。\n"
     "自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）"
     "可在显式配置后允许推送主库。\n"
     "本项目为个人非商业开源项目，与原神、米哈游及其关联公司无关。"
@@ -64,11 +72,11 @@ TAGS: list[dict[str, str]] = [
     {"name": "questions", "description": "题库：题目 CRUD、内容哈希去重与变式关系"},
     {
         "name": "rubrics",
-        "description": "评分细则：公开只读列表/详情（过滤 + 游标分页）；审核走把关台",
+        "description": "评分细则：公开读 + 草稿写（POST/PATCH；经把关台；需 Bearer）",
     },
     {
         "name": "question-types",
-        "description": "题型卡：公开只读列表/详情（status 过滤 + 游标分页）；审核走把关台",
+        "description": "题型卡：公开读 + 草稿写（POST/PATCH；经把关台；需 Bearer）",
     },
     {"name": "reviews", "description": "把关台：提交/审核/归档/撤回与审计日志查询"},
     {"name": "jobs", "description": "任务队列：创建、查询、取消与重试"},
@@ -78,6 +86,24 @@ TAGS: list[dict[str, str]] = [
         "description": "录入管线：资产、题目图像、批次/页面/条目、识别、校对与提交",
     },
     {"name": "teaching-paths", "description": "教学路径配置：CRUD 与应用到知识节点"},
+    {"name": "notes", "description": "个人笔记与版本历史（按账号隔离；AI 修改降级草稿）"},
+    {"name": "backups", "description": "本地备份与恢复（仅 admin；备份仅本地；恢复需确认）"},
+    {"name": "print", "description": "打印任务与模板：58mm 热敏/ESC-POS 模拟器、A4 模板、任务幂等"},
+    {
+        "name": "ai",
+        "description": (
+            "服务端 AI 配置（仅 admin；密钥只掩码/环境引用）、提示词版本化、"
+            "记忆（按账号隔离）与项目级基线（只读/红线不可覆盖）"
+        ),
+    },
+    {"name": "echo", "description": "回响：错题四阶重做（加入幂等、推进/回落、按账号隔离）"},
+    {"name": "practice", "description": "练习会话：热身小练/回响/专注（抽题、作答、交卷汇总）"},
+    {"name": "grading", "description": "批阅台：阅笺、逐采分点人工定夺、定稿与回写回响"},
+    {"name": "selection-sheets", "description": "卷轴工坊：选题单、条目与分类成套（组卷只读）"},
+    {
+        "name": "new-question-types",
+        "description": "新题型落库：公开读 + 草稿写（status 经把关台；需 Bearer）",
+    },
 ]
 
 NOT_FOUND_RESPONSE: dict[str, Any] = {

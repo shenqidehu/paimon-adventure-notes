@@ -1,6 +1,6 @@
 # 派蒙的冒险笔记 — 技术路线图 v1.2（含 V3 技术设计与 AI 配置/记忆）
 
-- 状态：accepted（2026-12-24 第二轮补充：服务端 AI 配置、记忆、项目级 AI 基线；2026-12-25 正式开工；2026-12-31 S1 第一周收口，实现现状见 3.1、第 4 节、第 6 节 S1 行与第 10 节；**2026-12-29：S1 三周收口（全量 2894 passed、备份/恢复、静态 OpenAPI 59 操作 + 统一 422、P1 评测骨架、S1 验收报告、S2 准备清单）；用户调整一阶段样板内容为本地已有物理选必一文件（主书/答案册/疑难破/增分测评卷），数学平面向量移出一阶段样板（见 roadmap v1.4）；2026-12-30：S2 样板再缩为物理选必一第一、二章（第三、四章、疑难破、增分测评卷移出 S2），S2 任务卡 TASK-S2-01、内容处理标准格式规范 08**）
+- 状态：accepted（2026-12-24 第二轮补充：服务端 AI 配置、记忆、项目级 AI 基线；2026-12-25 正式开工；2026-12-31 S1 第一周收口，实现现状见 3.1、第 4 节、第 6 节 S1 行与第 10 节；**2026-12-29：S1 三周收口（全量 2894 passed、备份/恢复、静态 OpenAPI 59 操作 + 统一 422、P1 评测骨架、S1 验收报告、S2 准备清单）；用户调整一阶段样板内容为本地已有物理选必一文件（主书/答案册/疑难破/增分测评卷），数学平面向量移出一阶段样板（见 roadmap v1.4）；2026-12-30：S2 样板再缩为物理选必一第一、二章（第三、四章、疑难破、增分测评卷移出 S2），S2 任务卡 TASK-S2-01、内容处理标准格式规范 08；2026-12-31 用户指示：客户端改 Rust 自研，不用 Java 环境、前端不用 Web；3.2/3.3 选型表已重写为 Rust + egui/eframe，原 Kotlin/Jetpack Compose 与 Tauri 2 + Vue 3/pywebview 方案作废；环境与验证见 TASK-S3-01 执行记录；2027-01-01：S3 服务端补齐与 S3-D 闭环（迁移 0006–0010、OpenAPI 105 paths/154 ops）、双端 P0 生产 UI 并接真实 API、S3-V 复核修订通过、图标接入（`assets/icons/`）、全量 pytest 3331 passed；S3 仍 doing，详见 STATUS**）
 - 日期：2026-12-24
 - 负责人：Lead
 - 前版：[tech-roadmap-v1.1.md](tech-roadmap-v1.1.md)（已被本版取代，保留历史）
@@ -9,7 +9,7 @@
 
 ## 0. 一句话
 
-Windows 主机跑 FastAPI + SQLite 本地服务作为双库与任务中心，Android（Kotlin + Compose）与 Windows 控制中心（Tauri 2 + Vue 3）作为前端；AI 只通过可插拔的 OpenAI 兼容接口调用；打印走 HTML→PDF 与 58mm 位图两条管线；先用数学平面向量与物理选必一全册两个样板把“录入→审核→题型卡/知识星图→组卷/回响→批改→回响/行囊”全链路跑通，再扩内容与小功能。
+Windows 主机跑 FastAPI + SQLite 本地服务作为双库与任务中心，Android（**Rust 自研：Rust + egui/eframe + OpenGL ES/NativeActivity，无 Java、无 Web 前端**）与 Windows 控制中心（**Rust 自研：Rust + egui/eframe 原生 exe，无 Tauri/WebView2/Vue/TS**）作为前端；AI 只通过可插拔的 OpenAI 兼容接口调用；打印走 HTML→PDF 与 58mm 位图两条管线；先用数学平面向量与物理选必一全册两个样板把“录入→审核→题型卡/知识星图→组卷/回响→批改→回响/行囊”全链路跑通，再扩内容与小功能。
 
 ## 1. 技术目标与约束
 
@@ -35,7 +35,7 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
         ▲               ▲
         └── 客户端直连所连接的服务端 ──┐
 ┌───────────────────────┐   ┌───────────────────────┐
-│ 电脑客户端（Tauri 2）  │   │ 手机客户端（Compose）  │
+│ 电脑客户端（Rust/egui）│   │ 手机客户端（Rust/egui）│
 │ 本地库 · 本地 API 配置 │   │ 本地库 · 本地 API 配置 │
 │ 问派蒙 AI Agent       │   │ 问派蒙 AI Agent       │
 │ 客户端 Agent（sidecar）│   │ 客户端 Agent（服务）   │
@@ -88,17 +88,18 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 
 | 项 | 选型 | 理由 / 备注 |
 | --- | --- | --- |
-| 语言/UI | Kotlin + Jetpack Compose | 原路线图推荐；相机、文件、后台、BLE 最顺 |
-| 本地库 | Room（SQLite） | 本地档案（无账号）与账号隔离；离线可用；与所连服务端增量同步 |
-| 后台/同步 | WorkManager + 离线操作队列（op log，幂等 operation id）+ 客户端 Agent（前台服务） | 断网排队，联网补传；冲突保留双方并提示；Agent 配对/心跳/任务回执（见 5.8.6） |
-| 网络 | Retrofit/OkHttp + Kotlinx Serialization | 统一 JSON、超时、鉴权拦截器 |
-| 相机/导入 | CameraX + 系统相册/文件选择 | 整页拍照、批量导入 |
-| 图片 | Coil | 缩略图与原图对照 |
-| 设置 | DataStore + Android Keystore | 服务器地址、账户、偏好；本地 API 配置（baseUrl/apiKey/model）密钥加密存储、不上传服务端；问派蒙入口设置 |
-| 打印 | Android 打印框架（A4 PDF）+ 后期 BLE/WiFi 直连便携打印机 | 硬件 2027-01-25 后 |
-| 计时 | 前台服务/本地计时（冒险沙漏） | 离线可用，记录学习时长 |
-| minSdk | 26+（覆盖用户 vivo 手机） | 兼容现有设备 |
-| V3 AI | 客户端本地 AI 运行时（问派蒙） | 未连接/无账号也可用本地 API 配置；已连接可选本地或服务端 AI 配置；流式输出、工具调用白名单、草稿确认 |
+| 语言/UI | **Rust（stable 1.101，edition 2024）+ egui/eframe 0.38（glow/OpenGL ES，android-native-activity）+ 自研 UI** | **2026-12-31 用户指示：客户端改 Rust 自研、不用 Java 环境、前端不用 Web；原 Kotlin + Jetpack Compose 方案作废。** 自研设计系统/组件/布局/页面/路由/状态；不用 Kotlin/Compose/XML/Java，不用 Web/WebView/HTML/CSS/JS；egui 为纯 Rust 绘制/输入基元；与 Windows 共享 `clients/crates/q1-core`、`q1-ui`、`q1-app`；入口 `#[no_mangle] android_main` + NativeActivity，`hasCode=false`、无 classes.dex |
+| 本地库 | `rusqlite`（bundled SQLite）或等价嵌入式库 | 本地档案（无账号）与账号隔离；离线可用；与所连服务端增量同步 |
+| 后台/同步 | Rust 线程 + tokio/自研离线操作队列（op log，幂等 operation id）+ 客户端 Agent（前台服务，后续） | 断网排队，联网补传；冲突保留双方并提示；不引 WorkManager；Agent 配对/心跳/任务回执（见 5.8.6） |
+| 网络 | `reqwest`（rustls-tls）+ `serde`/`serde_json` | 统一 JSON、超时、鉴权拦截器；不依赖 OpenSSL/OkHttp |
+| 相机/导入 | 系统相机 Intent / Camera2 NDK（不依赖 JDK）+ 系统相册/文件选择 | 整页拍照、批量导入；先相册/手工导入，相机真机验证，受阻时用系统 Intent 并记录取舍 |
+| 图片 | 自研解码/缩略图（`image` crate 等） | 缩略图与原图对照 |
+| 设置 | 自研设置文件 + 应用私有目录（0600）；Android Keystore 经 JNI 调系统类（实现时验证） | 服务器地址、账户、偏好；本地 API 配置（baseUrl/apiKey/model）密钥加密存储、不上传服务端、不写日志；问派蒙入口设置 |
+| 打印 | 58mm 热敏位图预览/模拟器自绘 + 打开/分享服务端 A4 PDF（系统 Intent 或内置查看） | 真实 BLE/WiFi 直连便携打印机硬件 2027-01-25 后 |
+| 计时 | 本地计时（冒险沙漏，egui 自绘） | 离线可用，记录学习时长 |
+| minSdk | 26+，targetSdk 36（platform 36） | 兼容现有 vivo 手机 |
+| 构建 | 无 Java/JDK/Gradle：`cargo-ndk` 4.1.2 + NDK r28c（28.2.13676358）+ SDK build-tools 36.1.0 的 `aapt2.exe`/`zipalign.exe` + 纯 Rust `apksigner` 1.0.2；`python android/build.py` 一条龙 | 自签名预览（本地密钥不入库）；`cargo test`；详见 [TASK-S3-01](../plans/TASK-S3-01.md) S3-01-B |
+| V3 AI | 客户端本地 AI 运行时（问派蒙，Rust） | 未连接/无账号也可用本地 API 配置；已连接可选本地或服务端 AI 配置；流式输出、工具调用白名单、草稿确认 |
 
 ### 3.3 Windows 控制中心（`desktop/`）
 
@@ -106,9 +107,9 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 
 | 项 | 选型 | 理由 / 备注 |
 | --- | --- | --- |
-| 桌面壳 | Tauri 2（Rust 壳 + WebView2） | 体积小、内存低；托盘、开机自启插件成熟；可 sidecar 拉起本地服务 |
-| 前端 | Vue 3 + Vite + TypeScript | 轻量、组件生态好；与介绍网页风格无关，另走 UI 审批 |
-| 备选 | pywebview（Python 单栈） | 若 Tauri 工具链成本高，可快速替换；不改变后端 API |
+| 语言/UI | **Rust + egui/eframe 0.38（wgpu 或 glow 后端）+ 自研 UI** | **2026-12-31 用户指示：前端不用 Web、自研；原 Tauri 2 + Vue 3 + Vite + TypeScript（pywebview 备选）作废。** 不用 Tauri/WebView2/HTML/CSS/JS/Vue/Vite/TypeScript/pywebview/Node；与 Android 共享 `clients/crates/*` 核心与 UI 基元，布局各端不同 |
+| 平台能力 | `tray-icon`（托盘常驻）、HKCU Run 注册表/任务计划（开机自启，可关闭）、`std::process`/Job Object（拉起/监控 FastAPI 服务端 sidecar 或连用户配置的远端） | 不依赖 Tauri 插件；Rust 原生 API 实现 |
+| 构建 | `cargo build --release`（GNU 工具链 `x86_64-pc-windows-gnu` + winlibs MinGW-w64：gcc/as/dlltool；不依赖 MSVC Build Tools、不依赖 Node/npm）；产物 `q1-desktop.exe` | V1 预览包形态（安装包或便携 zip）候选时定；无 Node/npm 构建链 |
 | 页面（规划） | 概览、内容/审核（把关台）、知识库、题库、任务队列、打印任务、设备/Agent、数据包与备份（导出导入）、设置 | 本轮不实现 UI，仅技术规划；各端保留布局差异，整体星空风格一致 |
 | V3 能力 | 客户端 Agent sidecar（托盘常驻、系统打印、授权目录文件）、本地 API 配置、问派蒙 AI Agent、打印机基础设置 | 配对/凭证/心跳/任务回执；本地 API 密钥存 Windows 凭据管理器 |
 
@@ -156,8 +157,8 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 
 ### 3.7 同步与离线
 
-- **无账号本地档案**：`LocalProfile` 为本地权威源，不联网可用；数据存 Room，按档案隔离；可从 GitHub 拉取主库数据包快照、本地导入题库包；AI 修改只存本地。
-- **已连接账号**：所连服务端为该账号数据的权威源；客户端 Room 存本地副本 + `op_log`（操作队列）；增量拉取（`updated_at`/版本号）；上传操作带幂等 id；冲突保留双方并提示人工合并；内容哈希去重。
+- **无账号本地档案**：`LocalProfile` 为本地权威源，不联网可用；数据存本地 SQLite（Rust rusqlite），按档案隔离；可从 GitHub 拉取主库数据包快照、本地导入题库包；AI 修改只存本地。
+- **已连接账号**：所连服务端为该账号数据的权威源；客户端本地 SQLite（rusqlite）存本地副本 + `op_log`（操作队列）；增量拉取（`updated_at`/版本号）；上传操作带幂等 id；冲突保留双方并提示人工合并；内容哈希去重。
 - **绑定合并**：本地档案登录所连服务端后可选择“仅登录”或“合并到账号”；合并为用户勾选条目批量上传，服务端哈希去重，冲突保留双方，本地保留副本；退出/解绑后本地档案仍可用。
 - **主库数据包更新（V3）**：GitHub Release 数据包 + `manifest.json`（库版本、schema 版本、最低客户端/服务端版本、分片列表、每片 SHA-256、官方签名）；电脑服务端默认每天检查（可配/手动/关闭），下载 → 校验 → 暂存 → 事务应用 → 记录版本；失败回滚并告警；客户端本地拉取或从所连服务端拉取，服务端版本优先；不覆盖本地个性化修改（`base_version + patch` 重放，冲突保留双方，下架只读）。
 - **AI 修改上传（V3）**：默认 `local_only`；只提供用户手动发起的批量上传到所连服务端个人库（多选 → 预览 → 上传 → 进度/结果/失败重试），不提供自动上传/自动上传开关；可手动撤回；不自动进总库或主库。
@@ -176,7 +177,7 @@ GitHub 主库（版本化数据包 + manifest + 校验 + 官方签名，随 Rele
 
 ### 3.9 部署与运维
 
-- Windows 10/11 x64 桌面应用（Tauri）随带本地服务；托盘常驻、开机自启；SQLite 单文件备份/恢复（一键备份、定期备份）。
+- Windows 10/11 x64 桌面应用（Rust + egui/eframe 原生 exe，无 Tauri/WebView2）随带本地服务；托盘常驻、开机自启（Rust 原生实现）；SQLite 单文件备份/恢复（一键备份、定期备份）。
 - 版本迁移：Alembic 迁移；备份后再升级；失败回滚。
 - 日志：滚动文件日志，级别可配；任务面板查看队列与失败原因。
 - 实例角色：`instance_role: official | self_hosted`；官方服务端由部署环境注入主库签名密钥/发布凭证并配置 `upstream_publish=true`；自建服务端默认 `self_hosted`、`upstream_publish=false`，管理员不可开启。
@@ -235,7 +236,7 @@ AI 增补（v1.2，草案见 [shared/contracts-ai-v3.md](../../shared/contracts-
 - 题型卡：取该题型审核题集（≥5 道）→ 结构化每题（已知/所求/关键条件/设问/方法/易错）→ LLM 归纳“相似点 + 做题流程 + 易错点”JSON（每条带依据题号）→ 人工审核发布 v1 → 题集变化可重建 v2（保留历史）。
 - 知识总结：星点 + 关联节点 + 课标摘要 + 教材映射 → LLM 生成总结卡（概念/公式/条件/推导/误区/关联）→ 标依据与生成时间 → 审核发布；个人版本可编辑。
 - 知识星图（知识树 × 星图）：同一份知识库数据两种渲染——树视图用缩进树/树状布局（课标→册次→章节→知识点→题型），星图视图用节点-连线图（前置/后继/易混/跨章/方法关联，星点大小/亮度映射考频/难度/掌握度，薄弱星点迷雾化）；节点数多时按册次/章节分簇与懒加载；前端 SVG/Canvas 渲染（自绘或轻量图库），支持缩放、拖拽、搜索定位、点击打开知识总结卡/题型卡/回响；可导出图片/PDF/打印。
-- 视觉风格：程序 UI 沿用介绍网页的星空风格（深蓝渐变底、星图/星座连线、冒险手账/打开的书、羽毛笔与星尘，金色/天蓝/紫点缀，衬线标题 + 无衬线正文、圆角卡片；原创 SVG/CSS，不使用官方素材）；把网页的颜色/圆角/字体/间距整理成设计 token，Android Compose 与 Windows 控制中心共用同一套 token；网页 v0.1 星空 UI 不改，程序界面另行出效果图审批。
+- 视觉风格：程序 UI 沿用介绍网页的星空风格（深蓝渐变底、星图/星座连线、冒险手账/打开的书、羽毛笔与星尘，金色/天蓝/紫点缀，衬线标题 + 无衬线正文、圆角卡片；原创素材，不使用官方素材）；把网页的颜色/圆角/字体/间距整理成设计 token，Android/Windows 的 Rust 自研 UI 共用同一套 token（`clients/crates/q1-ui` 自研设计系统）；网页 v0.1 星空 UI 不改，程序界面另行出效果图审批。
 
 ### 5.3 回响四阶生成与校验
 
@@ -326,7 +327,7 @@ AI 增补（v1.2，草案见 [shared/contracts-ai-v3.md](../../shared/contracts-
 
 #### 5.8.5 问派蒙 AI Agent 技术要点
 
-- 客户端本地 AI 运行时（Compose/Tauri 共用逻辑层）：管理 `AIProviderConfig`（多套、默认、测试连接）、会话、上下文组装、工具调用循环、草稿确认/撤销。
+- 客户端本地 AI 运行时（Rust 共享逻辑层 `clients/crates/q1-core`，Android/Windows 共用）：管理 `AIProviderConfig`（多套、默认、测试连接）、会话、上下文组装、工具调用循环、草稿确认/撤销。
 - 模型调用：OpenAI 兼容 `/v1/chat/completions`（流式）；工具调用用结构化 JSON（function/tool calling 或受控 JSON 输出），服务端/客户端校验后执行；不把密钥写入日志/遥测/会话导出。
 - 工具协议：`read_context`、`search_library`、`draft_note`、`add_personal_knowledge`、`edit_personal_item`、`submit_to_review`；每个工具声明参数 schema、写权限范围、是否需要用户确认、撤销方式；写操作先生成 `AssistantSuggestion`（草稿），用户确认后应用。
 - 会话：`AssistantSession`（本地 id、标题、消息、引用、模型信息）；可手动同步到个人库；不做自动上传。
@@ -374,7 +375,7 @@ AI 增补（v1.2，草案见 [shared/contracts-ai-v3.md](../../shared/contracts-
 
 #### 5.8.8 双端 UI
 
-- 统一设计 token 源（JSON）：颜色、圆角、字体、间距、图标风格；生成 Compose 主题与 CSS 变量；组件样式基调/文案规范一致。
+- 统一设计 token 源（JSON）：颜色、圆角、字体、间距、图标风格；生成 Rust 自研 UI 的主题常量（q1-ui）与设计基线 CSS 变量（仅设计参考/原型，不用于生产前端）；组件样式基调/文案规范一致。
 - 允许差异：电脑端侧栏/多栏/管理后台/快捷键/右键；手机端单列/底部导航/长按/拍照/便携打印；不做页面同构、不逐像素一致；具体界面先出效果图审批。
 
 #### 5.8.9 V3 实现顺序与验收
@@ -449,7 +450,7 @@ memory-langmem = ["langmem"]  # 仅 functional primitives：离线评估/提示�
 | S1 内容底座 | **2026-12-25 开工** ~ 2027-01-13（约 3 周） | 双库可入库、可审核、可追溯 | `shared/` 契约（V3/AI 草案先行）；FastAPI 骨架；SQLite schema/迁移；出处簿；把关台；录入管线；教学路径配置；备份；任务队列骨架；账户/会话骨架；AI 配置/提示词/记忆/项目级基线表骨架预留（不实现完整功能） | 契约测试 + API 测试；示例数据可入库审核；备份恢复通过。**第一周收口（2026-12-31）**：第一周（12-25～12-31）已完成 D1～D7（服务端骨架、迁移 `0001`～`0003`、12 个 JSON Schema、出处簿/知识库/题库/把关台/任务队列五组业务 API 与 `JobWorker` 骨架、周验收，全量 2533 passed，已推送 `origin main` `0a5b030`，推送记录 `dd1580e`）；第二周（2027-01-01～01-07）录入管线、手动录入与编辑、账户/会话骨架、教学路径配置 API、样板数据导入模板待开工；第三周（2027-01-08～01-13）备份/恢复演练、P1 评测脚本/黄金样例骨架、契约测试补齐、S1 验收演练与验收报告待开工。S1 验收标准 10 项对照：7 项 done 或 done（首批/S1 范围），5/9 doing，6 todo（见 [第一周周报](../plans/WEEK1-REPORT-20261231.md) 第 5 节） |
 | S2a 样板第一批 | 2027-01-14 ~ 2027-01-27（约 2 周） | 物理选必一第一、二章（本地已有 264 题）：补 rubric/题型卡首批 + q1-content-v1 校验/导入器 + rubric/题型卡读接口 | 星图节点、题型卡、审核题、评分细则、新题型（S2 以第一、二章为限） | 第一、二章 rubric/题型卡首批（第一章 ≥43、第二章 ≥24，必做实验全覆盖）+ 工具/读接口可用 |
 | S2b 样板第二批 | 2027-01-28 ~ 2027-02-17（约 3 周） | 物理选必一第一、二章补齐（第二章审核题 ≥30、合计 rubric ≥73；题型卡每章 5–10；新题型 5–8；前置锚点/prerequisite 边/教学路径；全链路） | 第一、二章评分细则、题型卡、新题型、前置关系与教学路径、S2 验收 | 物理选必一第一、二章样板包；第三、四章、疑难破、增分测评卷移出 S2 |
-| S3 三大板块闭环 | 2027-02-18 ~ 2027-03-17（约 4 周） | 全链路可跑 | Android Compose 客户端；Windows 控制中心；知识星图；万卷库；卷轴工坊（选题单 + 分类成套、回响四阶、新题型、打印）；批阅台；问派蒙（按核心 AI Agent 设计，含本地 API 配置与划词解释）；服务端 AI 配置基础（provider/路由/提示词版本/测试/回滚）；记忆基础（手动记忆/会话摘要/FTS5/注入/编辑/删除）；项目级基线加载；热身小练、星卡、冒险沙漏 | 样板全链路演示；打印模板与批阅回写通过；AI 配置/记忆基础测试通过 |
+| S3 三大板块闭环 | 2027-02-18 ~ 2027-03-17（约 4 周） | 全链路可跑 | Android/Windows 客户端（Rust 自研：egui/eframe；无 Java、无 Web 前端）；知识星图；万卷库；卷轴工坊（选题单 + 分类成套、回响四阶、新题型、打印）；批阅台；问派蒙（按核心 AI Agent 设计，含本地 API 配置与划词解释）；服务端 AI 配置基础（provider/路由/提示词版本/测试/回滚）；记忆基础（手动记忆/会话摘要/FTS5/注入/编辑/删除）；项目级基线加载；热身小练、星卡、冒险沙漏 | 样板全链路演示；打印模板与批阅回写通过；AI 配置/记忆基础测试通过 |
 | S4 扩展 + V3.1 本地独立 | 2027-03-18 ~ 2027-04-07（估算） | 扩章扩科与 V3 启动 | 后期小功能；无账号本地档案；GitHub 主库数据包拉取/校验/回滚；本地 API 配置；问派蒙基础（划词解释、增补知识写入个人笔记/知识卡）；AI 修改仅本地 | 未连接客户端可独立使用并调用本地 API |
 | V3.2 账号与直连服务端 | 2027-04-08 ~ 2027-04-28（估算） | 账号与分享 | 本地档案绑定合并；个人库/总库；分享与导入；AI 修改手动批量上传/撤回 | 账号直连服务端；批量上传可用 |
 | V3.3 电脑服务端完整版 | 2027-04-29 ~ 2027-05-26（估算） | 完整后台 | 定时主库数据包更新；打印机控制；客户端 Agent A1–A2；导出导入分享包/备份包；问派蒙服务端 AI 配置与总库建议；官方实例主库推送流程；AI 配置完整版（记忆策略/自动提取开关/用量审计/配置导入导出回滚/项目级基线实例覆盖/上线评测门禁） | 自建/官方服务端可用；自建实例不能推主库；AI 配置仅管理员可改、密钥不回显/不下发 |
@@ -490,7 +491,7 @@ memory-langmem = ["langmem"]  # 仅 functional primitives：离线评估/提示�
 | 版权（未授权扫描件/教辅） | 仅个人本地/个人库；公开仓库/网页/构建隔离；出处签标注 |
 | SQLite 并发/同步冲突 | WAL + 单写队列；幂等；冲突保留双方；必要时迁 PostgreSQL（预留仓储层） |
 | PDF 中文字体/公式兼容 | 字体嵌入；Chromium 渲染；模板回归测试；WeasyPrint 备选 |
-| Tauri 工具链成本 | pywebview 备选（Python 单栈） |
+| Tauri/Web 前端工具链成本 | 已弃用；客户端改 Rust 自研（egui/eframe），无 Tauri/WebView/Vue/Node；Windows 需 MinGW-w64（winlibs）提供 gcc/as/dlltool |
 | 范围膨胀 | 一阶段锁定数学平面向量 + 物理选必一；小功能只做三件 + 启程手册 |
 | 硬件与软件并行挤占人力 | 硬件 2027-01-25 才启动；软件排期留缓冲 |
 | 主库数据包被篡改/版本不兼容 | 官方签名+哈希+schema/最低版本校验；事务应用/回滚；仅官方实例可推送 |
@@ -509,8 +510,8 @@ memory-langmem = ["langmem"]  # 仅 functional primitives：离线评估/提示�
 ## 9. 决策清单（ADR 候选，S1 落地）
 
 1. 服务端 FastAPI + SQLite WAL + SQLite 任务队列（不引入 Redis）。
-2. Android Kotlin + Jetpack Compose + Room + WorkManager。
-3. Windows 控制中心 Tauri 2 + Vue 3（pywebview 备选）。
+2. Android Rust + egui/eframe（OpenGL ES + NativeActivity，无 DEX）+ rusqlite/自研队列；cargo-ndk + aapt2 + zipalign + 纯 Rust apksigner（无 Java）。
+3. Windows 控制中心 Rust + egui/eframe 原生 exe（`cargo build --release`；无 Tauri/WebView2/Vue/TS/pywebview）。
 4. AI 统一 OpenAI 兼容抽象 + 任务路由 + JSON Schema 校验。
 5. A4 打印 HTML/KaTeX → Chromium PDF；热敏 Pillow 位图 + ESC/POS 模拟器。
 6. 回响四阶数据模型与难度标签枚举（含强基·清北参考/拓展）。

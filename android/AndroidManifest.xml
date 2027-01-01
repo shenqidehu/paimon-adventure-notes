@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.q1.app"
+    android:versionCode="1"
+    android:versionName="0.1.0-dev">
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+
+    <!-- 访问本地/局域网 FastAPI 服务端与用户配置的 OpenAI 兼容接口。
+         说明：Android 的明文（cleartext）限制只作用于 Java 层 HTTP 栈；Rust 侧
+         reqwest/rustls 走原生 socket，不需要 usesCleartextTraffic。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- hasCode=false：纯原生 NativeActivity，没有 classes.dex / Java / Kotlin。
+         android.app.lib_name 必须是 libq1_android.so 去掉 lib 前缀与 .so 后缀的 q1_android，
+         与 android/Cargo.toml 的包名（lib 名 q1_android）及 build.py 的 LIB_NAME 对应。
+         versionName / versionCode 只是默认值，可被 build.py 的 version / version-code 参数覆盖
+         （aapt2 link 的 replace-version）。 -->
+    <application
+        android:label="派蒙的冒险笔记"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:hardwareAccelerated="true"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:label="派蒙的冒险笔记"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|uiMode|density|keyboard|navigation|smallestScreenSize"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+            <meta-data android:name="android.app.lib_name" android:value="q1_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -6,8 +6,9 @@
 | --- | --- | --- |
 | `docs/` | 所有公开文档：规范、产品、架构、计划、公开调研 | 已有 |
 | `server/` | Windows 服务端（FastAPI + SQLite） | 已实现（S1 第一周 D1～D7；第二周待开工） |
-| `desktop/` | Windows 桌面壳/控制中心（Tauri 2 + Vue 3，后续） | 占位；S3 起 |
-| `android/` | Android App（Kotlin + Compose，后续） | 占位；S3 起 |
+| `desktop/` | Windows 桌面壳/控制中心（**Rust + egui/eframe 自研 UI，原生 exe；无 Tauri/WebView2/Vue/TS/pywebview**，2026-12-31 用户指示改，后续） | 占位；S3 起 |
+| `android/` | Android App（**Rust + egui/eframe + OpenGL ES/NativeActivity，自研 UI；无 Java/Kotlin/Gradle、APK 无 classes.dex**，2026-12-31 用户指示改，后续） | 占位；S3 起 |
+| `clients/` | 双端共享 Rust 层（`q1-core`/`q1-ui`/`q1-app`；2026-12-31 用户指示客户端改 Rust 自研后新增；`android/`、`desktop/` 依赖它） | S3 起（待建） |
 | `firmware/` | 打印机固件与协议（2027-01-25 后才动手） | 占位 |
 | `shared/` | 本体跨模块契约：V3 与 AI 契约草案；S1 起落 JSON Schema/OpenAPI、错误码表、事件定义 | 草案已先行；S1 第一周已落 12 个 JSON Schema 与 OpenAPI 骨架 |
 | `website/` | 项目介绍网页正式版、说明与效果图 | 已有 |
@@ -82,9 +83,9 @@ server/
 | 语言/类型 | 约定 |
 | --- | --- |
 | Python | 包 `snake_case`；模块 `snake_case.py`；类 `PascalCase`；函数/变量 `snake_case`；常量 `UPPER_SNAKE`；测试 `test_*.py` |
-| Kotlin（后续） | 包 `com.q1.*`；类 `PascalCase`；Compose 组件同；资源 `snake_case` |
+| Rust（客户端，后续） | crate/模块/文件 `snake_case`；类型/trait/enum `PascalCase`；函数/变量 `snake_case`；常量 `SCREAMING_SNAKE_CASE`；egui 自研组件/控件 `Q1` 前缀（`Q1Button`、`Q1Card` 等）；Android 包名 `com.q1.*`；资源 `snake_case`；**不用 Kotlin/Jetpack Compose/Gradle** |
 | 固件 C++（后续） | 目录 `firmware/src/`；文件 `snake_case.cpp/.h`；类 `PascalCase` |
-| TypeScript（后续） | 文件 `kebab-case.ts`；组件 `PascalCase.tsx` |
+| TypeScript（仅历史设计原型/官网，不用于客户端） | 文件 `kebab-case.ts`；组件 `PascalCase.tsx`；`android/`、`desktop/`、`clients/` 不用 TypeScript/Web 前端 |
 
 ## 6. 原始资料与用户素材（仅本地）
 

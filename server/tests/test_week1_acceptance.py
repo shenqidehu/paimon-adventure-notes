@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
 from app.auth import hash_session_token
-from app.db import apply_migrations, connect, rollback_last
+from app.db import apply_migrations, connect, load_migrations, rollback_last
 from app.main import create_app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -178,10 +178,15 @@ def test_week1_health_and_capabilities(week1_client: TestClient) -> None:
 
 
 def test_week1_migrations_roundtrip(tmp_path: Path) -> None:
-    """默认注册表全量往返：0001→0004（含第二周新增 0004 的 6 张表），逐次回滚再重放。"""
+    """S1 周验收（历史子集）：仅 0001→0004（含第二周新增 0004 的 6 张表），逐次回滚再重放。
+
+    S3 起默认注册表新增 0005+ 迁移；本历史验收固定为当时的 0001～0004 子集，
+    不随之后新增迁移改变（全量迁移的往返由后续验收/测试覆盖）。
+    """
     conn = connect(tmp_path / "roundtrip.db")
+    legacy = [migration for migration in load_migrations() if migration.version <= 4]
     try:
-        assert apply_migrations(conn) == [1, 2, 3, 4]
+        assert apply_migrations(conn, migrations=legacy) == [1, 2, 3, 4]
         tables = _table_names(conn)
         assert BUSINESS_TABLES <= tables
         assert AI_TABLES <= tables
@@ -201,31 +206,31 @@ def test_week1_migrations_roundtrip(tmp_path: Path) -> None:
             == 31
         )
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert apply_migrations(conn) == []
+        assert apply_migrations(conn, migrations=legacy) == []
 
-        assert rollback_last(conn) == 4
+        assert rollback_last(conn, migrations=legacy) == 4
         tables_after_4 = _table_names(conn)
         assert not (WEEK2_TABLES & tables_after_4)
         assert AI_TABLES <= tables_after_4
         assert BUSINESS_TABLES <= tables_after_4
 
-        assert rollback_last(conn) == 3
+        assert rollback_last(conn, migrations=legacy) == 3
         tables_after_3 = _table_names(conn)
         assert not (AI_TABLES & tables_after_3)
         assert not (FTS_OBJECTS & tables_after_3)
         assert BUSINESS_TABLES <= tables_after_3
         assert "app_meta" in tables_after_3
 
-        assert rollback_last(conn) == 2
+        assert rollback_last(conn, migrations=legacy) == 2
         tables_after_2 = _table_names(conn)
         assert not (BUSINESS_TABLES & tables_after_2)
         assert "app_meta" in tables_after_2
 
-        assert rollback_last(conn) == 1
+        assert rollback_last(conn, migrations=legacy) == 1
         assert "app_meta" not in _table_names(conn)
         assert rollback_last(conn) is None
 
-        assert apply_migrations(conn) == [1, 2, 3, 4]
+        assert apply_migrations(conn, migrations=legacy) == [1, 2, 3, 4]
         assert AI_TABLES <= _table_names(conn)
         assert WEEK2_TABLES <= _table_names(conn)
     finally:

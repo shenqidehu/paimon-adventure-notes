@@ -35,6 +35,7 @@
         "prompt_version",
         "memory_item",
         "ai_baseline_package",
+        "new_question_type",
         "other"
       ],
       "description": "对象类型（补充枚举；other 用于未列出的对象）。"

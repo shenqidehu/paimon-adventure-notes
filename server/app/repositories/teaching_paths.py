@@ -345,6 +345,65 @@ def _as_dict_list(value: object) -> list[dict[str, object]]:
     return [item for item in value if isinstance(item, dict)]
 
 
+def _compute_targets(
+    conn: sqlite3.Connection, config: dict[str, object]
+) -> list[dict[str, object]]:
+    """按配置规则计算同 ``subject`` + ``stage`` 全部知识节点的目标标记与备注（只读）。
+
+    规则计算顺序（每个节点独立，与 :func:`apply` 完全一致）：
+
+    1. 初始目标为节点当前的 ``teaching_path`` 与 ``teaching_path_note``；
+    2. 按 ``volume_rules`` 顺序遍历：``volume`` 精确匹配时覆盖目标标记与备注（后出现覆盖
+       先出现）；
+    3. 按 ``node_overrides`` 顺序遍历：``node_id`` 精确匹配时覆盖目标标记与备注（后出现
+       覆盖先出现，整体优先于册次规则）；未匹配的覆盖忽略。
+
+    返回按节点 ``id`` 升序的字典列表，每项含 ``node_id``/``name``/``volume``/
+    ``from_path``/``from_note``/``to_path``/``to_note``/``changed``；不写任何表。
+    """
+    subject = str(config["subject"])
+    stage = str(config["stage"])
+    node_rows = conn.execute(
+        "SELECT id, name, volume, teaching_path, teaching_path_note FROM knowledge_nodes "
+        "WHERE subject = ? AND stage = ? ORDER BY id ASC",
+        (subject, stage),
+    ).fetchall()
+    volume_rules = _as_dict_list(config["volume_rules"])
+    node_overrides = _as_dict_list(config["node_overrides"])
+
+    targets: list[dict[str, object]] = []
+    for node in node_rows:
+        node_id = str(node["id"])
+        node_volume = node["volume"]
+        current_path = str(node["teaching_path"])
+        current_note = node["teaching_path_note"]
+        target_path = current_path
+        target_note = current_note
+        if isinstance(node_volume, str):
+            for rule in volume_rules:
+                if rule.get("volume") == node_volume:
+                    target_path = str(rule.get("teaching_path"))
+                    target_note = rule.get("note")
+        for override in node_overrides:
+            if override.get("node_id") == node_id:
+                target_path = str(override.get("teaching_path"))
+                target_note = override.get("note")
+        changed = target_path != current_path or target_note != current_note
+        targets.append(
+            {
+                "node_id": node_id,
+                "name": str(node["name"]),
+                "volume": node_volume if isinstance(node_volume, str) else None,
+                "from_path": current_path,
+                "from_note": current_note,
+                "to_path": target_path,
+                "to_note": target_note,
+                "changed": changed,
+            }
+        )
+    return targets
+
+
 def apply(conn: sqlite3.Connection, path_id: str, actor_id: str) -> dict[str, object]:
     """在单个写事务内把教学路径配置应用到同 ``subject`` + ``stage`` 的全部知识节点。
 
@@ -381,45 +440,7 @@ def apply(conn: sqlite3.Connection, path_id: str, actor_id: str) -> dict[str, ob
         if row is None:
             raise NotFoundError("TEACHING_PATH_NOT_FOUND", NOT_FOUND_MESSAGE)
         config = _decode_row(row)
-        subject = str(config["subject"])
-        stage = str(config["stage"])
-        node_rows = conn.execute(
-            "SELECT id, name, volume, teaching_path, teaching_path_note FROM knowledge_nodes "
-            "WHERE subject = ? AND stage = ? ORDER BY id ASC",
-            (subject, stage),
-        ).fetchall()
-        volume_rules = _as_dict_list(config["volume_rules"])
-        node_overrides = _as_dict_list(config["node_overrides"])
-
-        targets: list[dict[str, object]] = []
-        for node in node_rows:
-            node_id = str(node["id"])
-            node_volume = node["volume"]
-            current_path = str(node["teaching_path"])
-            current_note = node["teaching_path_note"]
-            target_path = current_path
-            target_note = current_note
-            if isinstance(node_volume, str):
-                for rule in volume_rules:
-                    if rule.get("volume") == node_volume:
-                        target_path = str(rule.get("teaching_path"))
-                        target_note = rule.get("note")
-            for override in node_overrides:
-                if override.get("node_id") == node_id:
-                    target_path = str(override.get("teaching_path"))
-                    target_note = override.get("note")
-            changed = target_path != current_path or target_note != current_note
-            targets.append(
-                {
-                    "node_id": node_id,
-                    "name": str(node["name"]),
-                    "volume": node_volume if isinstance(node_volume, str) else None,
-                    "from_path": current_path,
-                    "to_path": target_path,
-                    "changed": changed,
-                    "note": target_note,
-                }
-            )
+        targets = _compute_targets(conn, config)
 
         now = now_utc_iso()
         applied = 0
@@ -430,7 +451,7 @@ def apply(conn: sqlite3.Connection, path_id: str, actor_id: str) -> dict[str, ob
                 conn.execute(
                     "UPDATE knowledge_nodes SET teaching_path = ?, teaching_path_note = ?, "
                     "version = version + 1, updated_at = ? WHERE id = ?",
-                    (target["to_path"], target["note"], now, target["node_id"]),
+                    (target["to_path"], target["to_note"], now, target["node_id"]),
                 )
                 applied += 1
             else:
@@ -481,6 +502,63 @@ def apply(conn: sqlite3.Connection, path_id: str, actor_id: str) -> dict[str, ob
     }
 
 
+def preview(conn: sqlite3.Connection, path_id: str) -> dict[str, object]:
+    """只读预览 apply 结果：逐节点返回当前值与规则计算出的目标值，不写任何表。
+
+    不开启写事务、不执行 UPDATE/INSERT、不推进配置或节点的 ``version``/``updated_at``、
+    不写 ``audit_logs``。规则计算与 :func:`apply` 共用 :func:`_compute_targets`，因此
+    ``changed``/``would_change``/``unchanged`` 与实际 apply 的 ``applied``/``unchanged``
+    在配置与节点未变化时一致。
+
+    参数:
+        conn: SQLite 连接（只读查询）。
+        path_id: 教学路径配置 ID。
+
+    返回:
+        与 ``ApplyPreviewOut`` 一致的字典：``id``、``version``（配置当前版本号，不递增）、
+        ``would_change``、``unchanged``、``nodes``（按节点 id 升序；每项含 ``node_id``/
+        ``name``/``volume``/``from_path``/``to_path``/``from_note``/``to_note``/``changed``）。
+
+    异常:
+        :class:`app.errors.NotFoundError`：配置不存在（``TEACHING_PATH_NOT_FOUND``，404）。
+    """
+    row = conn.execute(f"{_SELECT_SQL} WHERE id = ?", (path_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("TEACHING_PATH_NOT_FOUND", NOT_FOUND_MESSAGE)
+    config = _decode_row(row)
+    targets = _compute_targets(conn, config)
+    would_change = 0
+    unchanged = 0
+    nodes: list[dict[str, object]] = []
+    for target in targets:
+        changed = bool(target["changed"])
+        if changed:
+            would_change += 1
+        else:
+            unchanged += 1
+        from_note = target["from_note"]
+        to_note = target["to_note"]
+        nodes.append(
+            {
+                "node_id": target["node_id"],
+                "name": target["name"],
+                "volume": target["volume"],
+                "from_path": target["from_path"],
+                "to_path": target["to_path"],
+                "from_note": from_note if isinstance(from_note, str) else None,
+                "to_note": to_note if isinstance(to_note, str) else None,
+                "changed": changed,
+            }
+        )
+    return {
+        "id": path_id,
+        "version": int(config["version"]),
+        "would_change": would_change,
+        "unchanged": unchanged,
+        "nodes": nodes,
+    }
+
+
 __all__ = [
     "MAX_LIMIT",
     "MIN_LIMIT",
@@ -494,5 +572,6 @@ __all__ = [
     "list",
     "new_audit_id",
     "new_teaching_path_id",
+    "preview",
     "update",
 ]

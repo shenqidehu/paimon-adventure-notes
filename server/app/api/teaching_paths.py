@@ -11,6 +11,7 @@
     PATCH  /teaching-paths/{id}         200  Bearer   部分更新；空 {} → 400 EMPTY_UPDATE
     DELETE /teaching-paths/{id}         204  Bearer   删除；不存在 404
     POST   /teaching-paths/{id}/apply   200  Bearer   应用到同 subject+stage 的知识节点并写审计
+    POST   /teaching-paths/{id}/apply-preview  200  公开  只读预览 apply 结果（不写库）
 
 写路由统一使用 ``app.deps.get_current_user`` 做 Bearer 鉴权（缺失/无效凭证 → 401
 ``UNAUTHENTICATED``，由依赖抛出）；``created_by`` 与审计 ``submitted_by`` 一律取当前
@@ -32,6 +33,7 @@ from app.errors import AppError, BadRequestError, NotFoundError
 from app.repositories import teaching_paths as repo
 from app.schemas.knowledge import Stage, Subject
 from app.schemas.teaching_paths import (
+    ApplyPreviewOut,
     ApplyResultOut,
     TeachingPathCreate,
     TeachingPathListOut,
@@ -195,6 +197,28 @@ def apply_teaching_path(
     except sqlite3.IntegrityError as exc:
         raise _translate_integrity_error(exc) from exc
     return ApplyResultOut.model_validate(result)
+
+
+@router.post(
+    "/teaching-paths/{path_id}/apply-preview",
+    response_model=ApplyPreviewOut,
+    summary="只读预览教学路径配置的应用结果",
+)
+def preview_teaching_path(
+    path_id: str,
+    db: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> ApplyPreviewOut:
+    """只读预览 apply 结果（200，公开、不要求登录）：不写库，不写审计。
+
+    规则计算与 ``POST /teaching-paths/{id}/apply`` 共用同一实现，返回将变更
+    （``would_change`` + 节点 ``changed=true``、``from_*``/``to_*``）与不变更
+    （``unchanged``）的节点清单（按节点 id 升序），供 D-10 教学路径编辑器的本地预览。
+
+    与 apply 的差别：本接口不开启写事务、不更新知识节点、不推进知识节点或配置的
+    ``version``/``updated_at``、不写 ``audit_logs``；返回的 ``version`` 是配置当前版本号。
+    配置不存在返回 404 ``TEACHING_PATH_NOT_FOUND``；实际应用仍调用写接口 ``apply``。
+    """
+    return ApplyPreviewOut.model_validate(repo.preview(db, path_id))
 
 
 __all__ = ["router"]
