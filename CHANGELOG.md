@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Release（2027-01-01，全量文档同步 + 提交推送 `origin main`）
+
+- 按用户「以及全量更新文档和推送」：同步 AGENTS/README/START-HERE/STATUS/TASK-S3-01/TASK-ICON-01/PLAN/产品与架构文档状态行/android·desktop·server·shared·website README；`.gitignore` 增 `/pytest-of-*/` 与 `/派蒙的冒险笔记-图标-*.zip`。
+- 提交并推送 `origin main`：**`ad0957f`** `feat(s3): S3 服务端闭环与双端 Rust P0 生产 UI、真实 API 接线、把关台、图标与文档同步`（275 文件）；推送记录提交 `docs: 记录 S3 推送（ad0957f）`。zip 原件（19 MB）、用户 txt、`.tools/`、`.cache/`、`corpus/`、`server/data/`、`.venv/` 未入库。
+- 文档检查：`check_links` 1328 links / 97 files；`md_check` 150 files / 0 issues；`check_env` 通过 12 / 警告 1 / 失败 0；`git diff --check` 通过。
+
 ### Added（2027-01-01，应用图标接入：用户提供图标包，主图标 cel-shading-curious）
 
 - **来源**：用户 2027-01-01 把 `派蒙的冒险笔记-图标-赛璐璐与铜版俏皮.zip`（两版：赛璐璐 `cel-shading-curious`、铜版 `engraving-wink`，各含 16–1024 PNG、圆角方形版、favicon.ico、2048 母版）放在仓库根，作为项目图标；**主图标取 cel-shading-curious**，engraving-wink 作为备选留库未接入；`docs/design/icon/` 的 A–D 四方案未采用（TASK-ICON-01 → closed，保留历史参考）。
