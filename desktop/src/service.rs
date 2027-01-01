@@ -514,6 +514,45 @@ pub struct ManagedServer {
 }
 
 impl ManagedServer {
+    /// 以显式程序 / 参数 / 工作目录 / 附加环境变量启动服务端子进程（自动本地数据接入用）。
+    pub fn spawn_with_env(
+        program: &str,
+        args: &[String],
+        cwd: Option<&Path>,
+        envs: &[(String, String)],
+        base_url: &str,
+    ) -> Result<Self, String> {
+        let mut cmd = Command::new(program);
+        cmd.args(args);
+        if let Some(cwd) = cwd {
+            cmd.current_dir(cwd);
+        }
+        for (k, v) in envs {
+            cmd.env(k, v);
+        }
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let child = cmd
+            .spawn()
+            .map_err(|e| format!("启动服务端进程失败（{program}）：{e}"))?;
+        Ok(Self {
+            child,
+            base_url: normalize_base_url(base_url),
+            command: LaunchCommand {
+                program: program.to_string(),
+                args: args.to_vec(),
+                cwd: cwd.map(Path::to_path_buf),
+            },
+        })
+    }
+
     /// 启动子进程（Windows 下带 `CREATE_NO_WINDOW`，标准流指向 null）。
     pub fn spawn(
         base_url: &str,

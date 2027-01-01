@@ -8,7 +8,7 @@ SQL、事务、业务规则与错误码在 :mod:`app.repositories.s3_d` 中。
 
     回响（tag: echo；Bearer，按账号隔离）
     POST   /echo/items                                 200  加入回响（幂等；created 标志）
-    GET    /echo/items                                 200  列出本人回响（status/stage 过滤、分页）
+    GET    /echo/items                                 200  列出本人回响（过滤分页；total 全量计数）
     GET    /echo/items/{item_id}                       200  回响条目详情
     PATCH  /echo/items/{item_id}                       200  改 status / 错因备注
     POST   /echo/items/{item_id}/advance               200  推进一阶（passed）
@@ -16,14 +16,14 @@ SQL、事务、业务规则与错误码在 :mod:`app.repositories.s3_d` 中。
 
     练习（tag: practice；Bearer，按账号隔离）
     POST   /practice/sessions                          201  创建练习会话（随机抽 approved 或指定题）
-    GET    /practice/sessions                          200  列出本人练习会话（status/mode 过滤分页）
+    GET    /practice/sessions                          200  列出本人练习会话（过滤分页；含 total）
     GET    /practice/sessions/{session_id}             200  详情（题目 + 作答）
     POST   /practice/sessions/{session_id}/answers     200  提交/覆盖一题作答（自动判客观题）
     POST   /practice/sessions/{session_id}/finish      200  交卷（汇总对错/得分/用时；幂等）
 
     批阅台（tag: grading；Bearer，按账号隔离）
     POST   /grading/sessions                           201  创建批阅会话（按 rubric 初始化采分点）
-    GET    /grading/sessions                           200  列出本人批阅（status/question 过滤）
+    GET    /grading/sessions                           200  列出本人批阅（过滤分页；total 全量计数）
     GET    /grading/sessions/{session_id}              200  详情（含采分点）
     POST   /grading/sessions/{session_id}/points/{point_id}  200  逐采分点人工定夺
     PATCH  /grading/sessions/{session_id}              200  改识别文本 / 阅笺摘要（草稿）
@@ -32,7 +32,7 @@ SQL、事务、业务规则与错误码在 :mod:`app.repositories.s3_d` 中。
 
     选题单（tag: selection-sheets；Bearer，按账号隔离）
     POST   /selection-sheets                           201  创建选题单
-    GET    /selection-sheets                           200  列出本人选题单（status 过滤、分页）
+    GET    /selection-sheets                           200  列出本人选题单（过滤分页；含 total）
     GET    /selection-sheets/{sheet_id}                200  详情（含条目与题目摘要）
     PATCH  /selection-sheets/{sheet_id}                200  改标题 / 状态
     DELETE /selection-sheets/{sheet_id}                204  删除（条目级联）
@@ -40,11 +40,15 @@ SQL、事务、业务规则与错误码在 :mod:`app.repositories.s3_d` 中。
     DELETE /selection-sheets/{sheet_id}/items/{question_id}  204  移除题目（后续顺序压缩）
     POST   /selection-sheets/{sheet_id}/assemble       200  组卷（只读；分组 + 题量 + 总分估计）
 
-    新题型（tag: new-question-types；读公开，写 Bearer）
-    GET    /new-question-types                         200  列表（status/chapter/category 过滤分页）
-    GET    /new-question-types/{nqt_id}                200  详情
+    新题型（tag: new-question-types；读公开 + 可选 Bearer 按身份收窄可见范围，写 Bearer）
+    GET    /new-question-types                         200  列表（公开状态/本人草稿；管理员全部）
+    GET    /new-question-types/{nqt_id}                200  详情（非公开仅本人或管理员，否则 404）
     POST   /new-question-types                         201  创建草稿（status 固定 draft，version=1）
     PATCH  /new-question-types/{nqt_id}                200  部分更新（仅 draft/rejected 可改）
+
+列表接口（echo / practice / grading / selection-sheets / new-question-types）统一返回
+``items``、``next_cursor`` 与 ``total``：``total`` 是满足过滤条件（以及新题型当前身份
+可见性）的全量计数（``SELECT COUNT(*)``），不受 ``cursor``/``limit`` 分页影响。
 
 错误响应统一 ``{"error": {"code", "message", "details"}}``；错误 ``message`` 均为稳定英文
 短句，不回显请求体原文、SQL、路径或令牌。本模块不写日志。
@@ -57,9 +61,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.deps import get_current_user, get_db
+from app.deps import get_current_user, get_db, get_optional_user
 from app.errors import BadRequestError, ForbiddenError, NotFoundError, UnprocessableError
 from app.repositories import s3_d as repo
+from app.repositories.s3_d import NQT_PUBLIC_STATUSES
 from app.schemas.rubrics import ContentStatus
 from app.schemas.s3_d import (
     EchoAdvanceRequest,
@@ -120,6 +125,7 @@ _SELECTION_ITEM_NOT_FOUND_MESSAGE = "Selection sheet item not found"
 _NEW_QUESTION_TYPE_NOT_FOUND_MESSAGE = "New question type not found"
 
 CurrentUser = Annotated[dict[str, object], Depends(get_current_user)]
+OptionalUser = Annotated[dict[str, object] | None, Depends(get_optional_user)]
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
@@ -195,6 +201,28 @@ def _nqt_out(row: dict[str, object]) -> NewQuestionTypeOut:
     return NewQuestionTypeOut.model_validate(
         {name: row[name] for name in NewQuestionTypeOut.model_fields}
     )
+
+
+def _nqt_scope(user: dict[str, object] | None) -> tuple[bool, str | None]:
+    """新题型读可见范围：返回 ``(include_all, viewer_id)``。
+
+    - 管理员：``(True, id)``，可见全部状态；
+    - 已登录的非管理员：``(False, id)``，公开状态 + 本人创建的条目；
+    - 匿名：``(False, None)``，只可见公开状态（审核通过类）。
+    """
+    if user is None:
+        return False, None
+    return user.get("role") == "admin", str(user["id"])
+
+
+def _nqt_visible(row: dict[str, object], include_all: bool, viewer_id: str | None) -> bool:
+    """新题型单条可见性判定（与仓储层列表可见性条件一致）。"""
+    if include_all:
+        return True
+    if str(row["status"]) in NQT_PUBLIC_STATUSES:
+        return True
+    created_by = row.get("created_by")
+    return viewer_id is not None and created_by is not None and str(created_by) == viewer_id
 
 
 # ---------------------------------------------------------------------------
@@ -296,12 +324,13 @@ def list_echo_items(
         str | None, Query(max_length=128, description="上一页返回的 next_cursor")
     ] = None,
 ) -> EchoItemListOut:
-    """列出当前账号自己的回响条目（200；``id`` 升序、游标分页）。
+    """列出当前账号自己的回响条目（200；``id`` 升序、游标分页，返回 ``total`` 全量计数）。
 
     只返回本人数据（其他账号含管理员的条目不可见）；可选 ``status``/``stage`` 精确过滤；
-    非法枚举或越界 ``stage``/``limit`` → 422 ``VALIDATION_ERROR``。
+    ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）；非法枚举或越界
+    ``stage``/``limit`` → 422 ``VALIDATION_ERROR``。
     """
-    rows, next_cursor = repo.list_echo_items(
+    rows, next_cursor, total = repo.list_echo_items(
         db,
         user_id=_uid(user),
         status=status.value if status is not None else None,
@@ -309,7 +338,9 @@ def list_echo_items(
         limit=limit,
         cursor=cursor,
     )
-    return EchoItemListOut(items=[_echo_out(row) for row in rows], next_cursor=next_cursor)
+    return EchoItemListOut(
+        items=[_echo_out(row) for row in rows], next_cursor=next_cursor, total=total
+    )
 
 
 @router.get(
@@ -449,8 +480,11 @@ def list_practice_sessions(
         str | None, Query(max_length=128, description="上一页返回的 next_cursor")
     ] = None,
 ) -> PracticeSessionListOut:
-    """列出当前账号自己的练习会话（200；``id`` 升序、游标分页）；只返回本人数据。"""
-    rows, next_cursor = repo.list_practice_sessions(
+    """列出当前账号自己的练习会话（200；``id`` 升序、游标分页）；只返回本人数据。
+
+    ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）。
+    """
+    rows, next_cursor, total = repo.list_practice_sessions(
         db,
         user_id=_uid(user),
         status=status.value if status is not None else None,
@@ -459,7 +493,7 @@ def list_practice_sessions(
         cursor=cursor,
     )
     return PracticeSessionListOut(
-        items=[_practice_out(row) for row in rows], next_cursor=next_cursor
+        items=[_practice_out(row) for row in rows], next_cursor=next_cursor, total=total
     )
 
 
@@ -592,8 +626,11 @@ def list_grading_sessions(
         str | None, Query(max_length=128, description="上一页返回的 next_cursor")
     ] = None,
 ) -> GradingSessionListOut:
-    """列出当前账号自己的批阅会话（200；``id`` 升序、游标分页）；只返回本人数据。"""
-    rows, next_cursor = repo.list_grading_sessions(
+    """列出当前账号自己的批阅会话（200；``id`` 升序、游标分页）；只返回本人数据。
+
+    ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）。
+    """
+    rows, next_cursor, total = repo.list_grading_sessions(
         db,
         user_id=_uid(user),
         status=status.value if status is not None else None,
@@ -601,7 +638,9 @@ def list_grading_sessions(
         limit=limit,
         cursor=cursor,
     )
-    return GradingSessionListOut(items=[_grading_out(row) for row in rows], next_cursor=next_cursor)
+    return GradingSessionListOut(
+        items=[_grading_out(row) for row in rows], next_cursor=next_cursor, total=total
+    )
 
 
 @router.get(
@@ -809,15 +848,20 @@ def list_selection_sheets(
         str | None, Query(max_length=128, description="上一页返回的 next_cursor")
     ] = None,
 ) -> SelectionSheetListOut:
-    """列出当前账号自己的选题单（200；``id`` 升序、游标分页）；只返回本人数据。"""
-    rows, next_cursor = repo.list_selection_sheets(
+    """列出当前账号自己的选题单（200；``id`` 升序、游标分页）；只返回本人数据。
+
+    ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）。
+    """
+    rows, next_cursor, total = repo.list_selection_sheets(
         db,
         user_id=_uid(user),
         status=status.value if status is not None else None,
         limit=limit,
         cursor=cursor,
     )
-    return SelectionSheetListOut(items=[_sheet_out(row) for row in rows], next_cursor=next_cursor)
+    return SelectionSheetListOut(
+        items=[_sheet_out(row) for row in rows], next_cursor=next_cursor, total=total
+    )
 
 
 @router.get(
@@ -966,7 +1010,7 @@ def assemble_selection_sheet(sheet_id: str, db: Db, user: CurrentUser) -> Select
 
 
 # ===========================================================================
-# 五、新题型落库（tag: new-question-types；读公开，写 Bearer）
+# 五、新题型落库（tag: new-question-types；读公开 + 可选 Bearer，写 Bearer）
 # ===========================================================================
 
 
@@ -978,6 +1022,7 @@ def assemble_selection_sheet(sheet_id: str, db: Db, user: CurrentUser) -> Select
 )
 def list_new_question_types(
     db: Db,
+    viewer: OptionalUser,
     status: Annotated[ContentStatus | None, Query(description="按审核状态过滤（6 项枚举）")] = None,
     chapter: Annotated[
         str | None, Query(max_length=100, description="按章节精确过滤（如 ch1/ch2）")
@@ -990,22 +1035,35 @@ def list_new_question_types(
         str | None, Query(max_length=128, description="上一页返回的 next_cursor")
     ] = None,
 ) -> NewQuestionTypeListOut:
-    """列出新题型（200，公开只读，无需登录）：``id`` 升序、游标分页。
+    """列出新题型（200，公开只读，可选 Bearer 会话）：``id`` 升序、游标分页。
 
-    可选精确过滤 ``status``（6 项审核状态）、``chapter``、``category``；非法枚举或越界
-    ``limit`` → 422 ``VALIDATION_ERROR``。只读接口，不修改任何数据。
+    可见性（只读，不修改任何数据）：
+
+    - 匿名：只返回审核通过类状态（``approved``/``approved_with_changes``）；草稿、待审、
+      驳回、下架不可见；
+    - 已登录的非管理员：公开状态 + 本人创建的条目（含草稿/待审/驳回/下架）；
+    - 管理员：全部状态（供审核/维护使用）。
+
+    可选精确过滤 ``status``（6 项审核状态）、``chapter``、``category``，与可见性取交集
+    （匿名查 ``draft`` 得到空列表）；``total`` 为当前身份可见且满足过滤条件的总条数
+    （``COUNT(*)``，不受 ``cursor``/``limit`` 影响）。非法枚举或越界 ``limit`` → 422
+    ``VALIDATION_ERROR``。
     """
-    rows, next_cursor = repo.list_new_question_types(
+    include_all, viewer_id = _nqt_scope(viewer)
+    rows, next_cursor, total = repo.list_new_question_types(
         db,
         status=status.value if status is not None else None,
         chapter=chapter,
         category=category,
         limit=limit,
         cursor=cursor,
+        include_all=include_all,
+        viewer_id=viewer_id,
     )
     return NewQuestionTypeListOut(
         items=[_nqt_out(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 
@@ -1015,10 +1073,16 @@ def list_new_question_types(
     tags=["new-question-types"],
     summary="获取新题型（公开只读）",
 )
-def get_new_question_type(nqt_id: str, db: Db) -> NewQuestionTypeOut:
-    """按 ID 获取新题型（200，公开只读）；不存在 → 404 ``NEW_QUESTION_TYPE_NOT_FOUND``。"""
+def get_new_question_type(nqt_id: str, db: Db, viewer: OptionalUser) -> NewQuestionTypeOut:
+    """按 ID 获取新题型（200，公开只读，可选 Bearer 会话）。
+
+    审核通过类状态（``approved``/``approved_with_changes``）任何人可读；非公开状态
+    （草稿/待审/驳回/下架）仅创建者本人与管理员可读。不存在与当前身份不可见统一返回
+    404 ``NEW_QUESTION_TYPE_NOT_FOUND``（不泄露草稿是否存在）。
+    """
     row = repo.get_new_question_type(db, nqt_id)
-    if row is None:
+    include_all, viewer_id = _nqt_scope(viewer)
+    if row is None or not _nqt_visible(row, include_all, viewer_id):
         raise NotFoundError("NEW_QUESTION_TYPE_NOT_FOUND", _NEW_QUESTION_TYPE_NOT_FOUND_MESSAGE)
     return _nqt_out(row)
 

@@ -4,7 +4,7 @@
 //! - 「我来定」给 2 / 1 / 0 分或标存疑：人工点一次即覆盖 AI 判定并留痕，得分环/进度条平滑。
 //! - 无评分细则降级（`Q1_NO_RUBRIC=1`）：整栏「参考解析，非高考评分口径」，不给分、不显示总分。
 
-use egui::{Align2, Color32, Ui};
+use egui::{Align2, Color32, Sense, Ui};
 use q1_ui::copy;
 use q1_ui::theme::{DANGER, DIM, GOLD, INK, INK2, LINE, MUTED, OK, PANEL2, SKY, VIOLET, WARN};
 use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
@@ -12,6 +12,7 @@ use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
 use crate::ui::Canvas;
 use crate::ui::demo;
 use crate::ui::kit::{self, NoteKind};
+use crate::ui::remote;
 use crate::ui::state::{DesktopState, INNER_X0, score_fraction};
 
 const BODY_Y: f32 = 142.0;
@@ -25,6 +26,11 @@ const COL3_W: f32 = 356.0;
 
 /// 绘制 D-08。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    // 已连接服务端：显示真实批阅台（离线时保持原演示态）。
+    if st.remote.is_ready() {
+        draw_real(ui, c, st);
+        return;
+    }
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
 
@@ -55,6 +61,23 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c.px(11.0),
         );
         let mut rx = 1420.0 - pw - 8.0;
+        // D-18 入口：进入全屏做题区（无侧栏 / 顶栏 / 状态行；Esc 返回批阅台）。
+        rx -= 100.0;
+        if kit::btn(
+            ui,
+            c,
+            rx,
+            y - 15.0,
+            100.0,
+            30.0,
+            "全屏做题",
+            ButtonKind::Primary,
+            reduce,
+            true,
+        ) {
+            st.enter_exam();
+        }
+        rx -= 6.0;
         let btns: [(&str, f32, &str); 4] = [
             (
                 "下一题",
@@ -849,5 +872,518 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             kit::para(&p, c, ix, y, iw, why, 10.5, DIM, 16.5);
         }
         let _ = (GOLD, LINE, Color32::TRANSPARENT, with_alpha(OK, 10));
+    });
+}
+
+/// 已连接服务端：D-08 真实批阅台（会话列表 / 新建 / 采分点人工定夺 / 定稿 / 写回回响）。
+fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let elapsed = st.screen_elapsed;
+    let (sessions, questions) = match st.remote.data.as_ref() {
+        Some(d) => (d.grading_sessions.clone(), d.questions.clone()),
+        None => return,
+    };
+    let busy = st.grading_busy;
+    let g = st.real_grading_view();
+    let current_id = g.as_ref().map(|x| x.id.clone()).unwrap_or_default();
+    let q_sel = if questions.is_empty() {
+        0
+    } else {
+        st.grading_question_idx.min(questions.len() - 1)
+    };
+    let body_y = 112.0;
+    let body_h = 764.0;
+    let lx = INNER_X0;
+    let lw = 330.0;
+    let mx = lx + lw + 14.0;
+    let mw = 470.0;
+    let rx = mx + mw + 14.0;
+    let rw = 1420.0 - rx;
+
+    // ---------- 顶部工具行 ----------
+    kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
+        let p = ui.painter().clone();
+        let _ = kit::pill_at(
+            &p,
+            c,
+            INNER_X0,
+            84.0,
+            "真实",
+            VIOLET,
+            with_alpha(VIOLET, 22),
+            Some(with_alpha(VIOLET, 110)),
+            11.0,
+        );
+        text(
+            &p,
+            c.pt(INNER_X0 + 52.0, 84.0),
+            Align2::LEFT_CENTER,
+            "批阅台 · 真实接口（/api/v1/grading/…）",
+            c.px(11.5),
+            MUTED,
+        );
+        // D-18 入口：全屏做题区（真实热身小练会话；不足 5 题回演示题并提示）。
+        if kit::btn(
+            ui,
+            c,
+            1420.0 - 96.0 - 112.0,
+            70.0,
+            106.0,
+            28.0,
+            "全屏做题",
+            ButtonKind::Primary,
+            reduce,
+            !busy,
+        ) {
+            st.enter_exam();
+        }
+        if kit::btn(
+            ui,
+            c,
+            1420.0 - 96.0,
+            70.0,
+            96.0,
+            28.0,
+            "刷新数据",
+            ButtonKind::Ghost,
+            reduce,
+            !busy,
+        ) {
+            st.refresh_remote();
+        }
+    });
+
+    // ---------- 左栏：我的批阅会话 ----------
+    kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(lx, body_y, lw, body_h), 15.0);
+        let ix = lx + 14.0;
+        let iw = lw - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            body_y + 24.0,
+            iw,
+            "我的批阅会话",
+            "GET /api/v1/grading/sessions",
+        );
+        let mut y = body_y + 46.0;
+        if sessions.is_empty() {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, y, iw, 70.0),
+                "暂无批阅会话。在中栏选择题目、粘贴答卷文本后点「开始批阅」。",
+                c.px(11.5),
+                DIM,
+                c.px(17.0),
+            );
+            y += 76.0;
+        }
+        for (i, s) in sessions.iter().enumerate() {
+            if y + 48.0 > body_y + body_h - 60.0 {
+                break;
+            }
+            let sid = s.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let status = s.get("status").and_then(|v| v.as_str()).unwrap_or("");
+            let has_rubric = s
+                .get("has_rubric")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let score = s.get("score").and_then(|v| v.as_f64());
+            let full = s.get("full_score").and_then(|v| v.as_f64());
+            let rr = c.rect(ix, y, iw, 44.0);
+            let resp = ui.interact(
+                rr,
+                ui.scope_id().with(("d08-real-session", i)),
+                Sense::click(),
+            );
+            let active = sid == current_id;
+            if active {
+                p.rect_filled(rr, q1_ui::theme::cr(8.0), with_alpha(GOLD, 18));
+                kit::outline(&p, rr, 8.0, with_alpha(GOLD, 130));
+            } else if resp.hovered() {
+                p.rect_filled(rr, q1_ui::theme::cr(8.0), with_alpha(SKY, 12));
+            }
+            text(
+                &p,
+                c.pt(ix + 8.0, y + 14.0),
+                Align2::LEFT_CENTER,
+                remote::clip_chars(sid, 22),
+                c.px(12.0),
+                if active { INK } else { INK2 },
+            );
+            let score_txt = match (score, full) {
+                (Some(a), Some(b)) => format!("{} / {}", remote::fmt_num(a), remote::fmt_num(b)),
+                _ => "未定稿".to_owned(),
+            };
+            let meta = format!(
+                "{status} · {} · {score_txt}",
+                if has_rubric { "有细则" } else { "无细则" }
+            );
+            text(
+                &p,
+                c.pt(ix + 8.0, y + 30.0),
+                Align2::LEFT_CENTER,
+                meta,
+                c.px(10.5),
+                MUTED,
+            );
+            if resp.clicked() && !busy {
+                st.load_real_grading(sid);
+            }
+            y += 48.0;
+        }
+        kit::para(
+            &p,
+            c,
+            ix,
+            body_y + body_h - 46.0,
+            iw,
+            "会话按账号隔离（仅本人）；点击行读取详情（含采分点）。",
+            10.0,
+            DIM,
+            15.0,
+        );
+    });
+
+    // ---------- 中栏：新建批阅会话 ----------
+    kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(mx, body_y, mw, body_h), 15.0);
+        let ix = mx + 14.0;
+        let iw = mw - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            body_y + 24.0,
+            iw,
+            "新建批阅会话",
+            "POST /api/v1/grading/sessions",
+        );
+        let mut y = body_y + 46.0;
+        kit::klabel(
+            &p,
+            c,
+            ix,
+            y,
+            &format!(
+                "选题（GET /questions · 共 {} 条，前 4 条可选）",
+                questions.len()
+            ),
+        );
+        y += 12.0;
+        if questions.is_empty() {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, y, iw, 44.0),
+                "服务端题库为空：无法创建批阅会话（需要先有题目）。",
+                c.px(11.0),
+                WARN,
+                c.px(17.0),
+            );
+            y += 48.0;
+        }
+        for (i, q) in questions.iter().take(4).enumerate() {
+            let qid = q.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let stem_text = q
+                .get("stem")
+                .and_then(|s| s.get("text"))
+                .and_then(|t| t.as_str())
+                .unwrap_or("");
+            let rr = c.rect(ix, y, iw, 34.0);
+            let resp = ui.interact(rr, ui.scope_id().with(("d08-real-q", i)), Sense::click());
+            let active = i == q_sel;
+            if active {
+                p.rect_filled(rr, q1_ui::theme::cr(6.0), with_alpha(VIOLET, 22));
+                kit::outline(&p, rr, 6.0, with_alpha(VIOLET, 120));
+            } else if resp.hovered() {
+                p.rect_filled(rr, q1_ui::theme::cr(6.0), with_alpha(SKY, 10));
+            }
+            text(
+                &p,
+                c.pt(ix + 8.0, y + 17.0),
+                Align2::LEFT_CENTER,
+                format!(
+                    "{} · {}",
+                    remote::clip_chars(qid, 14),
+                    remote::clip_chars(stem_text, 30)
+                ),
+                c.px(11.0),
+                if active { INK } else { INK2 },
+            );
+            if resp.clicked() {
+                st.grading_question_idx = i;
+            }
+            y += 36.0;
+        }
+        y += 6.0;
+        kit::klabel(&p, c, ix, y, "答卷文本（识别后，recognized_text）");
+        y += 12.0;
+        let _ = kit::text_area(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            150.0,
+            &mut st.grading_text,
+            "粘贴或输入作答文本",
+            12.0,
+            !busy,
+            4000,
+        );
+        y += 160.0;
+        let can_create = !busy && !questions.is_empty();
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            y,
+            150.0,
+            34.0,
+            "开始批阅",
+            ButtonKind::Primary,
+            reduce,
+            can_create,
+        ) {
+            st.create_real_grading();
+        }
+        y += 44.0;
+        let note = "不显式传 rubric_id：服务端用题目内联评分细则；内联采分点为空 → has_rubric=false（降级：不给分、不显示总分，仍可定稿并写回回响）。";
+        let nh = kit::note_h(&p, c, note, iw, 10.5).max(44.0);
+        kit::note_line(&p, c, ix, y, iw, nh, note, NoteKind::Info, 10.5);
+    });
+
+    // ---------- 右栏：当前批阅会话 ----------
+    kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(rx, body_y, rw, body_h), 15.0);
+        let ix = rx + 14.0;
+        let iw = rw - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            body_y + 24.0,
+            iw,
+            "当前批阅会话",
+            "GET /grading/sessions/{id} · 含采分点",
+        );
+        let mut y = body_y + 46.0;
+        let Some(g) = &g else {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, y, iw, 80.0),
+                "没有选中的批阅会话：先在左栏点一个会话，或在中栏创建。",
+                c.px(11.5),
+                DIM,
+                c.px(17.0),
+            );
+            return;
+        };
+        kit::kv(&p, c, ix, y, "会话", &remote::clip_chars(&g.id, 24));
+        y += 22.0;
+        kit::kv(
+            &p,
+            c,
+            ix,
+            y,
+            "状态",
+            &format!(
+                "{} · {}",
+                g.status,
+                if g.status == "finalized" {
+                    "已定稿（只读）"
+                } else {
+                    "草稿"
+                }
+            ),
+        );
+        y += 22.0;
+        kit::kv(
+            &p,
+            c,
+            ix,
+            y,
+            "细则",
+            if g.has_rubric {
+                "有（按采分点给分）"
+            } else {
+                "无（降级，不给分）"
+            },
+        );
+        y += 22.0;
+        if g.has_rubric {
+            let earned: f64 = g.points.iter().filter_map(|p| p.awarded_score).sum();
+            let full: f64 = g.points.iter().map(|p| p.max_score).sum();
+            let txt = if g.status == "finalized" {
+                format!(
+                    "{} / {}",
+                    g.score
+                        .map(remote::fmt_num)
+                        .unwrap_or_else(|| "—".to_owned()),
+                    g.full_score
+                        .map(remote::fmt_num)
+                        .unwrap_or_else(|| "—".to_owned())
+                )
+            } else {
+                format!(
+                    "已给 {} / 满分 {}（定稿后结算）",
+                    remote::fmt_num(earned),
+                    remote::fmt_num(full)
+                )
+            };
+            kit::kv(&p, c, ix, y, "得分", &txt);
+            y += 22.0;
+        } else {
+            kit::note_line(
+                &p,
+                c,
+                ix,
+                y,
+                iw,
+                34.0,
+                "无评分细则：不给分、不显示总分（Q1 降级为参考）；仍可定稿并写回回响。",
+                NoteKind::Warn,
+                10.5,
+            );
+            y += 40.0;
+        }
+        let can_judge = g.status == "draft" && g.has_rubric && !busy;
+        for pt in g.points.iter().take(6) {
+            if y + 52.0 > body_y + body_h - 96.0 {
+                break;
+            }
+            let (st_fg, st_bg, st_txt) = match pt.status.as_str() {
+                "hit" => (OK, with_alpha(OK, 22), "得分"),
+                "miss" => (DANGER, with_alpha(DANGER, 22), "0 分"),
+                _ => (WARN, with_alpha(WARN, 22), "存疑"),
+            };
+            let names = format!(
+                "{}（满分 {}）",
+                remote::clip_chars(&pt.name, 16),
+                remote::fmt_num(pt.max_score)
+            );
+            text(
+                &p,
+                c.pt(ix, y + 10.0),
+                Align2::LEFT_CENTER,
+                &names,
+                c.px(11.5),
+                INK,
+            );
+            let pw = kit::pill_w(st_txt, 10.0);
+            widgets::pill(
+                &p,
+                c.rect(ix + iw - pw, y, pw, 20.0),
+                st_txt,
+                st_fg,
+                st_bg,
+                Some(with_alpha(st_fg, 110)),
+                c.px(10.0),
+            );
+            y += 22.0;
+            let bw = (iw - 8.0) / 3.0;
+            if kit::btn(
+                ui,
+                c,
+                ix,
+                y,
+                bw,
+                24.0,
+                "得分",
+                ButtonKind::Ghost,
+                reduce,
+                can_judge,
+            ) {
+                st.judge_real_point(&pt.id, 1);
+            }
+            if kit::btn(
+                ui,
+                c,
+                ix + bw + 4.0,
+                y,
+                bw,
+                24.0,
+                "0 分",
+                ButtonKind::Ghost,
+                reduce,
+                can_judge,
+            ) {
+                st.judge_real_point(&pt.id, 0);
+            }
+            if kit::btn(
+                ui,
+                c,
+                ix + (bw + 4.0) * 2.0,
+                y,
+                bw,
+                24.0,
+                "存疑",
+                ButtonKind::Ghost,
+                reduce,
+                can_judge,
+            ) {
+                st.judge_real_point(&pt.id, -1);
+            }
+            y += 30.0;
+        }
+        if g.has_rubric && g.points.is_empty() {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, y, iw, 30.0),
+                "has_rubric=true 但采分点为空（异常响应）",
+                c.px(10.5),
+                WARN,
+                c.px(16.0),
+            );
+        }
+        let can_finalize = g.status == "draft" && !busy;
+        let can_writeback = g.status == "finalized" && !busy;
+        let bw = (iw - 8.0) / 2.0;
+        let by = body_y + body_h - 82.0;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            by,
+            bw,
+            32.0,
+            "定稿阅笺",
+            ButtonKind::Primary,
+            reduce,
+            can_finalize,
+        ) {
+            st.finalize_real_grading();
+        }
+        if kit::btn(
+            ui,
+            c,
+            ix + bw + 8.0,
+            by,
+            bw,
+            32.0,
+            "写回回响",
+            ButtonKind::Soft,
+            reduce,
+            can_writeback,
+        ) {
+            st.writeback_real_grading();
+        }
+        let foot = if !g.echo_item_id.is_empty() {
+            format!(
+                "已写回回响：{}（幂等）",
+                remote::clip_chars(&g.echo_item_id, 24)
+            )
+        } else if g.status == "finalized" {
+            "已定稿：可写回回响；写回后加入第 1 阶「原题」（幂等）。".to_owned()
+        } else {
+            "逐点定夺后才能定稿（仍有存疑 → 409 GRADING_PENDING_UNRESOLVED）；定稿后只读。"
+                .to_owned()
+        };
+        kit::para(&p, c, ix, by + 40.0, iw, &foot, 10.0, DIM, 15.0);
+        let _ = (Color32::TRANSPARENT, VIOLET, OK, WARN, DANGER);
     });
 }

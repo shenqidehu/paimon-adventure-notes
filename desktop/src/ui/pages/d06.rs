@@ -10,6 +10,7 @@ use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
 use crate::ui::Canvas;
 use crate::ui::demo;
 use crate::ui::kit::{self, NoteKind};
+use crate::ui::remote;
 use crate::ui::state::{DesktopState, INNER_X0, ItemState, Page};
 
 const BODY_Y: f32 = 108.0;
@@ -23,6 +24,11 @@ const COL3_W: f32 = 300.0;
 
 /// 绘制 D-06。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    // 已连接服务端：显示真实录入条目（离线时保持原演示态）。
+    if st.remote.is_ready() {
+        draw_real(ui, c, st);
+        return;
+    }
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
 
@@ -629,4 +635,443 @@ fn field_label(
         );
     }
     let _ = (INK, OK, Color32::TRANSPARENT);
+}
+
+/// 已连接服务端：D-06 真实录入条目（只读字段 + 提交审核）。
+fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let elapsed = st.screen_elapsed;
+    let items = st.real_ingest_items();
+    let idx = if items.is_empty() {
+        0
+    } else {
+        st.real_item_idx.min(items.len() - 1)
+    };
+    if !items.is_empty() && st.stem_input.is_empty() {
+        st.select_real_item(idx);
+    }
+    let items = st.real_ingest_items();
+    let current = items.get(idx).cloned();
+    // 可编辑 / 可提交：非 submitted、非 discarded，且没有在途请求。
+    let can_edit = current
+        .as_ref()
+        .is_some_and(|it| !matches!(it.status.as_str(), "submitted" | "discarded"))
+        && !st.proof_busy;
+    let can_submit = can_edit;
+
+    // ---------- 流程条（位置指示） ----------
+    kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
+        let p = ui.painter().clone();
+        kit::flow_bar(
+            &p,
+            c,
+            INNER_X0,
+            82.0,
+            1184.0,
+            &demo::PROOF_FLOW,
+            st.time,
+            reduce,
+        );
+    });
+
+    // ---------- 左栏：真实条目列表 ----------
+    kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL1_X, BODY_Y, COL1_W, BODY_H), 15.0);
+        let ix = COL1_X + 14.0;
+        let iw = COL1_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            BODY_Y + 24.0,
+            iw,
+            "录入条目（真实）",
+            "GET /ingest/batches/{id} → items",
+        );
+        let mut y = BODY_Y + 48.0;
+        if items.is_empty() {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, y, iw, 80.0),
+                "当前批次没有条目。请先在「数据上传 / 导入」选择有页面与条目的批次。",
+                c.px(11.5),
+                DIM,
+                c.px(17.0),
+            );
+            return;
+        }
+        for (i, it) in items.iter().enumerate() {
+            if y + 46.0 > BODY_Y + BODY_H - 110.0 {
+                break;
+            }
+            let rr = c.rect(ix, y, iw, 42.0);
+            let resp = ui.interact(rr, ui.scope_id().with(("d06-real-item", i)), Sense::click());
+            let active = i == idx;
+            if active {
+                p.rect_filled(rr, q1_ui::theme::cr(8.0), with_alpha(GOLD, 20));
+                kit::outline(&p, rr, 8.0, with_alpha(GOLD, 130));
+            } else if resp.hovered() {
+                p.rect_filled(rr, q1_ui::theme::cr(8.0), with_alpha(SKY, 16));
+            }
+            let (dotc, pill_fg) = match it.status.as_str() {
+                "submitted" => (OK, MUTED),
+                "edited" => (GOLD, GOLD),
+                "discarded" => (DANGER, DANGER),
+                _ => (SKY, SKY),
+            };
+            widgets::dot_label(&p, c.pt(ix + 8.0, y + 14.0), dotc, "", c.px(11.0), dotc);
+            text(
+                &p,
+                c.pt(ix + 20.0, y + 14.0),
+                Align2::LEFT_CENTER,
+                format!("条目 {} · {}", it.item_no, it.status),
+                c.px(12.0),
+                if active { INK } else { INK2 },
+            );
+            text(
+                &p,
+                c.pt(ix + 20.0, y + 30.0),
+                Align2::LEFT_CENTER,
+                format!(
+                    "v{} · {} · {}",
+                    it.version,
+                    remote::clip_chars(&it.id, 18),
+                    remote::clip_chars(&it.stem_text, 16)
+                ),
+                c.px(10.5),
+                MUTED,
+            );
+            let _ = pill_fg;
+            if resp.clicked() {
+                st.select_real_item(i);
+            }
+            y += 44.0;
+        }
+        let why = "点条目把真实 payload 回填到中栏；题干与答案可改，右栏「保存校对」走 PATCH /ingest/items/{id}（成功 status=edited、version+1），「提交审核」走 POST …/submit。其余字段只读。";
+        kit::para(&p, c, ix, BODY_Y + BODY_H - 76.0, iw, why, 10.5, DIM, 16.5);
+    });
+
+    // ---------- 中栏：结构化字段（只读） ----------
+    kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL2_X, BODY_Y, COL2_W, BODY_H), 15.0);
+        let ix = COL2_X + 14.0;
+        let iw = COL2_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            BODY_Y + 24.0,
+            iw,
+            "结构化字段（题干 / 答案可改）",
+            "PATCH /ingest/items/{id}：只更新 stem.text 与 answer，其余只读",
+        );
+        let Some(it) = &current else {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, BODY_Y + 48.0, iw, 60.0),
+                "没有选中的真实条目。",
+                c.px(11.5),
+                DIM,
+                c.px(17.0),
+            );
+            return;
+        };
+        let mut y = BODY_Y + 44.0;
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "题干 stem.text",
+            false,
+            !st.stem_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.stem_input,
+            "（空）",
+            11.5,
+            can_edit,
+        );
+        y += 37.0;
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "公式 stem.latex",
+            false,
+            !st.formula_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.formula_input,
+            "（空）",
+            11.5,
+            false,
+        );
+        y += 37.0;
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "图引用 stem.figure_refs",
+            false,
+            !st.figure_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.figure_input,
+            "（空）",
+            11.5,
+            false,
+        );
+        y += 37.0;
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "选项 options",
+            false,
+            !st.options_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.options_input,
+            "（空）",
+            11.5,
+            false,
+        );
+        y += 37.0;
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "答案 answer",
+            false,
+            !st.answer_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.answer_input,
+            "（空）",
+            11.5,
+            can_edit,
+        );
+        y += 37.0;
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "解析 analysis.steps",
+            false,
+            !st.analysis_input.trim().is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.analysis_input,
+            "（空）",
+            11.5,
+            false,
+        );
+        y += 37.0;
+        let rubric_filled = !st.rubric_input.trim().is_empty();
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "评分细则 rubric.scoring_points",
+            false,
+            rubric_filled,
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.rubric_input,
+            "（空）",
+            11.5,
+            false,
+        );
+        y += 37.0;
+        let mut kp = it.knowledge_points.clone();
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "知识点 knowledge_points",
+            false,
+            !kp.is_empty(),
+            "",
+        );
+        y += 14.0;
+        let _ = kit::text_field(ui, c, ix, y, iw, 30.0, &mut kp, "（空）", 11.5, false);
+        y += 37.0;
+        let mut sv = format!("{} · v{}", it.status, it.version);
+        field_label(
+            &p,
+            c,
+            ix,
+            y,
+            "状态 status",
+            false,
+            true,
+            "只读 · 状态只能经把关台流转",
+        );
+        y += 14.0;
+        let _ = kit::text_field(ui, c, ix, y, iw, 30.0, &mut sv, "", 11.5, false);
+        let _ = y;
+    });
+
+    // ---------- 右栏：提交审核 ----------
+    kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL3_X, BODY_Y, COL3_W, BODY_H), 15.0);
+        let ix = COL3_X + 14.0;
+        let iw = COL3_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            BODY_Y + 24.0,
+            iw,
+            "提交审核（真实）",
+            "POST /api/v1/ingest/items/{id}/submit",
+        );
+        let mut y = BODY_Y + 48.0;
+        if let Some(it) = &current {
+            kit::kv(&p, c, ix, y, "条目", &remote::clip_chars(&it.id, 26));
+            y += 24.0;
+            kit::kv(
+                &p,
+                c,
+                ix,
+                y,
+                "状态",
+                &format!("{} · v{}", it.status, it.version),
+            );
+            y += 24.0;
+            if !it.question_id.is_empty() {
+                kit::kv(
+                    &p,
+                    c,
+                    ix,
+                    y,
+                    "题目",
+                    &remote::clip_chars(&it.question_id, 26),
+                );
+                y += 24.0;
+            }
+        } else {
+            text(
+                &p,
+                c.pt(ix, y),
+                Align2::LEFT_CENTER,
+                "没有选中的真实条目",
+                c.px(12.0),
+                DIM,
+            );
+            y += 24.0;
+        }
+        let note = "保存校对：PATCH /ingest/items/{id}，只改 stem.text 与 answer（其余字段只读带回原值）→ 成功后 status=edited、version+1。提交审核：POST …/submit → 单事务建草稿题并置 pending_review → 条目 submitted 锁定。服务端会拦：422 INGEST_PAYLOAD_INCOMPLETE / VALIDATION_ERROR、409 QUESTION_DUPLICATE、409 INGEST_ITEM_LOCKED / DISCARDED；失败保留输入并 toast 显示。";
+        let nh = kit::note_h(&p, c, note, iw, 10.5).max(76.0);
+        kit::note_line(&p, c, ix, y, iw, nh, note, NoteKind::Info, 10.5);
+        y += nh + 12.0;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            34.0,
+            "保存校对（真实）",
+            ButtonKind::Ghost,
+            reduce,
+            can_edit,
+        ) {
+            st.save_real_item();
+        }
+        y += 42.0;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            36.0,
+            "提交审核（真实）",
+            ButtonKind::Primary,
+            reduce,
+            can_submit,
+        ) {
+            st.submit_real_item();
+        }
+        y += 46.0;
+        kit::para(
+            &p,
+            c,
+            ix,
+            y,
+            iw,
+            "在途时按钮置灰防重复；submitted / discarded 条目不可编辑、不可提交。错误提示见 Toast（含 HTTP 状态与错误码）。",
+            10.5,
+            DIM,
+            16.5,
+        );
+    });
 }

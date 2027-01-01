@@ -154,9 +154,15 @@ def test_create_list_verify_and_log_redaction(
     assert 8 in manifest["db"]["schema_migrations"]
     assert manifest["files_count"] == 0
     assert manifest["files_size_bytes"] == 0
-    # 备份时库中只有两个已注册用户；print_jobs 不并入旧 counts 口径（保持 11 表兼容）
+    # 备份时库中只有两个已注册用户；S3 起新表纳入 counts（0006–0010）。
     assert manifest["counts"]["users"] == 2
-    assert "print_jobs" not in manifest["counts"]
+    assert manifest["counts"]["print_jobs"] == 0
+    assert manifest["counts"]["notes"] == 0 and manifest["counts"]["note_versions"] == 0
+    assert manifest["counts"]["new_question_types"] == 0
+    assert manifest["counts"]["ai_usage_logs"] == 0
+    # 默认单行实例策略/覆盖：迁移各插入一行。
+    assert manifest["counts"]["memory_settings"] == 1
+    assert manifest["counts"]["ai_baseline_overrides"] == 1
 
     # 响应不含本机路径、密码哈希或整库内容
     assert str(env["tmp"]) not in str(created)

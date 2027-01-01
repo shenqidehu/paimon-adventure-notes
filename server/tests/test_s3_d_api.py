@@ -382,7 +382,7 @@ def test_auth_required_on_personal_routes(client: TestClient) -> None:
     # 新题型读接口公开（无需登录）：空列表 200，未知 ID 404。
     response = client.get(f"{API}/new-question-types")
     assert response.status_code == 200, response.text
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
     _assert_error(
         client.get(f"{API}/new-question-types/nqt_missing"), 404, "NEW_QUESTION_TYPE_NOT_FOUND"
     )
@@ -618,11 +618,11 @@ def test_echo_list_filters_and_pagination(
     assert collected == ids
     # 空页（游标之后无数据）返回空列表 + null。
     tail = list_items(limit=1, cursor=ids[-1])
-    assert tail == {"items": [], "next_cursor": None}
+    assert tail == {"items": [], "next_cursor": None, "total": 3}
 
     # 过滤只影响本人：bob 仍为空。
     bob_items = client.get(f"{API}/echo/items", headers=bob["headers"]).json()
-    assert bob_items == {"items": [], "next_cursor": None}
+    assert bob_items == {"items": [], "next_cursor": None, "total": 0}
 
     _assert_error(
         client.get(f"{API}/echo/items", headers=alice["headers"], params={"status": "bogus"}),
@@ -1970,7 +1970,7 @@ def test_selection_sheet_crud_and_isolation(
     assert [row["id"] for row in listed["items"]] == sorted([created["id"], titled["id"]])
     assert listed["next_cursor"] is None
     bob_list = client.get(f"{API}/selection-sheets", headers=bob["headers"]).json()
-    assert bob_list == {"items": [], "next_cursor": None}
+    assert bob_list == {"items": [], "next_cursor": None, "total": 0}
 
     # PATCH：标题/状态；空 400；显式 null 422；未知字段 422。
     patched = client.patch(
@@ -2362,7 +2362,11 @@ def test_new_question_types_public_read_and_create(
     approved_qt = _make_approved_question_type(client, env, alice["headers"])
 
     # 公开读（匿名）。
-    assert client.get(f"{API}/new-question-types").json() == {"items": [], "next_cursor": None}
+    assert client.get(f"{API}/new-question-types").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
     _assert_error(
         client.get(f"{API}/new-question-types/nqt_missing"), 404, "NEW_QUESTION_TYPE_NOT_FOUND"
     )
@@ -2401,12 +2405,20 @@ def test_new_question_types_public_read_and_create(
     assert data["created_at"] == data["updated_at"]
     assert "created_by" not in data
 
-    # 匿名可读列表与详情（总库内容，公开只读）。
-    listed = client.get(f"{API}/new-question-types")
-    assert listed.status_code == 200, listed.text
-    assert [row["id"] for row in listed.json()["items"]] == [data["id"]]
-    detail = client.get(f"{API}/new-question-types/{data['id']}")
-    assert detail.status_code == 200 and detail.json() == data
+    # 草稿不公开：匿名与未创建者读不到（列表不含、详情 404），创建者本人可读自己的草稿。
+    anonymous_list = client.get(f"{API}/new-question-types")
+    assert anonymous_list.status_code == 200, anonymous_list.text
+    assert anonymous_list.json() == {"items": [], "next_cursor": None, "total": 0}
+    _assert_error(
+        client.get(f"{API}/new-question-types/{data['id']}"),
+        404,
+        "NEW_QUESTION_TYPE_NOT_FOUND",
+    )
+    own_detail = client.get(f"{API}/new-question-types/{data['id']}", headers=alice["headers"])
+    assert own_detail.status_code == 200 and own_detail.json() == data
+    own_list = client.get(f"{API}/new-question-types", headers=alice["headers"]).json()
+    assert [row["id"] for row in own_list["items"]] == [data["id"]]
+    assert own_list["total"] == 1
 
     # member 也可创建草稿（与 s3_content 一致）。
     bob_created = client.post(
@@ -2613,7 +2625,7 @@ def test_new_question_types_patch_status_gate_and_audit(
         "VALIDATION_ERROR",
     )
     assert error["details"] == {"field": "source_question_ids"}
-    unchanged = client.get(f"{API}/new-question-types/{nqt_id}").json()
+    unchanged = client.get(f"{API}/new-question-types/{nqt_id}", headers=alice["headers"]).json()
     assert unchanged["version"] == 2
     assert unchanged["title"] == "改后的标题"
     error = _assert_error(
@@ -2672,7 +2684,7 @@ def test_new_question_types_patch_status_gate_and_audit(
     assert first_details["from_version"] == 1
     assert "title" in first_details["changed_fields"]
 
-    # 列表过滤（status/chapter/category）与分页。
+    # 列表过滤（status/chapter/category）与分页：管理员（alice）可见全部状态（含 draft）。
     _execute(env, "UPDATE new_question_types SET status = 'draft' WHERE id = ?", (nqt_id,))
     second = client.post(
         f"{API}/new-question-types",
@@ -2680,20 +2692,39 @@ def test_new_question_types_patch_status_gate_and_audit(
         json=_nqt_body([approved_q], title="另一条", chapter="ch2", category="开放性"),
     ).json()
     _execute(env, "UPDATE new_question_types SET status = 'approved' WHERE id = ?", (second["id"],))
-    by_status = client.get(f"{API}/new-question-types", params={"status": "approved"}).json()
+    by_status = client.get(
+        f"{API}/new-question-types", params={"status": "approved"}, headers=alice["headers"]
+    ).json()
     assert [row["id"] for row in by_status["items"]] == [second["id"]]
-    by_chapter = client.get(f"{API}/new-question-types", params={"chapter": "ch2"}).json()
+    assert by_status["total"] == 1
+    by_chapter = client.get(
+        f"{API}/new-question-types", params={"chapter": "ch2"}, headers=alice["headers"]
+    ).json()
     assert [row["id"] for row in by_chapter["items"]] == [second["id"]]
-    no_chapter = client.get(f"{API}/new-question-types", params={"chapter": "ch1"}).json()
+    no_chapter = client.get(
+        f"{API}/new-question-types", params={"chapter": "ch1"}, headers=alice["headers"]
+    ).json()
     assert no_chapter["items"] == []  # 第一条的 chapter 已被 PATCH 清空
-    by_category = client.get(f"{API}/new-question-types", params={"category": "开放性"}).json()
+    by_category = client.get(
+        f"{API}/new-question-types", params={"category": "开放性"}, headers=alice["headers"]
+    ).json()
     assert [row["id"] for row in by_category["items"]] == [second["id"]]
-    page1 = client.get(f"{API}/new-question-types", params={"limit": 1}).json()
+    # 匿名只见 approved 的第二条；管理员按 limit=1 逐页取到两条，total 恒为 2（全量计数）。
+    anon_page = client.get(f"{API}/new-question-types", params={"limit": 1}).json()
+    assert [row["id"] for row in anon_page["items"]] == [second["id"]]
+    assert anon_page["next_cursor"] is None and anon_page["total"] == 1
+    page1 = client.get(
+        f"{API}/new-question-types", params={"limit": 1}, headers=alice["headers"]
+    ).json()
     assert len(page1["items"]) == 1 and page1["next_cursor"] == page1["items"][0]["id"]
+    assert page1["total"] == 2
     page2 = client.get(
-        f"{API}/new-question-types", params={"limit": 1, "cursor": page1["next_cursor"]}
+        f"{API}/new-question-types",
+        params={"limit": 1, "cursor": page1["next_cursor"]},
+        headers=alice["headers"],
     ).json()
     assert len(page2["items"]) == 1 and page2["next_cursor"] is None
+    assert page2["total"] == 2
     assert [page1["items"][0]["id"], page2["items"][0]["id"]] == sorted([nqt_id, second["id"]])
     _assert_error(
         client.get(f"{API}/new-question-types", params={"status": "bogus"}),
@@ -2705,3 +2736,263 @@ def test_new_question_types_patch_status_gate_and_audit(
         422,
         "VALIDATION_ERROR",
     )
+
+
+def test_new_question_types_visibility_by_role_and_status(
+    client: TestClient, env: dict[str, Path], alice: dict[str, Any], bob: dict[str, Any]
+) -> None:
+    """新题型读可见性：非公开状态匿名/普通用户不可见；创建者见本人草稿；管理员见全部。"""
+    carol = _account(client, "s3d_carol")
+    assert carol["role"] == "member"
+    approved_q = _make_approved(client, env, form="choice")
+
+    def create_nqt(headers: dict[str, str], title: str) -> str:
+        response = client.post(
+            f"{API}/new-question-types",
+            headers=headers,
+            json=_nqt_body([approved_q], title=title),
+        )
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
+
+    nqt_bob = create_nqt(bob["headers"], "bob 的草稿")
+    nqt_alice = create_nqt(alice["headers"], "alice 的草稿")
+
+    def listed_ids(
+        params: dict[str, str] | None = None, headers: dict[str, str] | None = None
+    ) -> tuple[list[str], int]:
+        response = client.get(
+            f"{API}/new-question-types", params=params or {}, headers=headers or {}
+        )
+        assert response.status_code == 200, response.text
+        body: dict[str, Any] = response.json()
+        return [str(row["id"]) for row in body["items"]], int(body["total"])
+
+    forged = {"Authorization": "Bearer forged-token"}
+    # 匿名（含带无效 Bearer 的请求，读接口不报 401）：看不到 draft；详情一律 404。
+    assert listed_ids() == ([], 0)
+    assert listed_ids(headers=forged) == ([], 0)
+    _assert_error(
+        client.get(f"{API}/new-question-types/{nqt_bob}"), 404, "NEW_QUESTION_TYPE_NOT_FOUND"
+    )
+    _assert_error(
+        client.get(f"{API}/new-question-types/{nqt_bob}", headers=forged),
+        404,
+        "NEW_QUESTION_TYPE_NOT_FOUND",
+    )
+
+    # bob（member，创建者）：只见自己的草稿；看不到 alice 的草稿。
+    assert listed_ids(headers=bob["headers"]) == ([nqt_bob], 1)
+    assert listed_ids({"status": "draft"}, headers=bob["headers"]) == ([nqt_bob], 1)
+    assert listed_ids({"status": "approved"}, headers=bob["headers"]) == ([], 0)
+    assert (
+        client.get(f"{API}/new-question-types/{nqt_bob}", headers=bob["headers"]).status_code == 200
+    )
+    _assert_error(
+        client.get(f"{API}/new-question-types/{nqt_alice}", headers=bob["headers"]),
+        404,
+        "NEW_QUESTION_TYPE_NOT_FOUND",
+    )
+
+    # carol（member，非创建者）：两条草稿都不可见。
+    assert listed_ids(headers=carol["headers"]) == ([], 0)
+    _assert_error(
+        client.get(f"{API}/new-question-types/{nqt_bob}", headers=carol["headers"]),
+        404,
+        "NEW_QUESTION_TYPE_NOT_FOUND",
+    )
+
+    # alice（admin）：可见全部状态（含 bob 的草稿）。
+    both = sorted([nqt_bob, nqt_alice])
+    assert listed_ids(headers=alice["headers"]) == (both, 2)
+    assert listed_ids({"status": "draft"}, headers=alice["headers"]) == (both, 2)
+    assert (
+        client.get(f"{API}/new-question-types/{nqt_bob}", headers=alice["headers"]).status_code
+        == 200
+    )
+
+    # 待审 / 驳回 / 下架：匿名、其他 member 列表不含、详情 404；创建者与管理员可见。
+    for locked in ("pending_review", "rejected", "archived"):
+        _execute(env, "UPDATE new_question_types SET status = ? WHERE id = ?", (locked, nqt_bob))
+        assert listed_ids() == ([], 0)
+        assert listed_ids({"status": locked}) == ([], 0)
+        assert listed_ids(headers=carol["headers"]) == ([], 0)
+        _assert_error(
+            client.get(f"{API}/new-question-types/{nqt_bob}"), 404, "NEW_QUESTION_TYPE_NOT_FOUND"
+        )
+        assert listed_ids(headers=bob["headers"]) == ([nqt_bob], 1)
+        assert listed_ids({"status": locked}, headers=bob["headers"]) == ([nqt_bob], 1)
+        assert (
+            client.get(f"{API}/new-question-types/{nqt_bob}", headers=bob["headers"]).status_code
+            == 200
+        )
+        assert listed_ids(headers=alice["headers"]) == (both, 2)
+
+    # 审核通过类状态（approved / approved_with_changes）公开可见，并可被状态过滤命中。
+    for public in ("approved", "approved_with_changes"):
+        _execute(env, "UPDATE new_question_types SET status = ? WHERE id = ?", (public, nqt_bob))
+        assert listed_ids() == ([nqt_bob], 1)
+        assert listed_ids({"status": public}) == ([nqt_bob], 1)
+        assert listed_ids(headers=carol["headers"]) == ([nqt_bob], 1)
+        detail = client.get(f"{API}/new-question-types/{nqt_bob}")
+        assert detail.status_code == 200
+        assert detail.json()["id"] == nqt_bob and detail.json()["status"] == public
+        # bob 仍看不到 alice 的草稿；管理员始终看到两条。
+        assert listed_ids(headers=bob["headers"]) == ([nqt_bob], 1)
+        assert listed_ids(headers=alice["headers"]) == (both, 2)
+    # 已非 draft 的 nqt_bob 不再出现在 draft 过滤里（bob 也看不到 alice 的 draft）。
+    assert listed_ids({"status": "draft"}) == ([], 0)
+    assert listed_ids({"status": "draft"}, headers=bob["headers"]) == ([], 0)
+    assert listed_ids({"status": "draft"}, headers=alice["headers"]) == ([nqt_alice], 1)
+
+
+def test_list_total_is_full_count_not_page_size(
+    client: TestClient, env: dict[str, Path], alice: dict[str, Any], bob: dict[str, Any]
+) -> None:
+    """五个列表接口的 total 是满足过滤条件的 COUNT(*)（不受 limit/cursor 影响），不是页内条数。"""
+    approved = [_make_approved(client, env, form="choice") for _ in range(3)]
+
+    # 回响：3 条（2 pending + 1 doing）。
+    echo_ids: list[str] = []
+    for qid in approved:
+        response = client.post(
+            f"{API}/echo/items", headers=alice["headers"], json={"question_id": qid}
+        )
+        assert response.status_code == 200, response.text
+        echo_ids.append(str(response.json()["item"]["id"]))
+    # 把第二题对应的回响置 doing（回响 id 随机，按题目 ID 定位）。
+    echo_items = client.get(
+        f"{API}/echo/items", headers=alice["headers"], params={"limit": 200}
+    ).json()["items"]
+    doing_item = next(row for row in echo_items if row["question_id"] == approved[1])
+    doing_id = str(doing_item["id"])
+    assert (
+        client.patch(
+            f"{API}/echo/items/{doing_id}", headers=alice["headers"], json={"status": "doing"}
+        ).status_code
+        == 200
+    )
+    echo_page = client.get(
+        f"{API}/echo/items", headers=alice["headers"], params={"limit": 1}
+    ).json()
+    assert len(echo_page["items"]) == 1 and echo_page["total"] == 3
+    assert echo_page["next_cursor"] == echo_page["items"][0]["id"]
+    echo_tail = client.get(
+        f"{API}/echo/items",
+        headers=alice["headers"],
+        params={"limit": 1, "cursor": max(echo_ids)},
+    ).json()
+    assert echo_tail["items"] == [] and echo_tail["total"] == 3
+    echo_pending = client.get(
+        f"{API}/echo/items",
+        headers=alice["headers"],
+        params={"status": "pending", "limit": 1},
+    ).json()
+    assert echo_pending["total"] == 2 and len(echo_pending["items"]) == 1
+    echo_dropped = client.get(
+        f"{API}/echo/items", headers=alice["headers"], params={"status": "dropped"}
+    ).json()
+    assert echo_dropped["total"] == 0 and echo_dropped["items"] == []
+    assert client.get(f"{API}/echo/items", headers=bob["headers"]).json()["total"] == 0
+
+    # 练习会话：2 个（warmup 1 + focus 1）。
+    for mode, qids in (("warmup", approved[:1]), ("focus", approved[:2])):
+        response = client.post(
+            f"{API}/practice/sessions",
+            headers=alice["headers"],
+            json={"mode": mode, "question_ids": qids},
+        )
+        assert response.status_code == 201, response.text
+    practice_page = client.get(
+        f"{API}/practice/sessions", headers=alice["headers"], params={"limit": 1}
+    ).json()
+    assert len(practice_page["items"]) == 1 and practice_page["total"] == 2
+    focus = client.get(
+        f"{API}/practice/sessions",
+        headers=alice["headers"],
+        params={"mode": "focus", "limit": 1},
+    ).json()
+    assert focus["total"] == 1 and len(focus["items"]) == 1
+    assert client.get(f"{API}/practice/sessions", headers=bob["headers"]).json()["total"] == 0
+
+    # 批阅会话：同一题（内联细则）2 个草稿。
+    rubric_q = _make_question(client, form="solution", rubric=_inline_rubric("p1", 4.0))
+    for _ in range(2):
+        response = client.post(
+            f"{API}/grading/sessions", headers=alice["headers"], json={"question_id": rubric_q}
+        )
+        assert response.status_code == 201, response.text
+    grading_page = client.get(
+        f"{API}/grading/sessions", headers=alice["headers"], params={"limit": 1}
+    ).json()
+    assert len(grading_page["items"]) == 1 and grading_page["total"] == 2
+    grading_draft = client.get(
+        f"{API}/grading/sessions",
+        headers=alice["headers"],
+        params={"status": "draft", "limit": 1},
+    ).json()
+    assert grading_draft["total"] == 2 and len(grading_draft["items"]) == 1
+    grading_final = client.get(
+        f"{API}/grading/sessions", headers=alice["headers"], params={"status": "finalized"}
+    ).json()
+    assert grading_final["total"] == 0 and grading_final["items"] == []
+    assert client.get(f"{API}/grading/sessions", headers=bob["headers"]).json()["total"] == 0
+
+    # 选题单：3 个，其中 1 个归档。
+    sheet_ids: list[str] = []
+    for index in range(3):
+        response = client.post(
+            f"{API}/selection-sheets", headers=alice["headers"], json={"title": f"选题单 {index}"}
+        )
+        assert response.status_code == 201, response.text
+        sheet_ids.append(str(response.json()["id"]))
+    assert (
+        client.patch(
+            f"{API}/selection-sheets/{sheet_ids[0]}",
+            headers=alice["headers"],
+            json={"status": "archived"},
+        ).status_code
+        == 200
+    )
+    sheets_page = client.get(
+        f"{API}/selection-sheets", headers=alice["headers"], params={"limit": 1}
+    ).json()
+    assert len(sheets_page["items"]) == 1 and sheets_page["total"] == 3
+    sheets_draft = client.get(
+        f"{API}/selection-sheets",
+        headers=alice["headers"],
+        params={"status": "draft", "limit": 1},
+    ).json()
+    assert sheets_draft["total"] == 2 and len(sheets_draft["items"]) == 1
+    sheets_archived = client.get(
+        f"{API}/selection-sheets", headers=alice["headers"], params={"status": "archived"}
+    ).json()
+    assert sheets_archived["total"] == 1
+    assert client.get(f"{API}/selection-sheets", headers=bob["headers"]).json()["total"] == 0
+
+    # 新题型：3 条（2 approved + 1 draft）：匿名 total=2，管理员 total=3（页内 limit=1）。
+    nqt_ids: list[str] = []
+    for index in range(3):
+        response = client.post(
+            f"{API}/new-question-types",
+            headers=alice["headers"],
+            json=_nqt_body([approved[0]], title=f"新题型 {index}"),
+        )
+        assert response.status_code == 201, response.text
+        nqt_ids.append(str(response.json()["id"]))
+    _execute(
+        env,
+        "UPDATE new_question_types SET status = 'approved' WHERE id IN (?, ?)",
+        (nqt_ids[0], nqt_ids[1]),
+    )
+    anon_nqt = client.get(f"{API}/new-question-types", params={"limit": 1}).json()
+    assert len(anon_nqt["items"]) == 1 and anon_nqt["total"] == 2
+    admin_nqt = client.get(
+        f"{API}/new-question-types", headers=alice["headers"], params={"limit": 1}
+    ).json()
+    assert len(admin_nqt["items"]) == 1 and admin_nqt["total"] == 3
+    approved_cursor = max(nqt_ids[:2])
+    anon_tail = client.get(
+        f"{API}/new-question-types", params={"limit": 1, "cursor": approved_cursor}
+    ).json()
+    assert anon_tail["items"] == [] and anon_tail["total"] == 2

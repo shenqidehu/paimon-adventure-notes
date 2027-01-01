@@ -82,3 +82,20 @@ def get_current_user(
     if user is None:
         raise UnauthorizedError("UNAUTHENTICATED", _UNAUTHENTICATED_MESSAGE)
     return user
+
+
+def get_optional_user(
+    request: Request,
+    db: Annotated[sqlite3.Connection, Depends(get_db)],
+) -> dict[str, object] | None:
+    """可选认证依赖：带有效 Bearer 会话时返回当前用户，否则返回 ``None``（不抛 401）。
+
+    用于「公开读 + 登录后按身份扩展可见范围」的接口（例如新题型：匿名也能读公开状态，
+    创建者本人可读自己的草稿，管理员可读全部）。缺失 ``Authorization``、非 Bearer、
+    空白/伪造/已撤销/已过期的令牌一律视为匿名（不区分原因，也不回显令牌）；
+    读接口不因无效凭证报错。写接口仍必须使用 :func:`get_current_user`。
+    """
+    token = extract_bearer_token(request.headers.get("authorization"))
+    if token is None:
+        return None
+    return resolve_session(db, token)

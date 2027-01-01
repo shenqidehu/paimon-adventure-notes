@@ -132,7 +132,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
         MUTED,
     );
     let pass_rect = c.rect(14.0, 360.0, 362.0, 38.0);
-    password_field(ui, c, p, pass_rect, &mut st.remote.password, "密码");
+    pages::password_field(ui, c, p, pass_rect, &mut st.remote.password, "密码");
 
     let login_label = if connecting { "连接中…" } else { "登录" };
     let login = widgets::button(
@@ -188,7 +188,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
     widgets::paragraph(
         p,
         c.rect(18.0, 512.0, 354.0, 80.0),
-        "连接本地/局域网服务端后，星图、知识总结卡正文、个人笔记、回响待重做数与新题型列表改用真实数据；断开即回到自编演示数据。不预置任何 AI provider 或密钥，密码只保留在本次进程内存。",
+        "连接本地/局域网服务端后，星图、知识总结卡正文、个人笔记、回响、题目、刷题与批阅改用真实数据；断开即回到自编演示数据。不预置任何 AI provider 或密钥（问派蒙在浮层内单独配置、仅内存），密码只保留在本次进程内存。",
         c.px(9.5),
         DIM,
         c.px(15.5),
@@ -216,33 +216,6 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
     }
 }
 
-/// 密码输入框（自绘底 + `TextEdit::password(true)`）。
-fn password_field(
-    ui: &mut Ui,
-    c: &Canvas,
-    p: &Painter,
-    rect: egui::Rect,
-    value: &mut String,
-    hint: &str,
-) {
-    widgets::card(
-        p,
-        rect,
-        12.0,
-        Color32::from_rgba_unmultiplied(8, 16, 40, 220),
-        Some(LINE),
-    );
-    let inner = widgets::inset(rect, c.px(10.0), c.px(4.0));
-    let edit = egui::TextEdit::singleline(value)
-        .password(true)
-        .frame(egui::Frame::NONE)
-        .font(theme::font(c.px(12.0)))
-        .text_color(INK)
-        .hint_text(egui::RichText::new(hint).color(DIM).size(c.px(12.0)))
-        .margin(egui::Margin::same(0));
-    ui.put(inner, edit);
-}
-
 /// 演示开关（验收用；不写盘、不上传）。
 fn draw_demo_switches(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
     text(
@@ -260,8 +233,8 @@ fn draw_demo_switches(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
             st.reduce_motion,
         ),
         (
-            "AI 已配置（本地 API）",
-            "关闭后 M-04 显示「未连接 AI」降级条",
+            "演示回答（未配置真实 AI 时）",
+            "开：M-04 展示自编演示回答并标注；关：显示「未连接 AI」降级条",
             st.ai_connected,
         ),
         (
@@ -339,7 +312,7 @@ fn draw_demo_switches(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
         p,
         c.pt(195.0, y + 22.0),
         Align2::CENTER_CENTER,
-        "真实 AI 配置请用本地 API 设置（不预置 provider / 密钥）",
+        "真实 AI 配置在 M-04 问派蒙浮层内（仅本次内存，不预置 provider / 密钥）",
         c.px(9.2),
         DIM,
     );
@@ -398,32 +371,39 @@ pub fn draw_placeholder(
         return;
     }
 
-    // 真实数据摘要（仅在线时）。
-    let mut real_lines: Vec<String> = Vec::new();
+    // 真实数据摘要（仅在线时）。每行 = (文本, 可选的回响条目 ID：可「推进一阶」)。
+    let mut real_lines: Vec<(String, Option<String>)> = Vec::new();
     let mut real_subtitle: Option<String> = None;
     if let Some(d) = st.remote.data.as_ref().filter(|_| st.remote.is_ready()) {
         match title {
             "回响" => {
                 // 总数以 /echo/summary 的 total 为准（echo_items 只是 limit=50 的一页）。
-                let total = d
-                    .echo_summary
-                    .as_ref()
-                    .and_then(|s| s.get("total"))
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(d.echo_items.len() as u64);
+                let total = remote::echo_total(d.echo_summary.as_ref(), d.echo_items.len());
                 real_subtitle = Some(format!(
                     "共 {} 条 · 待重做 {} 条",
                     total,
                     remote::to_redo(d.echo_summary.as_ref()).unwrap_or(0)
                 ));
                 for it in d.echo_items.iter().take(5) {
+                    let item_id = it
+                        .get("id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_owned();
                     let qid = it
                         .get("question_id")
                         .and_then(|v| v.as_str())
                         .unwrap_or("?");
                     let stage = it.get("stage").and_then(|v| v.as_u64()).unwrap_or(0);
                     let status = it.get("status").and_then(|v| v.as_str()).unwrap_or("");
-                    real_lines.push(format!("{qid} · 第 {stage} 阶 · {status}"));
+                    // 已掌握/已丢弃的不再显示推进按钮（服务端也会拒绝非法推进）。
+                    let advance =
+                        if !item_id.is_empty() && !matches!(status, "mastered" | "dropped") {
+                            Some(item_id)
+                        } else {
+                            None
+                        };
+                    real_lines.push((format!("{qid} · 第 {stage} 阶 · {status}"), advance));
                 }
             }
             "万卷库" => {
@@ -431,7 +411,7 @@ pub fn draw_placeholder(
                 for it in d.new_question_types.iter().take(5) {
                     let t = it.get("title").and_then(|v| v.as_str()).unwrap_or("?");
                     let status = it.get("status").and_then(|v| v.as_str()).unwrap_or("");
-                    real_lines.push(format!("{t} · {status}"));
+                    real_lines.push((format!("{t} · {status}"), None));
                 }
             }
             _ => {}
@@ -490,16 +470,67 @@ pub fn draw_placeholder(
             SKY,
         );
         let mut y = 514.0;
-        for line in &real_lines {
+        for (line, advance) in &real_lines {
+            let row_w = if advance.is_some() { 244.0 } else { 314.0 };
             widgets::paragraph(
                 &p,
-                c.rect(38.0, y - 8.0, 314.0, 26.0),
+                c.rect(38.0, y - 8.0, row_w, 26.0),
                 line,
                 c.px(10.0),
                 INK2,
                 c.px(15.0),
             );
+            if let Some(item_id) = advance {
+                // 回响四阶：推进一阶（passed=true）→ 后台线程 echo_advance_item + 刷新列表/汇总。
+                let btn = widgets::button(
+                    ui,
+                    c.rect(288.0, y - 8.0, 64.0, 24.0),
+                    "推进一阶",
+                    ButtonKind::Ghost,
+                    st.reduce_motion,
+                    true,
+                );
+                if btn.clicked() {
+                    st.advance_echo_item(item_id.clone());
+                }
+            }
             y += 30.0;
+        }
+    }
+
+    // 「我的行囊」占位页（P2 待实现）：提供 P1 星卡翻卡与 P0 M-08 保留入口，保证主界面可达。
+    if title == "我的行囊" && real_lines.is_empty() {
+        let entry = c.rect(24.0, 476.0, 342.0, 150.0);
+        widgets::card(&p, entry, 15.0, with_alpha(PANEL, 220), Some(LINE));
+        text(
+            &p,
+            c.pt(38.0, 494.0),
+            Align2::LEFT_CENTER,
+            "本机入口 · P1 已实现",
+            c.px(9.5),
+            SKY,
+        );
+        let star = widgets::button(
+            ui,
+            c.rect(103.0, 510.0, 214.0, 40.0),
+            "星卡翻卡 · 自编演示 8 张 →",
+            ButtonKind::GoldOutline,
+            st.reduce_motion,
+            true,
+        );
+        let focus = widgets::button(
+            ui,
+            c.rect(103.0, 558.0, 214.0, 34.0),
+            "刷题模式（M-08 · 保留入口）",
+            ButtonKind::Ghost,
+            st.reduce_motion,
+            true,
+        );
+        if star.clicked() {
+            st.goto(Screen::StarCard);
+        }
+        if focus.clicked() {
+            st.goto(Screen::Focus);
         }
     }
     let _ = (PANEL2, DIM, LINE, INK2);

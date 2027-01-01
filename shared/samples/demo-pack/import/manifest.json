@@ -1,0 +1,23 @@
+{
+  "format_version": "q1-import-v1",
+  "name": "演示数据包：物理与数学基础（自建）",
+  "subject": "physics",
+  "description": "双端 v0.1 预览版自建演示导入包：4 条出处、13 个知识节点、18 条关系、16 道自编题（物理 12 + 数学 4）与 1 张程序生成的纸带示意图；全部自编，不含任何真实教辅、题库或用户信息。",
+  "entities": {
+    "sources": "sources.jsonl",
+    "knowledge_nodes": "knowledge_nodes.jsonl",
+    "knowledge_edges": "knowledge_edges.jsonl",
+    "questions": "questions.jsonl",
+    "audit_logs": "audit_logs.jsonl",
+    "figures": "figures.jsonl"
+  },
+  "figures": [
+    {
+      "figure_id": "demo_fig_tape",
+      "file": "figures/tape-demo.png",
+      "media_type": "image/png",
+      "sha256": "323a1b066991c9117b1fd3aeba86898af4832e09f6ef3571a0068841fe2d3c59",
+      "size_bytes": 1259
+    }
+  ]
+}

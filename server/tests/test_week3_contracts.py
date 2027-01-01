@@ -29,9 +29,9 @@ SAMPLE_IMPORT_MANIFEST = ROOT / "shared" / "import-templates" / "sample-import" 
 TEACHING_PATHS_DIR = ROOT / "shared" / "samples" / "teaching-paths"
 
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-EXPECTED_OPERATION_COUNT = 154
-EXPECTED_PATH_COUNT = 105
-EXPECTED_VALIDATION_ERROR_OPERATIONS = 139
+EXPECTED_OPERATION_COUNT = 156
+EXPECTED_PATH_COUNT = 107
+EXPECTED_VALIDATION_ERROR_OPERATIONS = 141
 ERROR_RESPONSE_REF = "#/components/schemas/ErrorResponse"
 EXPECTED_GROUP_COUNTS = {
     "system": 2,
@@ -48,7 +48,7 @@ EXPECTED_GROUP_COUNTS = {
     "notes": 8,
     "backups": 4,
     "print": 7,
-    "ai": 34,
+    "ai": 36,
     "echo": 6,
     "practice": 5,
     "grading": 7,

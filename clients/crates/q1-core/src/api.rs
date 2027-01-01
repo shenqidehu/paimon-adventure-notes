@@ -254,6 +254,8 @@ query_struct! {
     pub struct PendingQuery {
         /// 按对象类型过滤（如 `question`、`rubric`；可选 5 类可审核对象）。
         pub target_type: Option<String>,
+        /// 是否附带 `title` / `summary` 摘要字段（服务端 S3 新增；默认 false 保持旧响应结构）。
+        pub include_meta: Option<bool>,
         /// 每页条数（1..200）。
         pub limit: Option<u32>,
         /// 上一页返回的 `next_cursor`。
@@ -532,9 +534,32 @@ impl ApiClient {
 
     // ---------- reviews ----------
 
-    /// `GET /api/v1/reviews/pending`（游标分页；S3-A1 可能在条目中追加 title/summary）。
+    /// `GET /api/v1/reviews/pending`（游标分页；`include_meta=true` 时每项附带 `title`/`summary`）。
     pub fn list_pending_reviews(&self, query: &PendingQuery) -> Result<Page<Value>, ClientError> {
         self.get_json("/reviews/pending", Some(query))
+    }
+
+    /// `POST /api/v1/reviews/{target_type}/{target_id}/decide`：审核决定（仅 admin、禁自审）。
+    ///
+    /// `decision` 为 `approved` / `approved_with_changes` / `rejected`；`comment` 可空（最长 2000
+    /// 字符，仅写入审计记录）。成功返回 `ReviewActionOut`（`target_type`/`target_id`/`status`/
+    /// `version`/`audit_log`）；`member` → 403 `FORBIDDEN`、自审 → 403 `SELF_REVIEW_FORBIDDEN`、
+    /// 非待审 → 409 `INVALID_STATUS_TRANSITION`。`target_type` 先按白名单校验，`target_id`
+    /// 做路径段编码（拒绝空 ID 与 `.`/`..`），不把任意字符串拼进路径。
+    pub fn review_decide(
+        &self,
+        target_type: &str,
+        target_id: &str,
+        decision: &str,
+        comment: Option<&str>,
+    ) -> Result<Value, ClientError> {
+        let path = review_decide_path(target_type, target_id, decision)?;
+        let mut body = serde_json::Map::new();
+        body.insert("decision".to_owned(), json!(decision));
+        if let Some(c) = comment {
+            body.insert("comment".to_owned(), json!(c));
+        }
+        self.post_json(&path, Some(&Value::Object(body)))
     }
 
     // ---------- rubrics / question-types ----------
@@ -806,6 +831,25 @@ impl ApiClient {
         self.patch_json(&path, body)
     }
 
+    // ---------- S3-A2：个人笔记（Bearer） ----------
+
+    /// `POST /api/v1/notes`：创建个人笔记（`content` 必填；`node_id`/`title` 可选）。
+    pub fn notes_create(&self, body: &Value) -> Result<Value, ClientError> {
+        self.post_json("/notes", Some(body))
+    }
+
+    /// `PATCH /api/v1/notes/{note_id}`：修改个人笔记（只更新给出的字段；`version` 由服务端自增）。
+    pub fn notes_update(&self, note_id: &str, body: &Value) -> Result<Value, ClientError> {
+        let path = path_for_id("/notes", note_id)?;
+        self.patch_json(&path, body)
+    }
+
+    /// `DELETE /api/v1/notes/{note_id}`：删除个人笔记（204，历史版本级联）。
+    pub fn notes_delete(&self, note_id: &str) -> Result<(), ClientError> {
+        let path = path_for_id("/notes", note_id)?;
+        self.delete_no_content(&path)
+    }
+
     // ---------- 通用逃生口（供后续 S3 新接口复用） ----------
 
     /// 通用 GET：`path` 相对 `/api/v1`（如 `"/health"`），自动附带 Bearer（若已登录）。
@@ -824,6 +868,32 @@ impl ApiClient {
         body: &B,
     ) -> Result<T, ClientError> {
         self.post_json(path, Some(body))
+    }
+
+    /// 通用 PATCH（JSON 请求体与 JSON 响应），自动附带 Bearer（若已登录）。
+    pub fn patch_raw<T: DeserializeOwned, B: Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, ClientError> {
+        self.patch_json(path, body)
+    }
+
+    /// 通用 POST 原始字节（如 `POST /api/v1/assets` 上传题目图片/附件）：自动附带 Bearer
+    /// 与超时；`Content-Type` 由调用方给出（如 `image/png`）；非 2xx 走统一错误解析，
+    /// 2xx 响应体按 JSON 解析。
+    pub fn post_raw_bytes<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        content_type: &str,
+        body: &[u8],
+    ) -> Result<T, ClientError> {
+        let request = self
+            .http
+            .post(self.url(path))
+            .header(reqwest::header::CONTENT_TYPE, content_type)
+            .body(body.to_vec());
+        self.finish_json(self.authorize(request))
     }
 
     // ---------- 内部实现 ----------
@@ -938,6 +1008,32 @@ fn map_reqwest_error(error: reqwest::Error) -> ClientError {
 }
 
 /// 校验并编码单个资源 ID 路径段：拒绝空 ID 与 `.`/`..`，其余百分号编码。
+/// 审核决定路径（纯函数，便于单测）：`/reviews/{target_type}/{encoded_id}/decide`。
+///
+/// `target_type` 只允许服务端 6 类可审核对象；`decision` 只允许三值；`target_id` 做路径段编码
+/// 并拒绝空 ID 与 `.`/`..`。任何一项不合法都返回 [`ClientError::InvalidRequest`]，不发请求。
+pub fn review_decide_path(
+    target_type: &str,
+    target_id: &str,
+    decision: &str,
+) -> Result<String, ClientError> {
+    if !matches!(
+        target_type,
+        "source" | "knowledge_node" | "question" | "question_type" | "rubric" | "new_question_type"
+    ) {
+        return Err(ClientError::invalid_request(
+            "target_type 不在可审核对象白名单内（source / knowledge_node / question / question_type / rubric / new_question_type）",
+        ));
+    }
+    if !matches!(decision, "approved" | "approved_with_changes" | "rejected") {
+        return Err(ClientError::invalid_request(
+            "decision 只能是 approved / approved_with_changes / rejected",
+        ));
+    }
+    let id = encode_id(target_id)?;
+    Ok(format!("/reviews/{target_type}/{id}/decide"))
+}
+
 fn encode_id(id: &str) -> Result<String, ClientError> {
     if id.is_empty() || id == "." || id == ".." {
         return Err(ClientError::invalid_request("资源 ID 不能为空或为 . / .."));
@@ -1224,5 +1320,35 @@ mod tests {
             client.new_question_types_get(""),
             Err(ClientError::InvalidRequest { .. })
         ));
+    }
+
+    #[test]
+    fn notes_methods_reject_invalid_ids_before_network() {
+        let client = ApiClient::new(AppConfig::default()).unwrap();
+        for bad in ["", ".", ".."] {
+            assert!(matches!(
+                client.notes_update(bad, &json!({"content": "x"})),
+                Err(ClientError::InvalidRequest { .. })
+            ));
+            assert!(matches!(
+                client.notes_delete(bad),
+                Err(ClientError::InvalidRequest { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn notes_paths_encode_ids() {
+        assert_eq!(path_for_id("/notes", "ns_1").unwrap(), "/notes/ns_1");
+        assert_eq!(path_for_id("/notes", "n/1 2").unwrap(), "/notes/n%2F1%202");
+    }
+
+    #[test]
+    fn escape_hatch_patch_and_bytes_post_signatures_are_stable() {
+        // 编译期签名检查：patch_raw 与 post_raw_bytes 可对 `Value` 单态化，路径为 &str。
+        let _: fn(&ApiClient, &str, &Value) -> Result<Value, ClientError> =
+            ApiClient::patch_raw::<Value, Value>;
+        let _: fn(&ApiClient, &str, &str, &[u8]) -> Result<Value, ClientError> =
+            ApiClient::post_raw_bytes::<Value>;
     }
 }

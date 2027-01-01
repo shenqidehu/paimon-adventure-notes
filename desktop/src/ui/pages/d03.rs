@@ -1325,7 +1325,11 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         widgets::dot_label(
             &p,
             c.pt(cx - 8.0, BODY_Y + BODY_H - 24.0),
-            if st.ai_connected { VIOLET } else { WARN },
+            if st.ai_connected || st.ai.is_configured() {
+                VIOLET
+            } else {
+                WARN
+            },
             "",
             c.px(10.0),
             VIOLET,
@@ -1359,22 +1363,50 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         .size()
         .x
         / c.scale;
-    let (ai_label, ai_fg, ai_bg) = if st.ai_connected {
-        ("AI 已配置 · 本地 API", VIOLET, with_alpha(VIOLET, 24))
+    let (ai_label, ai_fg, ai_bg): (String, Color32, Color32) = if st.ai.is_configured() {
+        let host = st
+            .ai
+            .config
+            .as_ref()
+            .map(|c| remote::endpoint_host(c.base_url()))
+            .unwrap_or_default();
+        (
+            format!("AI · {} · 配置", remote::clip_chars(&host, 12)),
+            VIOLET,
+            with_alpha(VIOLET, 24),
+        )
+    } else if st.ai_connected {
+        (
+            "演示 AI · 点此配置".to_owned(),
+            MUTED,
+            with_alpha(PANEL2, 200),
+        )
     } else {
-        ("未连接 AI", WARN, with_alpha(WARN, 22))
+        (
+            "未连接 AI · 点此配置".to_owned(),
+            WARN,
+            with_alpha(WARN, 22),
+        )
     };
-    let aw = kit::pill_w(ai_label, 10.5);
+    let aw = kit::pill_w(&ai_label, 10.5);
     if ix + tw + 10.0 + aw <= right - 34.0 {
         widgets::pill(
             &p,
             c.rect(ix + tw + 10.0, BODY_Y + 13.0, aw, 22.0),
-            ai_label,
+            &ai_label,
             ai_fg,
             ai_bg,
             Some(with_alpha(ai_fg, 120)),
             c.px(10.5),
         );
+        let presp = ui.interact(
+            c.rect(ix + tw + 10.0, BODY_Y + 13.0, aw, 22.0),
+            ui.scope_id().with("d04-ai-pill"),
+            Sense::click(),
+        );
+        if presp.clicked() {
+            st.ai.show_config = !st.ai.show_config;
+        }
     }
     // 收起按钮
     let cr = c.rect(right - 26.0, BODY_Y + 11.0, 26.0, 26.0);
@@ -1399,8 +1431,156 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
 
     let mut y = BODY_Y + 60.0;
 
+    // ---------- 本地 AI 配置面板（仅内存；不预置任何 provider / 密钥 / 云端地址） ----------
+    if st.ai.show_config {
+        kit::klabel(&p, c, ix, y, "本地 AI 配置（仅内存，不落盘、不上传）");
+        y += 14.0;
+        text(
+            &p,
+            c.pt(ix, y),
+            Align2::LEFT_CENTER,
+            "接口地址（OpenAI 兼容，如 https://host/v1 或 http://127.0.0.1:11434/v1）",
+            c.px(9.5),
+            MUTED,
+        );
+        y += 8.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.ai.base_url,
+            "https://你的接口/v1",
+            11.5,
+            true,
+        );
+        y += 36.0;
+        text(
+            &p,
+            c.pt(ix, y),
+            Align2::LEFT_CENTER,
+            "模型名",
+            c.px(9.5),
+            MUTED,
+        );
+        y += 8.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw,
+            30.0,
+            &mut st.ai.model,
+            "模型名",
+            11.5,
+            true,
+        );
+        y += 36.0;
+        text(
+            &p,
+            c.pt(ix, y),
+            Align2::LEFT_CENTER,
+            "API Key（掩码输入；仅内存；本机免鉴权可留空）",
+            c.px(9.5),
+            MUTED,
+        );
+        y += 8.0;
+        let key_rect = c.rect(ix, y, iw, 30.0);
+        kit::input_bg(&p, key_rect, true);
+        let key_inner = widgets::inset(key_rect, c.px(9.0), c.px(4.0));
+        let key_edit = egui::TextEdit::singleline(&mut st.ai.api_key)
+            .password(true)
+            .frame(egui::Frame::NONE)
+            .font(theme::font(c.px(11.5)))
+            .text_color(INK)
+            .hint_text(
+                egui::RichText::new("sk-…（可留空）")
+                    .color(DIM)
+                    .size(c.px(11.5)),
+            )
+            .margin(egui::Margin::same(0));
+        ui.put(key_inner, key_edit);
+        y += 38.0;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            y,
+            96.0,
+            30.0,
+            "保存配置",
+            ButtonKind::Primary,
+            reduce,
+            true,
+        ) {
+            st.save_ai_config();
+        }
+        if kit::btn(
+            ui,
+            c,
+            ix + 102.0,
+            y,
+            84.0,
+            30.0,
+            "清空配置",
+            ButtonKind::Ghost,
+            reduce,
+            st.ai.is_configured() || !st.ai.api_key.is_empty(),
+        ) {
+            st.clear_ai_config();
+        }
+        if kit::btn(
+            ui,
+            c,
+            ix + 192.0,
+            y,
+            72.0,
+            30.0,
+            "收起",
+            ButtonKind::Ghost,
+            reduce,
+            true,
+        ) {
+            st.ai.show_config = false;
+        }
+        y += 40.0;
+        let now = if st.ai.is_configured() {
+            let host = st
+                .ai
+                .config
+                .as_ref()
+                .map(|c| remote::endpoint_host(c.base_url()))
+                .unwrap_or_default();
+            let model = st
+                .ai
+                .config
+                .as_ref()
+                .map(|c| c.model().to_owned())
+                .unwrap_or_default();
+            format!("当前：{host} · {model}")
+        } else {
+            "当前未配置：发送仍是演示回答；清空 = 未配置".to_owned()
+        };
+        text(
+            &p,
+            c.pt(ix, y),
+            Align2::LEFT_CENTER,
+            remote::clip_chars(&now, 46),
+            c.px(10.0),
+            MUTED,
+        );
+        y += 18.0;
+        let cfg_tip = "不预置任何 provider / 密钥 / 云端地址；密钥只在内存与请求头里，Debug / 日志不输出；云端接口首次与切换地址时提示出网，只发送问题与所选上下文。";
+        let cth = kit::note_h(&p, c, cfg_tip, iw, 10.0).max(34.0);
+        kit::note_line(&p, c, ix, y, iw, cth, cfg_tip, NoteKind::Info, 10.0);
+        return;
+    }
+
     // 未连接 AI：顶部固定降级条（入口不隐藏、个人笔记仍可写）
-    if !st.ai_connected {
+    if !st.ai.is_configured() && !st.ai_connected {
         let dh = kit::note_h(&p, c, copy::AI_DISCONNECTED, iw, 11.5).max(32.0);
         kit::note_line(
             &p,
@@ -1498,8 +1678,26 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
     kit::note_line(&p, c, ix, y, iw, th, demo::PAIMON_TIP, NoteKind::Info, 10.5);
     y += th + 10.0;
 
-    // 用户气泡（右对齐）
-    let qw = (kit::est_w(demo::PAIMON_QUESTION, 12.5) + 26.0).min(iw - 24.0);
+    // 用户气泡（右对齐）：真实配置时显示最近一次提问与接口位置。
+    let (quote_txt, question_txt) = if st.ai.is_configured() && !st.ai.last_question.is_empty() {
+        (
+            format!(
+                "· {}",
+                if st.ai.is_local() {
+                    "本地接口"
+                } else {
+                    "云端接口"
+                }
+            ),
+            st.ai.last_question.clone(),
+        )
+    } else {
+        (
+            demo::PAIMON_QUOTE.to_owned(),
+            demo::PAIMON_QUESTION.to_owned(),
+        )
+    };
+    let qw = (kit::est_w(&question_txt, 12.5) + 26.0).min(iw - 24.0);
     let qr = c.rect(right - qw, y, qw, 62.0);
     p.rect(
         qr,
@@ -1512,7 +1710,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         &p,
         c.pt(qr.left() + 12.0, y + 18.0),
         Align2::LEFT_CENTER,
-        demo::PAIMON_QUOTE,
+        remote::clip_chars(&quote_txt, 28),
         c.px(10.5),
         DIM,
     );
@@ -1522,15 +1720,16 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         qr.left() + 12.0,
         y + 28.0,
         qw - 24.0,
-        demo::PAIMON_QUESTION,
+        &question_txt,
         12.5,
         INK,
         18.0,
     );
     y += 62.0 + 10.0;
 
-    // AI 气泡 / 未连接降级
-    if !st.ai_connected {
+    // AI 气泡：未配置且演示开关关 → 降级；已配置 → 真实回复 / 错误 / 出网确认；否则演示示例。
+    let ai_on = st.ai.is_configured() || st.ai_connected;
+    if !ai_on {
         let bh = 128.0;
         let br = c.rect(ix, y, iw, bh);
         widgets::card(
@@ -1562,6 +1761,178 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
             MUTED,
             18.0,
         );
+        y += bh + 10.0;
+    } else if st.ai.is_configured() {
+        let bh = 196.0;
+        let br = c.rect(ix, y, iw, bh);
+        widgets::card(
+            &p,
+            br,
+            15.0,
+            with_alpha(PANEL2, 226),
+            Some(with_alpha(VIOLET, 95)),
+        );
+        let pw = kit::pill_w("AI 生成", 10.5);
+        widgets::pill(
+            &p,
+            c.rect(ix + 12.0, y + 12.0, pw, 21.0),
+            "AI 生成",
+            VIOLET,
+            with_alpha(VIOLET, 26),
+            Some(with_alpha(VIOLET, 120)),
+            c.px(10.5),
+        );
+        let model = st
+            .ai
+            .config
+            .as_ref()
+            .map(|cc| cc.model().to_owned())
+            .unwrap_or_default();
+        let host = st
+            .ai
+            .config
+            .as_ref()
+            .map(|cc| remote::endpoint_host(cc.base_url()))
+            .unwrap_or_default();
+        text(
+            &p,
+            c.pt(ix + 12.0 + pw + 8.0, y + 23.0),
+            Align2::LEFT_CENTER,
+            remote::clip_chars(&format!("{model} · {host}"), 30),
+            c.px(10.0),
+            MUTED,
+        );
+        if st.ai.confirm_cloud {
+            let tip = format!(
+                "将向 {host} 发送：你的问题 + 当前选中节点的概念/公式（必要上下文）；不发送账号、口令、整库数据。"
+            );
+            kit::para(
+                &p,
+                c,
+                ix + 12.0,
+                y + 42.0,
+                iw - 24.0,
+                &tip,
+                11.0,
+                INK2,
+                18.0,
+            );
+            if kit::btn(
+                ui,
+                c,
+                ix + 12.0,
+                y + 148.0,
+                92.0,
+                30.0,
+                "确认发送",
+                ButtonKind::Primary,
+                reduce,
+                true,
+            ) {
+                st.confirm_ai_cloud_send();
+            }
+            if kit::btn(
+                ui,
+                c,
+                ix + 110.0,
+                y + 148.0,
+                72.0,
+                30.0,
+                "取消",
+                ButtonKind::Ghost,
+                reduce,
+                true,
+            ) {
+                st.cancel_ai_cloud_send();
+            }
+        } else if st.ai.pending {
+            text(
+                &p,
+                c.pt(ix + 12.0, y + 60.0),
+                Align2::LEFT_CENTER,
+                "派蒙正在思考…（后台线程请求中，界面不阻塞）",
+                c.px(11.5),
+                MUTED,
+            );
+        } else if let Some(err) = &st.ai.error {
+            kit::note_line(
+                &p,
+                c,
+                ix + 12.0,
+                y + 42.0,
+                iw - 24.0,
+                46.0,
+                &format!("AI 调用失败：{err}"),
+                NoteKind::Danger,
+                10.5,
+            );
+            if kit::btn(
+                ui,
+                c,
+                ix + 12.0,
+                y + 148.0,
+                72.0,
+                28.0,
+                "重试",
+                ButtonKind::Ghost,
+                reduce,
+                !st.ai.last_question.is_empty(),
+            ) {
+                st.retry_ai();
+            }
+            if kit::btn(
+                ui,
+                c,
+                ix + 90.0,
+                y + 148.0,
+                96.0,
+                28.0,
+                "去改配置",
+                ButtonKind::Ghost,
+                reduce,
+                true,
+            ) {
+                st.ai.show_config = true;
+            }
+        } else if let Some((reply, model)) = &st.ai.reply {
+            let progress = ease_out_cubic(st.answer_anim.value());
+            let shown = widgets::typewriter(reply, progress);
+            let _ = kit::para(
+                &p,
+                c,
+                ix + 12.0,
+                y + 42.0,
+                iw - 24.0,
+                &shown,
+                12.5,
+                INK2,
+                20.0,
+            );
+            let basis = format!("经由 {model} · 仅发送了你的问题与所选上下文 · 非高考评分口径");
+            kit::para(
+                &p,
+                c,
+                ix + 12.0,
+                y + 142.0,
+                iw - 24.0,
+                &remote::clip_chars(&basis, 46),
+                10.0,
+                DIM,
+                15.0,
+            );
+        } else {
+            kit::para(
+                &p,
+                c,
+                ix + 12.0,
+                y + 44.0,
+                iw - 24.0,
+                "配置已就绪：输入问题后回车或点「发送」，真实回答会显示在这里。",
+                11.5,
+                MUTED,
+                18.0,
+            );
+        }
         y += bh + 10.0;
     } else {
         let bh = 196.0;
@@ -1637,7 +2008,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
     }
 
     // 建议动作 4 枚
-    let actions_enabled = st.ai_connected;
+    let actions_enabled = st.ai.is_configured() || st.ai_connected;
     let mut ax = ix;
     for action in demo::PAIMON_ACTIONS {
         let aw = kit::est_w(action, 11.0) + 22.0;

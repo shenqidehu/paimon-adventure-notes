@@ -354,7 +354,9 @@ fn draw_today_card(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
         st.task_card_collapsed = true;
     }
 
-    let targets = [Screen::Echo, Screen::Focus, Screen::Hourglass];
+    // 今日任务：回响待重做 → M-14；热身小练 → M-11（在线走真实 practice）；冒险沙漏 → M-09。
+    // M-08 刷题模式保留（Q1_SCREEN=focus；另见「我的行囊」占位页的保留入口）。
+    let targets = [Screen::Echo, Screen::Warmup, Screen::Hourglass];
     let remote_redo = remote::to_redo(
         st.remote
             .data
@@ -501,11 +503,12 @@ fn drawer_view(st: &AppState) -> DrawerView {
                     .count() as u32
             })
             .unwrap_or(0);
+        // 回响总数以 /echo/summary 的 total 为准（echo_items 只是 limit=50 的一页）。
         let echo_count = st
             .remote
             .data
             .as_ref()
-            .map(|d| d.echo_items.len() as u32)
+            .map(|d| remote::echo_total(d.echo_summary.as_ref(), d.echo_items.len()))
             .unwrap_or(0);
         return DrawerView {
             title: node.name.clone(),

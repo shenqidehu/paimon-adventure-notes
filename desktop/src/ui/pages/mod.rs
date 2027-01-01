@@ -7,6 +7,16 @@ pub mod d05;
 pub mod d06;
 pub mod d07;
 pub mod d08;
+pub mod d09;
+pub mod d10;
+pub mod d11;
+pub mod d12;
+pub mod d13;
+pub mod d14;
+pub mod d15;
+pub mod d16;
+pub mod d17;
+pub mod d18;
 pub mod misc;
 
 use egui::Ui;
@@ -25,63 +35,33 @@ pub struct PageMeta {
     pub subtitle: &'static str,
 }
 
-/// 每个页面的顶栏元信息。
+/// 每个页面的顶栏元信息（21 页全覆盖；标题 / 副标题取 `Page::page_copy`）。
 pub fn page_meta(page: Page) -> PageMeta {
-    match page {
-        Page::Control => PageMeta {
-            crumb: "后台 /",
-            title: "控制中心",
-            subtitle: "总览 · 待办摘要 · 能力清单",
-        },
-        Page::StarMap => PageMeta {
-            crumb: "学习 /",
-            title: "知识星图",
-            subtitle: "星图 / 知识树 · 节点详情",
-        },
-        Page::Notes => PageMeta {
-            crumb: "学习 /",
-            title: "电脑端笔记页",
-            subtitle: "左页总库只读 · 右页个人笔记可写",
-        },
-        Page::Paimon => PageMeta {
-            crumb: "学习 /",
-            title: "电脑端笔记页 · 问派蒙",
-            subtitle: "右侧常驻栏 380px · 可收成 44px 窄条",
-        },
-        Page::Upload => PageMeta {
-            crumb: "数据处理 /",
-            title: "数据上传 / 导入",
-            subtitle: "上传区 · 导入包 · 批次三层",
-        },
-        Page::Proofread => PageMeta {
-            crumb: "数据处理 /",
-            title: "录入校对工位",
-            subtitle: "bat_1a2b · 第 2 页 · 条目 2",
-        },
-        Page::Review => PageMeta {
-            crumb: "数据处理 /",
-            title: "把关台审核",
-            subtitle: "待审列表 + 决定面板",
-        },
-        Page::Grading => PageMeta {
-            crumb: "学习 /",
-            title: "批阅台",
-            subtitle: "答卷 · 自编第 1 章 · 第 2 题",
-        },
-        Page::Settings => PageMeta {
-            crumb: "后台 /",
-            title: "设置",
-            subtitle: "验收用演示开关 · 不写盘、不上传",
-        },
-        _ => {
-            debug_assert!(!page.is_p0());
-            let (title, subtitle) = page.placeholder_copy().unwrap_or(("页面", ""));
-            PageMeta {
-                crumb: "P1 / P2 /",
-                title,
-                subtitle,
-            }
+    let crumb = match page {
+        Page::Control
+        | Page::Settings
+        | Page::KnowledgeAdmin
+        | Page::QuestionsAdmin
+        | Page::Accounts
+        | Page::Jobs
+        | Page::Backups => "后台 /",
+        Page::StarMap
+        | Page::Notes
+        | Page::Paimon
+        | Page::Grading
+        | Page::Library
+        | Page::Workshop => "学习 /",
+        Page::Upload | Page::Proofread | Page::Review | Page::Sources | Page::TeachingPaths => {
+            "数据处理 /"
         }
+        Page::Echo | Page::Bag => "个人 /",
+        Page::Exam => "学习 / 批阅台 /",
+    };
+    let (title, subtitle) = page.page_copy();
+    PageMeta {
+        crumb,
+        title,
+        subtitle,
     }
 }
 
@@ -185,11 +165,65 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
         Page::Settings => vec![
             conn.to_string(),
             "验收用演示开关 · 不写盘、不上传".to_string(),
-            "Q1_DESKTOP_SCREEN=d01..d08 直接进入指定页".to_string(),
+            "Q1_DESKTOP_SCREEN=d01..d18 直接进入指定页".to_string(),
         ],
-        _ => vec![
+        Page::Sources => vec![
             conn.to_string(),
-            "P1/P2 页面 · 待出图审批后实现".to_string(),
+            "出处簿 · 列表 / 详情 / 核验记录只追加".to_string(),
+            "总库使用范围仅接受已通过来源（否则 422 USAGE_SCOPE_NOT_ALLOWED）".to_string(),
+            "用户上传打码：录入时已切掉，不提供显示原文".to_string(),
+        ],
+        Page::TeachingPaths => vec![
+            conn.to_string(),
+            "教学路径配置 · 本地预览只读，apply 写节点并写审计".to_string(),
+            "节点覆盖优先于册次规则；重复 apply 幂等（applied=0）".to_string(),
+        ],
+        Page::KnowledgeAdmin => vec![
+            conn.to_string(),
+            "知识库管理 · 节点 / 关系编辑".to_string(),
+            "编辑表单不含状态字段（状态经把关台流转，PATCH 带 status → 422）".to_string(),
+            "有子节点删除 → 409 KNOWLEDGE_NODE_HAS_CHILDREN，全部保留".to_string(),
+        ],
+        Page::QuestionsAdmin => vec![
+            conn.to_string(),
+            "题库管理 · 列表 / 详情 / 删除".to_string(),
+            "content_hash 由服务端计算，客户端只读".to_string(),
+            "新建 / 编辑题目表单本轮未接；有变式子题删除 409 QUESTION_HAS_VARIANTS".to_string(),
+        ],
+        Page::Library => vec![
+            conn.to_string(),
+            "万卷库 · 题型卡（七段详情）".to_string(),
+            "学科 / 难度筛选与按思考方式聚类为客户端本地聚合".to_string(),
+            "新建 / 编辑题型卡本轮未接（POST / PATCH 已实现）".to_string(),
+        ],
+        Page::Accounts => vec![
+            conn.to_string(),
+            format!("当前登录 {}", st.account_label()),
+            "首个注册账号为 admin，其余为 member".to_string(),
+            "改角色 / 删账号 / 其它会话列表：接口未开放".to_string(),
+        ],
+        Page::Jobs => vec![
+            conn.to_string(),
+            "任务队列 · 5 状态 · 取消仅 queued / running，重试仅 failed".to_string(),
+            "失败原因脱敏截断 500 字，不含堆栈与请求头".to_string(),
+            "进度百分比 / 并发上限：概念扩展".to_string(),
+        ],
+        Page::Backups => vec![
+            conn.to_string(),
+            "备份与恢复 · 仅 admin".to_string(),
+            "HTTP 受控恢复只写 restore/<target_name>，不覆盖运行库（confirm=RESTORE）".to_string(),
+            "本机 CLI：目标已存在先写 .pre-restore-<ts>，失败自动回滚".to_string(),
+        ],
+        Page::Workshop => vec![
+            conn.to_string(),
+            "卷轴工坊 · 选题单 + 四阶重做矩阵".to_string(),
+            "四阶生成与五项校验：概念扩展（服务端未实现）".to_string(),
+            "assemble 只读；拖拽调序概念扩展".to_string(),
+        ],
+        Page::Exam => vec![conn.to_string(), "全屏做题区 · 无侧栏 / 顶栏".to_string()],
+        Page::Echo | Page::Bag => vec![
+            conn.to_string(),
+            "手机端对应页 · 桌面端占位（尚未出图）".to_string(),
         ],
     }
 }
@@ -205,6 +239,16 @@ pub fn draw_page(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         Page::Review => d07::draw(ui, c, st),
         Page::Grading => d08::draw(ui, c, st),
         Page::Settings => misc::draw_settings(ui, c, st),
+        Page::Sources => d09::draw(ui, c, st),
+        Page::TeachingPaths => d10::draw(ui, c, st),
+        Page::KnowledgeAdmin => d11::draw(ui, c, st),
+        Page::QuestionsAdmin => d12::draw(ui, c, st),
+        Page::Library => d13::draw(ui, c, st),
+        Page::Accounts => d14::draw(ui, c, st),
+        Page::Jobs => d15::draw(ui, c, st),
+        Page::Backups => d16::draw(ui, c, st),
+        Page::Workshop => d17::draw(ui, c, st),
+        Page::Exam => d18::draw(ui, c, st),
         other => {
             debug_assert!(other.is_placeholder());
             misc::draw_placeholder(ui, c, st, other);

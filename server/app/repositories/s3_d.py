@@ -10,7 +10,11 @@
   函数都要求传入 ``user_id``；不存在与不属于该账号在仓储层返回 ``None`` / 不命中，由
   API 层区分 404 与 403。
 - 新题型（``new_question_types``）是总库内容：公开只读，Bearer 写草稿；``status`` 只由
-  服务端固定为 ``draft``，本模块不提供状态流转入口（留给把关台）。
+  服务端固定为 ``draft``，本模块不提供状态流转入口（留给把关台）。公开读只返回审核
+  通过类状态（:data:`NQT_PUBLIC_STATUSES`：``approved``/``approved_with_changes``）；
+  草稿/待审/驳回/下架仅创建者本人与管理员可见（列表过滤与详情判定由 API 层传参）。
+- 列表函数统一返回 ``(items, next_cursor, total)``：``total`` 是满足过滤条件的全量计数
+  （``SELECT COUNT(*)``，不受 ``cursor``/``limit`` 分页影响），供客户端显示真实总数。
 - 时间统一用 :func:`app.repositories.knowledge.now_utc_iso`（UTC 毫秒 ISO 8601）。
 - 本模块不写日志，也不把用户输入原文放进异常消息；业务错误码见各函数文档。
 """
@@ -290,11 +294,12 @@ def list_echo_items(
     stage: int | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出指定账号的回响条目（``id`` 升序、游标分页），返回 ``(items, next_cursor)``。
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出指定账号的回响条目（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。
 
     过滤：``status``/``stage`` 精确匹配（None 不过滤）；``cursor`` 为上一页最后一项的
-    ``id``，下一页取 ``id > cursor``；``LIMIT limit + 1`` 判断是否还有下一页。
+    ``id``，下一页取 ``id > cursor``；``LIMIT limit + 1`` 判断是否还有下一页；``total``
+    为满足过滤条件的总条数（不含 ``cursor``/``limit`` 约束，``SELECT COUNT(*)``）。
     """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
@@ -306,6 +311,10 @@ def list_echo_items(
     if stage is not None:
         filters.append("stage = ?")
         params.append(stage)
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM echo_items WHERE {' AND '.join(filters)}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -314,9 +323,9 @@ def list_echo_items(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_echo_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def update_echo_item(
@@ -694,8 +703,11 @@ def list_practice_sessions(
     mode: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出指定账号的练习会话（``id`` 升序、游标分页），返回 ``(items, next_cursor)``。"""
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出指定账号的练习会话（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不含分页约束）。
+    """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
     filters: list[str] = ["user_id = ?"]
@@ -706,6 +718,10 @@ def list_practice_sessions(
     if mode is not None:
         filters.append("mode = ?")
         params.append(mode)
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM practice_sessions WHERE {' AND '.join(filters)}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -714,9 +730,9 @@ def list_practice_sessions(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_practice_session_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def _practice_question_view(question: dict[str, object]) -> dict[str, object]:
@@ -1034,8 +1050,11 @@ def list_grading_sessions(
     question_id: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出指定账号的批阅会话（``id`` 升序、游标分页），返回 ``(items, next_cursor)``。"""
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出指定账号的批阅会话（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不含分页约束）。
+    """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
     filters: list[str] = ["user_id = ?"]
@@ -1046,6 +1065,10 @@ def list_grading_sessions(
     if question_id is not None:
         filters.append("question_id = ?")
         params.append(question_id)
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM grading_sessions WHERE {' AND '.join(filters)}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -1054,9 +1077,9 @@ def list_grading_sessions(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_grading_session_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def _resolve_grading_rubric(
@@ -1590,8 +1613,11 @@ def list_selection_sheets(
     status: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出指定账号的选题单（``id`` 升序、游标分页），返回 ``(items, next_cursor)``。"""
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出指定账号的选题单（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不含分页约束）。
+    """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
     filters: list[str] = ["s.user_id = ?"]
@@ -1599,6 +1625,10 @@ def list_selection_sheets(
     if status is not None:
         filters.append("s.status = ?")
         params.append(status)
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM selection_sheets AS s WHERE {' AND '.join(filters)}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("s.id > ?")
         params.append(cursor)
@@ -1607,9 +1637,9 @@ def list_selection_sheets(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_selection_sheet_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def update_selection_sheet(
@@ -1941,6 +1971,9 @@ NQT_UPDATABLE_COLUMNS: tuple[str, ...] = (
 )
 #: 允许直接编辑的新题型状态（与 s3_content 的草稿门禁一致）。
 NQT_EDITABLE_STATUSES: frozenset[str] = frozenset({"draft", "rejected"})
+#: 新题型公开可见的审核状态（审核通过类）：匿名与普通用户只能看到这些状态以及
+#: 自己创建的条目；``draft``/``pending_review``/``rejected``/``archived`` 不公开。
+NQT_PUBLIC_STATUSES: tuple[str, ...] = ("approved", "approved_with_changes")
 
 _AUDIT_COLUMNS: tuple[str, ...] = (
     "id",
@@ -2045,16 +2078,43 @@ def list_new_question_types(
     category: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出新题型（``id`` 升序、游标分页），可按 ``status``/``chapter``/``category`` 精确过滤。"""
+    include_all: bool = False,
+    viewer_id: str | None = None,
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出新题型（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。
+
+    可见性（``include_all``/``viewer_id`` 由 API 层按当前身份给出）：
+
+    - ``include_all=True``（管理员）：全部状态可见；
+    - 否则匿名（``viewer_id=None``）：只返回 :data:`NQT_PUBLIC_STATUSES`；
+    - 否则登录的非管理员：公开状态 + ``created_by = viewer_id`` 的本人条目（草稿/待审等）。
+
+    可按 ``status``/``chapter``/``category`` 精确过滤（与可见性条件取交集：匿名按非公开
+    状态过滤自然得到空列表）。``total`` 是满足全部过滤条件的总条数（``SELECT COUNT(*)``，
+    不受 ``cursor``/``limit`` 分页影响）。
+    """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
     filters: list[str] = []
     params: list[object] = []
+    if not include_all:
+        placeholders = ", ".join("?" for _ in NQT_PUBLIC_STATUSES)
+        if viewer_id is None:
+            filters.append(f"status IN ({placeholders})")
+            params.extend(NQT_PUBLIC_STATUSES)
+        else:
+            filters.append(f"(status IN ({placeholders}) OR created_by = ?)")
+            params.extend(NQT_PUBLIC_STATUSES)
+            params.append(viewer_id)
     for column, value in (("status", status), ("chapter", chapter), ("category", category)):
         if value is not None:
             filters.append(f"{column} = ?")
             params.append(value)
+    count_where = f" WHERE {' AND '.join(filters)}" if filters else ""
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM new_question_types{count_where}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -2064,9 +2124,9 @@ def list_new_question_types(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_nqt_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def create_new_question_type(
@@ -2202,6 +2262,7 @@ __all__ = [
     "GRADING_SESSION_COLUMNS",
     "NEW_QUESTION_TYPE_COLUMNS",
     "NQT_EDITABLE_STATUSES",
+    "NQT_PUBLIC_STATUSES",
     "NQT_UPDATABLE_COLUMNS",
     "PRACTICE_ANSWER_COLUMNS",
     "PRACTICE_DEFAULT_COUNT",

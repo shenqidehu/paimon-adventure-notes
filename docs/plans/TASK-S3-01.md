@@ -1,10 +1,12 @@
 # TASK-S3-01 S3 任务卡（三大板块闭环 + Android/Windows 双端客户端 + 服务端 AI/打印基础 + 双端 v0.1 预览版候选）
 
-- 状态：doing（2026-12-31 建卡并开工；**S3 提前启动**；排期估算 2026-12-31～2027-01-27，V1 预览候选/审阅/发布 2027-01-28～02-03；日期按实际滚动；**2026-12-31 用户“S3开工，开多agent”，多 Agent 并行开工**；**2026-12-31 P0 效果图经用户批准（Q1 可以，Q2–Q4 Lead 自定，Q5 符合逻辑，Q6 实现时补全状态并全部加动画，Q7 无所谓），UI gate 放开；S3-D 三路并行开工（s3-mobile-ui / s3-desktop-ui / s3d-backend）**）
+- 状态：**done（2027-01-01 S3 收口；P1/P2 生产 UI 按 UI 审批 gate 待用户批准 `docs/design/ui-p12/`（19 页 30 图，review）后实现；v0.1 预览候选已产出 `dist/`，先审后发、未发布/未打 tag）**。历史：doing（2026-12-31 建卡并开工；**S3 提前启动**；排期估算 2026-12-31～2027-01-27，V1 预览候选/审阅/发布 2027-01-28～02-03；日期按实际滚动；**2026-12-31 用户“S3开工，开多agent”，多 Agent 并行开工**；**2026-12-31 P0 效果图经用户批准（Q1 可以，Q2–Q4 Lead 自定，Q5 符合逻辑，Q6 实现时补全状态并全部加动画，Q7 无所谓），UI gate 放开；S3-D 三路并行开工（s3-mobile-ui / s3-desktop-ui / s3d-backend）**）
 - 负责人：Lead（建卡、契约、整合、验收、双端 v0.1 预览版候选）；Implementer（S3-A 服务端、S3-B Android、S3-C Windows、S3-D 功能闭环/打印）；Verifier（S3-V 独立复核）
 - 关联：[下一步计划与双端 v0.1 预览版规划](PLAN-20261231-下一步与双端v0.1预览版.md)（已按用户 2026-12-31 拍板更新为 confirmed）、[S2 验收报告](S2-ACCEPTANCE-REPORT.md)、[S2 任务卡](TASK-S2-01.md)、[路线图 v1.4](../product/roadmap-v1.4.md)、[技术路线图 v1.2](../architecture/tech-roadmap-v1.2.md)、[UI 总体方案](../design/ui-overall/README.md)、[UI 交接要点](../design/ui-overall/handoff.md)、[需求 v1.5](../product/requirements-v1.5.md)、[设计方案 v0.5](../product/design-proposal-v0.5.md)、[AI 契约草案](../../shared/contracts-ai-v3.md)、[规范 03](../standards/03-engineering-standards.md)、[规范 04](../standards/04-security-and-privacy.md)、[规范 05](../standards/05-multi-agent-collaboration.md)、[规范 06](../standards/06-session-startup-and-handoff.md)、[规范 07](../standards/07-brand-and-release.md)、[规范 08](../standards/08-content-processing-format.md)
 
-**最新进展（2027-01-01）**：S3-A/S3-D 服务端闭环（`s3_d.py` 30 路由 + 迁移 0006–0010；OpenAPI 105 paths / 154 ops / 20 tags）、新题型接入把关台、双端 P0 生产 UI（q1-ui + q1-app + desktop）并接入真实服务端 API（离线回演示）、S3-V 独立复核「不通过→7 项必须修复→复验通过」、应用图标接入（主图标 cel-shading-curious，`assets/icons/`）、目录清理释放 34.5 GB；全量 pytest **3331 passed**、`cargo test --workspace` **196 passed**。仍 **doing**：余下手机 M-04～M-09 与桌面 D-01 内容/D-04～D-08 接真实接口、P1/P2 效果图审批与实现、S3-F 验收报告 + 双端 v0.1 预览候选（先审后发）、S3-Z。详见 STATUS 交接日志与下方执行记录。
+**最新进展（2027-01-01 晚，发布）**：用户批准 P1/P2 效果图（`docs/design/ui-p12/`）并回复「PC端实测：要增加对多分辨率的支持，以及接入本地数据，发布v0.1，全量推送」（补充「先做完后再发布也行」）。P1/P2 全部实现：手机 M-10～M-18（q1-app 95 tests）、电脑 D-09～D-18（desktop 133 tests；导航 4 组 20 项；Page::Exam 全屏做题区）；PC 修复：多分辨率 + 本地数据自动接入；`cargo test --workspace` **329 passed**、clippy/fmt 通过；服务端未改（pytest 3347 沿用）。**v0.1 已发布**：APK 14,598,972 B（SHA-256 `a3ba5bb3a60ee3bb1931edc4cf6ff747380c0d24334e1c24c825b6a55feb36ab`）、Windows 便携 zip 25,680,971 B（SHA-256 `f663ac1382ae03669e4c152b7d144ee0c918826f225cdfddf5ea6bd87c612678`）、SHA256SUMS、RELEASE-NOTES；全量 commit + push `origin main`、tag `v0.1.0-preview`、GitHub Release 附件。详 [V0.1-RELEASE-REPORT](V0.1-RELEASE-REPORT.md)、[TASK-UI-P12-01](TASK-UI-P12-01.md)（done）、[RELEASE-NOTES](../releases/RELEASE-NOTES-v0.1-preview.md) §5.9（未接写接口/概念扩展边界）。
+
+**最新进展（2027-01-01 收口）**：用户「开多agent完成S3」→ 5 子代理（`s3-backend-finish`、`s3-mobile-wire`、`s3-desktop-wire`、`s3-ui-p12`、`s3-demo-pack`）+ Lead 整合 + `s3-verifier` 独立复核。① 服务端后置收口：新题型可见性、五列表全量 `total`、备份 counts 33 表、受控 AI 执行 `POST /api/v1/ai/chat` + `GET /api/v1/admin/ai/usage`（无默认 provider/密钥、密钥不落响应/审计/用量/错误、出网 allowlist、用量落库）；OpenAPI **107 paths / 156 operations / 141 个 422 / 20 tags**。② 手机端 q1-app M-04～M-09 真实接线（本地 OpenAI 兼容问派蒙、批阅 grading、练习 practice、沙漏联动、笔记改删、回响推进；49 tests）。③ 桌面端 desktop D-01/D-04～D-08 真实接线（D-01 总览、D-04 本地 AI 含云端确认、D-05 上传→建页→mock 识别、D-06 PATCH 校对 + 提交审核、D-07 把关台、D-08 批阅台；105 tests）。④ q1-core 75 tests（新增 `ai.rs`、`patch_raw`、`post_raw_bytes`、`notes_*`）；`cargo test --workspace` **254 passed**；clippy/fmt 通过；全量 pytest **3347 passed in 937.16s**；ruff 121 files + `gen_openapi --check` 通过。⑤ 自建演示数据包 `shared/samples/demo-pack/`（16 题/13 节点/18 边/4 出处/11 rubric/4 题型卡/3 新题型/2 演示账号/116 审计）+ `tools/demo_data/build_demo_db.py` + `test_demo_pack.py` 4 passed；演示库 839,680 B。⑥ **P1/P2 效果图** `docs/design/ui-p12/`（19 页 30 图 + 30 HTML + index + README + `_build/`；30/30 渲染无溢出；**状态 review 待用户审批，未写生产 UI**）。⑦ **v0.1 预览候选 `dist/`（先审后发，未发布/未打 tag）**：APK `0.1.0-preview.20270101` **14,078,780 B**（SHA-256 `c02cfb1b9451855514b57fee7aee1441080193f5d656e17dbc2366e00beaaef3`；Verifies v2/v3、11 entries 无 dex）、Windows 便携 zip **25,116,355 B**（SHA-256 `a12026a0dc00687c9124b78d39471ca15c5b9652a9d09834a9bfaa5e34ad7a89`；`q1-desktop.exe` 28,345,194 B + `server/app` + Python 3.12.10 embeddable + 14 依赖包 + 自建演示库 + start 脚本 + `使用说明.txt` + RELEASE-NOTES；包内文件计数 631）+ `SHA256SUMS-0.1.0-preview.20270101.txt`；便携包冒烟通过（health 200、16 题、`demo_member` 登录、rubric 11/题型卡 4/新题型 3/节点 13）。⑧ 验收报告 `docs/plans/S3-ACCEPTANCE-REPORT.md`、复核报告 `docs/plans/S3-V-REVIEW.md`、发布说明 `docs/releases/RELEASE-NOTES-v0.1-preview.md`、`tools/release/build_preview.py`。**S3 任务卡 done**；未完成/后置见验收报告 §10（P1/P2 生产 UI 待审批、Android 真机未验证、桌面 GUI 运行态未截图、真实 OCR/打印机硬件、服务端后置）。**本轮改动未 commit/push**（用户未要求）。详见 STATUS 交接日志与下方执行记录。
 
 ## 0. 用户拍板（2026-12-31）与范围
 
@@ -101,7 +103,7 @@
 
 ---
 
-## S3-01-B Android App（Implementer；2026-12-31 q1-core / Android 壳与构建完成；**P0 已获批，手机端生产 UI（q1-ui 设计系统/动效/组件/星图/星空 + q1-app M-01～M-09 + Q6 未出图状态 + 设置页）由 Lead 完成（s3-mobile-ui 因 429 未产出）：q1-ui 23 tests + q1-app 12 tests，release APK 8,704,422 B、Verifies；待接 q1-core 真实 API，doing**）
+## S3-01-B Android App（Implementer；2026-12-31 q1-core / Android 壳与构建完成；**P0 已获批，手机端生产 UI（q1-ui 设计系统/动效/组件/星图/星空 + q1-app M-01～M-09 + Q6 未出图状态 + 设置页）由 Lead 完成（s3-mobile-ui 因 429 未产出）：q1-ui 23 tests + q1-app 12 tests，release APK 8,704,422 B、Verifies；待接 q1-core 真实 API；2027-01-01 M-04～M-09 真实 API 接线完成（q1-app 49 tests）、release APK `0.1.0-preview.20270101` 14,078,780 B、Verifies；P1/P2 生产 UI 待用户审批 `docs/design/ui-p12/`；Android 真机未验证（无设备），done（P0 范围）**）
 
 **允许写的路径**：`android/**`（Rust Android 壳 crate、`AndroidManifest.xml`、资源、`android/build.py`、`android/README.md`）；`clients/**`（与 S3-C 共享的 Rust 核心/UI crate，由 S3-B 首先建立；S3-C 只读依赖，确需修改共享接口由 Lead 协调或经 Lead 同意）；不改 `docs/`、`server/`、`shared/`（只读契约/设计稿参考）。
 
@@ -129,7 +131,7 @@
 
 ---
 
-## S3-01-C Windows 控制中心（Implementer；2026-12-31 原生壳 MVP 完成；**P0 已获批，桌面端生产 UI（D-01～D-08 + 设置 + 占位页 + 全部动效 + 未出图状态）由 s3-desktop-ui2 完成（2027-01-01）：69 tests、release 26,679,478 B；待接 q1-core 真实 API，doing**）
+## S3-01-C Windows 控制中心（Implementer；2026-12-31 原生壳 MVP 完成；**P0 已获批，桌面端生产 UI（D-01～D-08 + 设置 + 占位页 + 全部动效 + 未出图状态）由 s3-desktop-ui2 完成（2027-01-01）：69 tests、release 26,679,478 B；待接 q1-core 真实 API；2027-01-01 D-01/D-04～D-08 真实 API 接线完成（含 D-05 上传→建页→mock 识别、D-06 PATCH 校对 + 提交，desktop 105 tests）、release exe 28,345,194 B；P1/P2 生产 UI 待用户审批；D-07 已通过对象列表/archive 等边界见验收报告 §10，done（P0 范围）**）
 
 **允许写的路径**：`desktop/**`（Rust 桌面 crate：托盘/自启/本地服务管理/窗口/页面装配、`desktop/README.md`）；共享 `clients/**` 只读依赖（接口改动由 Lead/S3-B 处理；确需桌面侧独立的界面代码写在 `desktop/`）。不改其他目录。
 
@@ -141,7 +143,7 @@
 
 ---
 
-## S3-01-D 功能闭环与打印/小功能（跨端，由 S3-A/B/C 实现，Lead 验收，**2026-12-31 doing：三路并行**）
+## S3-01-D 功能闭环与打印/小功能（跨端，由 S3-A/B/C 实现，Lead 验收，**2026-12-31 doing：三路并行；2027-01-01 服务端 30 路由 + 打印 7 路由 + AI 执行/用量 + 双端 P0 页面真实闭环完成；P1/P2 完整页面待用户审批 → done（P0 范围）**）
 
 **2026-12-31 S3-D 第一批分工（Lead）**：
 
@@ -158,18 +160,18 @@ Lead 在 Agent 交付后：`server/app/main.py` 挂载 `s3_d` router、重生成
 - 新题型 7 条附件（S2 产出，本地）在 S3 建表后落库（经审核）；真实样板数据仅本地、不入预览包。
 - 验收：三大板块 + 批阅台 + 问派蒙 + 小功能可跑通；S3 验收报告对照。
 
-## S3-01-F Lead：S3 验收 + 双端 v0.1 预览版（V1 预览）候选（todo）
+## S3-01-F Lead：S3 验收 + 双端 v0.1 预览版（V1 预览）候选（done：2027-01-01 候选已产出——APK 14,078,780 B、Windows 便携 zip 25,116,355 B、自建演示库、SHA256SUMS、RELEASE-NOTES；便携包冒烟通过；**先审后发：未发布/未打 tag**；验收报告 `docs/plans/S3-ACCEPTANCE-REPORT.md`）
 
 - S3-F 验收：全量 `pytest server/tests -q`、ruff、`tools/gen_openapi.py --check`；客户端 `cargo test`、`cargo fmt --check`、clippy（可选）、`python android/build.py` 出 APK 且 `apksigner verify`/`aapt2 dump badging` 通过（APK 无 classes.dex）、`cargo build --release`（desktop）；Windows 构建/启动冒烟、UI 对照已审批效果图、隐私/敏感扫描（无真实教辅/密钥/个人信息）、备份/恢复演练、双端真机/桌面冒烟；写 `docs/plans/S3-ACCEPTANCE-REPORT.md`；S3 任务卡置 done。
 - **V1 预览候选构建（S3 验收通过后）**：Android 预览 APK（侧载/预览签名）+ Windows 预览包（控制中心 + 本地服务端；安装包或便携 zip）+ 本地自建演示数据包（`shared/import-templates/` 自建样例扩展，全部自建；不含真实题库/教辅/用户数据）+ `RELEASE-NOTES-v0.1-preview.md` + 验收清单 + 已知问题 + 安装/回滚说明 + SHA-256 校验值；版本号 `0.1.0-preview.<build>`。
 - **先审后发**：候选构建与验收材料交用户审阅；用户明确批准后才发布（GitHub Release 附件/候选 tag `v0.1.0-preview`）；不自动发布、不上架应用商城、不自动打 tag；发布物不含真实数据；介绍网页如需改另按 UI 审批 gate。
 - 双端 v0.1 预览版范围：S3 验收通过的三大板块、批阅台、问派蒙、启程手册、热身小练/星卡/冒险沙漏、打印软件侧模板/模拟器；不含 V3.1–V3.4/V4、真实 OCR（素材到达后接入不阻塞）、真实打印机硬件、真实教辅数据。
 
-## S3-01-V 独立复核（Verifier，todo）
+## S3-01-V 独立复核（Verifier，done：2027-01-01 整卡复核 通过（0 项必须修复；13 条建议；详见 docs/plans/S3-V-REVIEW.md），报告 `docs/plans/S3-V-REVIEW.md`；此前 2027-01-01 首轮复核服务端把关台 + 手机端接线「不通过→7 项修订→复验通过」）
 
 只读复核 S3-A/B/C/D：接口/迁移/契约/测试；Android/Windows 构建与关键页面冒烟；密钥/隐私/权限（仅 admin 改 AI 配置、密钥不回显/不下发/不写日志、记忆隔离、自审禁止）；UI 对照已审批效果图；双端 v0.1 预览候选包（数据边界：仅本地自建演示数据、无真实教辅/密钥/个人信息）；跑全量 pytest、ruff、gen_openapi --check、check_links、md_check、check_env；输出“通过 / 必须修复项 / 建议”。
 
-## S3-01-Z Lead 收尾（todo）
+## S3-01-Z Lead 收尾（done：2027-01-01 文档全量同步——STATUS/CHANGELOG/AGENTS/README/START-HERE/TASK-S3-01/各模块 README/验收报告/复核报告/RELEASE-NOTES；不自动 commit/push——本轮未要求）
 
 文档同步（STATUS/CHANGELOG/START-HERE/AGENTS/README/server/README/shared/README/roadmap/验收报告/预览版发布记录）；不自动 commit/push（用户明确要求时再提交推送）；双端 v0.1 预览版先审后发。
 
@@ -187,3 +189,4 @@ Lead 在 Agent 交付后：`server/app/main.py` 挂载 `s3_d` router、重生成
 
 - **2027-01-01 下午 S3-V 复验与全量回归**：① **S3-V 复验（s3v-review 第二轮）**：**通过**（M1–M7 逐项通过；43 passed；q1-app 21 + q1-desktop 86 passed；clippy/gen_openapi --check/ruff 全过）。② **第三次全量 pytest**（可写 TEMP、-p no:cacheprovider）：**3330 passed, 1 failed in 871.99s**；唯一失败 `test_s3_notes_api.py::test_concurrent_patch_does_not_lose_versions`（两线程共用同一 TestClient → `sqlite3.ProgrammingError: SQLite objects created in a thread…`，偶发 flake）。**修复**：`_worker` 内每线程 `TestClient(client.app)`；单测 6/6、文件 53 passed、ruff 通过。③ **第四次全量**运行中（`.tools/s3e-full-pytest4.log`）。④ 待办：S3-F 验收报告 + 双端 v0.1 预览候选（先审后发）、S3-Z；未 commit/push。
 - **2027-01-01 收尾**：第四次全量 `pytest server/tests -q -p no:cacheprovider`（TEMP=.tools/tmp）→ **3331 passed in 719.27s（0:11:59），exit=0**。
+- **2027-01-01 S3 收口（多 Agent + Lead 整合 + S3-V 独立复核）**：用户「开多agent完成S3」。5 子代理：`s3-backend-finish`（新题型可见性、五列表全量 `total`、备份 counts 33 表、受控 AI 执行 `POST /api/v1/ai/chat` + `GET /api/v1/admin/ai/usage`、`test_s3_ai_chat.py` 9、定向 567 passed）；`s3-mobile-wire`（q1-app M-04～M-09 真实接线 + q1-core `patch_raw`/`post_raw_bytes`/`notes_*`；q1-app 49、q1-core 75）；`s3-desktop-wire` 两轮（D-01/D-04～D-08 真实接线 + D-05 上传→建页→mock 识别 + D-06 PATCH 校对；desktop 105）；`s3-ui-p12`（`docs/design/ui-p12/` 19 页 30 图 + 30 HTML + index + README + `_build/`；30/30 渲染无溢出；**未写生产 UI，状态 review 待用户审批**）；`s3-demo-pack`（`shared/samples/demo-pack/`、`tools/demo_data/build_demo_db.py`、`shared/samples/README.md`、`test_demo_pack.py` 4 passed；演示库 839,680 B + files 1,259 B）。Lead：`q1-core/src/ai.rs`（AiConfig + 密钥脱敏 + 错误含密钥丢弃）、`tools/release/build_preview.py`、Python 3.12.10 embeddable + 14 依赖包 495 文件（`.cache/preview-build/python`）、`docs/releases/RELEASE-NOTES-v0.1-preview.md`、`docs/plans/S3-ACCEPTANCE-REPORT.md`、候选构建与便携包冒烟、全量回归与文档同步。**验证**：全量 `pytest server/tests -q -p no:cacheprovider` → **3347 passed in 937.16s（0:15:37）**，EXIT=0；`cargo test --workspace` → **254 passed**（android 2、q1-app 49、q1-core 75、desktop 105、q1-ui 23）；`cargo clippy --workspace --all-targets -- -D warnings` 与 `cargo fmt --all -- --check` 通过；ruff `All checks passed!` / `121 files already formatted`；`gen_openapi.py --check` 通过（**107 paths / 156 operations / 141 个 422 / 20 tags**）；APK `0.1.0-preview.20270101` **14,078,780 B**（SHA-256 `c02cfb1b9451855514b57fee7aee1441080193f5d656e17dbc2366e00beaaef3`；Verifies v2/v3、11 entries 无 dex、zipalign OK、badging versionCode 20270101 / 5 个 mipmap 图标 / arm64-v8a）；desktop release exe **28,345,194 B**（`.rsrc` 0x2adb8；`--help` exit 0）；便携 zip **25,116,355 B**（SHA-256 `a12026a0dc00687c9124b78d39471ca15c5b9652a9d09834a9bfaa5e34ad7a89`；631 entries）；`SHA256SUMS-0.1.0-preview.20270101.txt`；便携包冒烟通过（解压到 `.cache/preview-smoke`，包内 python 起 uvicorn：health 200 `{"status":"ok","version":"0.1.0"}`、16 题、`demo_member` 登录成功、rubric 11/题型卡 4/新题型 3（total 3）/节点 13）。**S3-V**：通过（0 项必须修复；13 条建议；详见 docs/plans/S3-V-REVIEW.md）（`docs/plans/S3-V-REVIEW.md`）。**状态 done**（P1/P2 生产 UI 待用户审批后实现；Android 真机未验证、桌面 GUI 运行态未截图、真实 OCR/打印机硬件/服务端后置见验收报告 §10）；**本轮改动未 commit / 未 push**（用户未要求）。

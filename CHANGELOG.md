@@ -4,6 +4,34 @@
 
 ## [Unreleased]
 
+### Added（2027-01-01 晚，P1/P2 生产 UI + PC 实测修复）
+
+- **P1/P2 生产 UI（用户批准 `docs/design/ui-p12/` 后落地，TASK-UI-P12-01 done）**：手机端 M-10 星卡翻卡、M-11 热身小练、M-12 万卷库题型卡、M-13 卷轴工坊选题单只读、M-14 回响四阶链、M-15 我的行囊、M-16 拍试卷→新星点候选、M-17 手机拍照录入、M-18 待审精简决定卡（`q1-app` 95 tests；新页面 `starcard/warmup/library/echo_chain/sheet/bag/extract/ingest/review`；`q1-core` 76 tests：`PendingQuery.include_meta`、`review_decide`；`Q1_SCREEN` 新路由与预设）。电脑端 D-09～D-18 十页（`desktop` 133 tests；`views.rs`/`demo_p12.rs`/`pages/d09..d18.rs`；导航 4 组 20 项；`Page::Exam` 全屏做题区；`Q1_DESKTOP_SCREEN=d09..d18`、`Q1_D11_MODAL`/`Q1_D12_DUP`/`Q1_D17_DRAWER`/`Q1_EXAM_CONFIRM`/`Q1_EXAM_ELAPSED` 验收变量）。未接写接口与概念扩展按效果图口径置灰/演示（RELEASE-NOTES §5.9）。
+- **PC 实测修复**：多分辨率（首帧按显示器逻辑尺寸自适应窗口、`clamp_size_to_monitor_size`、最小 960×560、F11 全屏/Esc、设置页显示窗口尺寸/DPI/全屏按钮、`fit_window_size` 单测）；接入本地数据（启动自动探测/拉起本机服务端：便携包内置 Python + demo-data 并自动登录演示账号；仓库 `.venv` + `server/data/q1.db` 401 回退登录提示；`local_data.rs`、`ManagedServer::spawn_with_env`、`auto_connect_local`、`Q1_AUTO_LOCAL_OFF=1`；`--help` 文案更新）。
+- **发布**：`v0.1.0-preview` tag + GitHub Release 附件（APK 14,598,972 B SHA-256 `a3ba5bb3a60ee3bb1931edc4cf6ff747380c0d24334e1c24c825b6a55feb36ab`；Windows 便携 zip 25,680,971 B SHA-256 `f663ac1382ae03669e4c152b7d144ee0c918826f225cdfddf5ea6bd87c612678`；SHA256SUMS；RELEASE-NOTES）；`docs/plans/V0.1-RELEASE-REPORT.md`；`docs/design/ui-p12/README.md` 状态改已批准；`cargo test --workspace` 329 passed。
+
+### Release（2027-01-01 晚，v0.1.0-preview 发布）
+
+- 用户批准效果图并指示发布 v0.1、全量推送（补充「先做完后再发布也行」）：先完成 P1/P2 + PC 修复，再重建 APK / desktop release / 便携包并更新 SHA-256；全部改动全量 commit 并 push `origin main`；tag `v0.1.0-preview`；GitHub Release 附件。服务端未改（pytest 3347 passed 沿用）。
+
+### Added（2027-01-01，S3 收口：5 子代理 + Lead 整合 + S3-V 复核；v0.1 预览候选）
+
+- **服务端后置收口**：新题型读可见性（匿名/其他成员只见 `approved`/`approved_with_changes` ∪ 本人草稿；非公开详情 404；管理员全部）；五个列表（echo items、practice/grading sessions、selection-sheets、new-question-types）返回全量 `total`（`COUNT(*)`）；备份 counts 11→33 表并兼容旧备份（`_BASE_COUNT_TABLES`）；**受控 AI 执行** `POST /api/v1/ai/chat`（Bearer 登录用户；按管理员配置的任务路由→provider；无路由/停用/缺密钥 409；OpenAI 兼容非流式；密钥只进 `Authorization`，响应/用量/审计/错误不回显；出网 allowlist、不跟重定向、禁环境代理、响应体上限 4 MiB、有限重试；错误 504/503/502/409 映射）与 `GET /api/v1/admin/ai/usage`（仅 admin；`total` + `summary` 聚合）；每次执行写 `ai_usage_logs`，失败另写 `audit_logs`（复用 `ai_provider_config`，未新增枚举/迁移）。静态 OpenAPI **107 paths / 156 operations / 141 个 422 / 20 tags**；`test_s3_ai_chat.py` 9 用例（本地 mock 不联网）、可见性/total/旧备份兼容测试；`test_demo_pack.py` 4 用例。
+- **共享 q1-core**：`ai.rs`（`AiConfig`/`AiMessage`/`AiReply`/`AiRole`/`chat_completions_url`；OpenAI 兼容 `/chat/completions`；Debug 脱敏；错误 message 含密钥或密钥前后 8 字符片段时整段丢弃）；`patch_raw`、`post_raw_bytes`（资产 raw body 上传）、`notes_create/notes_update/notes_delete`；75 tests。
+- **手机端 q1-app（Android，Rust）**：M-04 问派蒙接本地 OpenAI 兼容接口（浮层内配置地址/模型/Key，仅内存、Key 掩码、Debug 脱敏、清空=未配置；出网提示；上下文独立 user 消息；真实回复打字机/失败脱敏+重试/演示降级；`Q1_AI_BASE_URL/Q1_AI_MODEL/Q1_AI_KEY` 验收变量）；M-05～M-07 真实批阅（文本录入自编答卷 → grading 会话 → 逐点判分 `point_id` → 定稿 → 写回回响；无 rubric 降级）；M-08 真实练习（warmup 5 题；不足自动降级演示并提示）；M-09 沙漏小结关联练习；笔记改/删；回响「推进一阶」；`apply_remote_data` 空 nodes 清回演示（与桌面一致）；抽屉回响数用 `summary.total`；49 tests。
+- **桌面端 desktop（Windows，Rust）**：D-01 真实总览（待审分布/标题摘要、任务、备份仅 admin 403 显示无权限、health/capabilities）；D-04 本地 AI 配置面板（仅内存、掩码、云端地址首次/切换需确认、错误只显示状态码+错误码、演示降级）；D-05 真实批次/新建/详情 + 资产上传（raw body）→ 建页 → mock 识别（路径输入/内置示例图、预检 422/413/415/魔数）；D-06 真实条目字段与提交审核 + 题干/答案 `PATCH` 保存校对（只发 `stem`（含原 latex/figure_refs）与 `answer`，`edited`/version+1 回填）；D-07 真实待审/类型筛选/详情+审计/决定（admin、自审 403、409 提示、archive 命令已接但无已通过列表入口恒置灰）；D-08 真实批阅会话/创建/判点/定稿/写回；105 tests。
+- **自建演示数据包**：`shared/samples/demo-pack/`（16 自编题、13 节点、18 边、4 出处、11 rubric、4 题型卡、3 新题型、2 演示账号、116 审计；全部 `approved`）+ `tools/demo_data/build_demo_db.py`（导入器 + 真实 API 状态机，输出 `q1.db` + `files/`，演示库 839,680 B）+ `shared/samples/README.md`。
+- **P1/P2 效果图（review，待用户审批；未写生产 UI）**：`docs/design/ui-p12/` 19 页 30 张 PNG（手机 M-10～M-18 16 张、电脑 D-09～D-18 14 张）+ 30 单页 HTML + `index.html` + `README.md`（19 条偏差口径、19 项未出图状态、6 个待拍板问题）+ `_build/`（可复现脚本，Edge headless 30/30 无溢出）。
+- **v0.1 预览候选（`dist/`，gitignore；先审后发，未发布/未打 tag）**：Android APK `0.1.0-preview.20270101` arm64-v8a 14,078,780 B（Verifies v2/v3、11 entries 无 dex、zipalign OK、新图标）；Windows 便携 zip 25,116,368 B（`q1-desktop.exe` 28,345,194 B + `server/app` + Python 3.12.10 embeddable 与 14 个依赖包 + 自建演示库 + `start-demo.bat`/`start-server.bat`/`使用说明.txt`/`RELEASE-NOTES`/`LICENSE`）；便携包冒烟通过（health 200、16 题、demo_member 登录、rubric 11/题型卡 4/新题型 3/节点 13）；`tools/release/build_preview.py`；`docs/releases/RELEASE-NOTES-v0.1-preview.md`；`docs/plans/S3-ACCEPTANCE-REPORT.md`；`docs/plans/S3-V-REVIEW.md`。
+
+### Fixed（2027-01-01，S3 收口）
+
+- `q1-core/src/ai.rs`：错误 message 回显密钥/密钥片段时整段丢弃（只保留状态码）；`clippy` `collapsible_if` 与 `rustfmt` 修复。
+- 手机端 `apply_remote_data` 在「已有真实数据 → 新 Data 空 nodes」时清回演示（与桌面一致）；回响条数改用 `summary.total` 而非页内条数。
+- 桌面端 `active_batch_id`：`Data` 刷新不再把选中批次打回第一个；提交/保存/上传后保留当前条目选择。
+- 桌面端 D-08 判点路径改用 `point_id`（非采分点行 id）；D-07 迟到详情按 key 丢弃；AI 错误不回显上游 message。
+- 契约常量：`test_week3_contracts.py` 更新为 156 operations / 107 paths / 141 个 422 / `ai: 36`。
+
 ### Release（2027-01-01，全量文档同步 + 提交推送 `origin main`）
 
 - 按用户「以及全量更新文档和推送」：同步 AGENTS/README/START-HERE/STATUS/TASK-S3-01/TASK-ICON-01/PLAN/产品与架构文档状态行/android·desktop·server·shared·website README；`.gitignore` 增 `/pytest-of-*/` 与 `/派蒙的冒险笔记-图标-*.zip`。

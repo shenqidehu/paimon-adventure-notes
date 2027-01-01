@@ -1,6 +1,8 @@
 """S3 AI 基础纯逻辑包：密钥加密/掩码、提示词模板解析与 mock 渲染、项目级 AI 基线加载。
 
-本包不依赖 FastAPI，也不做任何网络请求；数据库访问在 :mod:`app.repositories.s3_ai`。
+本包不依赖 FastAPI；除 :mod:`app.s3_ai.executor`（受控执行：仅在管理员配置了 provider 与
+任务路由、且登录用户显式调用 ``POST /api/v1/ai/chat`` 时才按出网白名单发起 HTTP 请求）
+外不做任何网络请求。数据库访问在 :mod:`app.repositories.s3_ai`。
 """
 
 from app.s3_ai.baseline import (

@@ -14,7 +14,10 @@ pub struct NavItem {
     pub badge: Option<&'static str>,
 }
 
-/// 左侧导航（4 组 15 项：8 个 P0 页 + 设置 + 6 个占位页）。
+/// 左侧导航（4 组 20 项：学习 / 个人 / 数据处理 / 后台；按批准效果图 D-09 分组与顺序）。
+///
+/// P0 的 8 个生产页 + 问派蒙、设置全部保留可达；P1/P2 的 10 个电脑页（D-09～D-18，D-18 全屏无侧栏）中
+/// 9 个进导航（D-18 全屏做题区从批阅台进入，不占侧栏）。`Echo` / `Bag` 为手机端对应页的桌面占位。
 pub const NAV_GROUPS: [(&str, &[NavItem]); 4] = [
     (
         "学习",
@@ -35,14 +38,14 @@ pub const NAV_GROUPS: [(&str, &[NavItem]); 4] = [
                 badge: Some("1"),
             },
             NavItem {
+                page: Page::Notes,
+                label: "电脑端笔记页",
+                badge: None,
+            },
+            NavItem {
                 page: Page::Grading,
                 label: "批阅台",
                 badge: Some("2"),
-            },
-            NavItem {
-                page: Page::Notes,
-                label: "电脑端笔记",
-                badge: None,
             },
         ],
     ),
@@ -90,9 +93,9 @@ pub const NAV_GROUPS: [(&str, &[NavItem]); 4] = [
                 badge: Some("12"),
             },
             NavItem {
-                page: Page::Jobs,
-                label: "任务队列",
-                badge: Some("1"),
+                page: Page::TeachingPaths,
+                label: "教学路径配置",
+                badge: None,
             },
         ],
     ),
@@ -102,6 +105,31 @@ pub const NAV_GROUPS: [(&str, &[NavItem]); 4] = [
             NavItem {
                 page: Page::Control,
                 label: "控制中心",
+                badge: None,
+            },
+            NavItem {
+                page: Page::KnowledgeAdmin,
+                label: "知识库管理",
+                badge: None,
+            },
+            NavItem {
+                page: Page::QuestionsAdmin,
+                label: "题库管理",
+                badge: None,
+            },
+            NavItem {
+                page: Page::Accounts,
+                label: "账户与角色",
+                badge: None,
+            },
+            NavItem {
+                page: Page::Jobs,
+                label: "任务队列",
+                badge: Some("1"),
+            },
+            NavItem {
+                page: Page::Backups,
+                label: "备份与恢复",
                 badge: None,
             },
             NavItem {
@@ -678,13 +706,14 @@ pub struct ReviewRow {
     pub source: &'static str,
 }
 
-/// 对象类型筛选（与 `REVIEW_ROWS[*].kind` 对应）。
-pub const REVIEW_KINDS: [&str; 5] = [
+/// 对象类型筛选（与 `REVIEW_ROWS[*].kind` 对应；末项 `new_question_type` 为 S3 新题型）。
+pub const REVIEW_KINDS: [&str; 6] = [
     "source",
     "knowledge_node",
     "question",
     "question_type",
     "rubric",
+    "new_question_type",
 ];
 
 /// 状态筛选（存疑为只读占位）。

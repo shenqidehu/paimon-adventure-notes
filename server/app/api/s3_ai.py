@@ -12,6 +12,9 @@
     # 任务路由
     GET    /admin/ai/routes                                   200  管理员
     PUT    /admin/ai/routes                                   200  管理员（整体替换）
+    # 服务端受控执行与用量（/ai/chat 需 Bearer；/admin/ai/usage 仅管理员）
+    POST   /ai/chat                                           200  Bearer（按路由调用兼容接口）
+    GET    /admin/ai/usage                                    200  管理员（脱敏用量查询 + 全量汇总）
     # 提示词模板与版本
     GET    /admin/ai/prompts                                  200  管理员
     POST   /admin/ai/prompts                                  201  管理员（建模板 + v1 草稿）
@@ -44,7 +47,8 @@
     POST   /admin/ai/baseline/load                            200  管理员（加载内置基线并物化种子）
 
 错误响应统一 ``{"error": {"code", "message", "details"}}``（由 ``app.main`` 处理）；
-本模块不写日志、不联网、不返回任何密钥明文或密文。
+除 ``POST /ai/chat`` 按管理员配置的 provider 发起受控出网请求外，本模块不做网络请求；
+本模块不写日志、不返回任何密钥明文或密文。
 """
 
 from __future__ import annotations
@@ -65,11 +69,15 @@ from app.s3_ai.baseline import (
     LoadedBaseline,
     load_bundled_baseline,
 )
+from app.s3_ai.executor import execute_chat, list_usage
 from app.schemas.s3_ai import (
+    AiTask,
     BaselineAdminOut,
     BaselineLoadOut,
     BaselineOverrideUpdate,
     BaselinePackageOut,
+    ChatOut,
+    ChatRequest,
     MemoryClearOut,
     MemoryClearRequest,
     MemoryConfirmationState,
@@ -106,6 +114,10 @@ from app.schemas.s3_ai import (
     RouteListOut,
     RouteOut,
     RoutesUpdate,
+    UsageListOut,
+    UsageLogOut,
+    UsageLogStatus,
+    UsageSummaryOut,
 )
 
 router = APIRouter(tags=["ai"])
@@ -233,6 +245,93 @@ def put_ai_routes(body: RoutesUpdate, admin: AdminDep, db: DbDep) -> RouteListOu
     ]
     rows = repo.replace_routes(db, routes, actor_id=str(admin["id"]))
     return RouteListOut(items=[RouteOut.model_validate(item) for item in rows])
+
+
+# ---------------------------------------------------------------------------
+# 2b. 服务端受控执行（登录用户可调用；按管理员配置的任务路由）
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/ai/chat",
+    response_model=ChatOut,
+    summary="服务端受控 AI 对话（按任务路由调用 OpenAI 兼容接口）",
+)
+def ai_chat(body: ChatRequest, user: CurrentUserDep, db: DbDep) -> ChatOut:
+    """服务端受控 AI 对话（200）：需 Bearer 登录（member/admin 均可调用）。
+
+    只使用管理员已配置的 provider 与任务路由（不预置任何 provider/密钥/默认云端地址，
+    不静默切换供应商）。按 ``task`` 查 ``ai_model_routes`` 的启用路由 → 该路由指向的
+    provider（必须存在且启用）→ 服务端内存中解析 API Key（环境变量引用或主密钥加密的
+    密文）并放入 ``Authorization`` 请求头，调用 ``POST {base_url}/chat/completions``
+    （非流式）。密钥不入响应/用量/审计/日志；用户消息原文不写入用量日志与审计。
+
+    错误（统一错误体）：未登录 401；请求体非法 422；路由未配置/停用、provider 停用、
+    密钥缺失、出网白名单拒绝 → 409（``AI_ROUTE_NOT_CONFIGURED``/
+    ``AI_PROVIDER_DISABLED``/``AI_KEY_MISSING``/``AI_EGRESS_BLOCKED``）；上游超时 504
+    ``AI_PROVIDER_TIMEOUT``；不可达 503 ``AI_PROVIDER_UNREACHABLE``；上游非 2xx 502
+    ``AI_PROVIDER_HTTP_ERROR``（``details={"status"}``）；响应非法 502
+    ``AI_PROVIDER_BAD_RESPONSE``。每次调用（成功或失败）都写一条 ``ai_usage_logs``，
+    失败另写一条脱敏审计（``target_type="ai_provider_config"``、
+    ``action="chat_completion_failed"``）。
+    """
+    result = execute_chat(
+        db,
+        str(user["id"]),
+        task=body.task.value,
+        messages=[
+            {"role": message.role.value, "content": message.content} for message in body.messages
+        ],
+        temperature=body.temperature,
+        max_tokens=body.max_tokens,
+    )
+    return ChatOut.model_validate(result)
+
+
+# ---------------------------------------------------------------------------
+# 2c. 用量查询（仅管理员；脱敏：计数与元数据，不含原文/密钥）
+# ---------------------------------------------------------------------------
+
+
+@router.get("/admin/ai/usage", response_model=UsageListOut, summary="查询 AI 用量记录（脱敏）")
+def list_ai_usage(
+    admin: AdminDep,
+    db: DbDep,
+    task: Annotated[AiTask | None, Query(description="按任务过滤（9 项枚举）")] = None,
+    status: Annotated[
+        UsageLogStatus | None, Query(description="按状态过滤（ok/error/degraded）")
+    ] = None,
+    provider_id: Annotated[
+        str | None, Query(max_length=100, description="按 provider ID 精确过滤")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200, description="每页条数（1..200，默认 50）")] = 50,
+    cursor: Annotated[
+        str | None, Query(max_length=128, description="上一页返回的 next_cursor")
+    ] = None,
+) -> UsageListOut:
+    """列出 AI 用量记录（仅管理员；``id`` 升序游标分页）并返回全量汇总。
+
+    只含元数据与计数（任务、provider/model、tokens、延迟、状态、错误码、调用者账号 ID），
+    不含用户消息原文、上游响应体或任何密钥。``total`` 与 ``summary`` 按过滤条件用
+    ``COUNT``/``SUM`` 聚合，与 ``limit``/``cursor`` 分页无关；末页 ``next_cursor`` 为
+    null。非法枚举/越界 ``limit`` → 422 ``VALIDATION_ERROR``；未登录 401；非管理员 403
+    ``FORBIDDEN``。
+    """
+    del admin
+    rows, next_cursor, total, summary = list_usage(
+        db,
+        task=task.value if task is not None else None,
+        status=status.value if status is not None else None,
+        provider_id=provider_id,
+        limit=limit,
+        cursor=cursor,
+    )
+    return UsageListOut(
+        items=[UsageLogOut.model_validate(row) for row in rows],
+        next_cursor=next_cursor,
+        total=total,
+        summary=UsageSummaryOut.model_validate(summary),
+    )
 
 
 # ---------------------------------------------------------------------------

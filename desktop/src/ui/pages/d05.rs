@@ -10,6 +10,7 @@ use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
 use crate::ui::Canvas;
 use crate::ui::demo::{self, QueueKind};
 use crate::ui::kit::{self, NoteKind};
+use crate::ui::remote;
 use crate::ui::state::{DesktopState, Page, TOPBAR_H};
 
 const COL_Y: f32 = 70.0;
@@ -23,6 +24,11 @@ const COL3_W: f32 = 371.0;
 
 /// 绘制 D-05。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    // 已连接服务端：显示真实录入批次 / 详情（离线时保持原演示态）。
+    if st.remote.is_ready() {
+        draw_real(ui, c, st);
+        return;
+    }
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
     let _ = TOPBAR_H;
@@ -656,5 +662,458 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             );
         }
         let _ = (recognized, Color32::TRANSPARENT, INK2, with_alpha(WARN, 10));
+    });
+}
+
+fn s_at<'a>(v: &'a serde_json::Value, key: &str) -> &'a str {
+    v.get(key).and_then(|x| x.as_str()).unwrap_or("")
+}
+
+/// 已连接服务端：D-05 真实录入批次（列表 / 新建 / 批次详情与条目）。
+fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let elapsed = st.screen_elapsed;
+    let Some(data) = st.remote.data.as_ref() else {
+        return;
+    };
+    let batches = data.ingest_batches.clone();
+    let detail = data.ingest_detail.clone();
+    let items = st.real_ingest_items();
+    let page_count = st.real_ingest_page_count();
+    let selected = st.batch_selected;
+    let upload_busy = st.upload_busy;
+    let has_batch = !batches.is_empty();
+
+    // ---------- 左栏：真实批次列表 + 新建批次 ----------
+    kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL1_X, COL_Y, COL1_W, COL_H), 15.0);
+        let ix = COL1_X + 14.0;
+        let iw = COL1_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            COL_Y + 24.0,
+            iw,
+            "录入批次（真实）",
+            "GET /api/v1/ingest/batches",
+        );
+        let mut y = COL_Y + 44.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw - 84.0,
+            30.0,
+            &mut st.batch_title_input,
+            "新批次标题（物理）",
+            12.0,
+            true,
+        );
+        if kit::btn(
+            ui,
+            c,
+            ix + iw - 78.0,
+            y,
+            78.0,
+            30.0,
+            "新建批次",
+            ButtonKind::Primary,
+            reduce,
+            true,
+        ) {
+            st.create_batch();
+        }
+        y += 42.0;
+        // ---- 上传本地图片 → 资产（raw body）→ 建页 → 识别（mock）----
+        kit::klabel(
+            &p,
+            c,
+            ix,
+            y + 4.0,
+            "上传并识别（图片 → 资产 → 页面 → mock 识别）",
+        );
+        y += 14.0;
+        let _ = kit::text_field(
+            ui,
+            c,
+            ix,
+            y,
+            iw - 124.0,
+            30.0,
+            &mut st.upload_path,
+            "本地图片路径（png/jpg/webp/pdf）",
+            11.0,
+            true,
+        );
+        if kit::btn(
+            ui,
+            c,
+            ix + iw - 118.0,
+            y,
+            58.0,
+            30.0,
+            "示例图",
+            ButtonKind::Ghost,
+            reduce,
+            true,
+        ) {
+            st.use_sample_image();
+        }
+        if kit::btn(
+            ui,
+            c,
+            ix + iw - 56.0,
+            y,
+            56.0,
+            30.0,
+            "上传",
+            ButtonKind::Primary,
+            reduce,
+            has_batch && !upload_busy,
+        ) {
+            st.upload_and_recognize();
+        }
+        y += 34.0;
+        let up_tip = if upload_busy {
+            "正在上传资产 → 创建页面 → 同步识别（mock）…".to_owned()
+        } else if has_batch {
+            "POST /assets（raw body）→ /ingest/batches/{id}/pages → /ingest/pages/{id}/recognize"
+                .to_owned()
+        } else {
+            "先新建或选择一个批次，再上传图片并识别。".to_owned()
+        };
+        text(
+            &p,
+            c.pt(ix, y + 4.0),
+            Align2::LEFT_CENTER,
+            remote::clip_chars(&up_tip, 58),
+            c.px(9.5),
+            DIM,
+        );
+        y += 16.0;
+        if batches.is_empty() {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, y, iw, 56.0),
+                "服务端暂无录入批次（GET /ingest/batches 返回 0 条）。填写标题后点「新建批次」发起 POST /ingest/batches（subject=physics）。",
+                c.px(11.5),
+                DIM,
+                c.px(17.0),
+            );
+        }
+        for (i, b) in batches.iter().enumerate() {
+            if y + 44.0 > COL_Y + COL_H - 96.0 {
+                break;
+            }
+            let rr = c.rect(ix, y, iw, 42.0);
+            let resp = ui.interact(
+                rr,
+                ui.scope_id().with(("d05-real-batch", i)),
+                Sense::click(),
+            );
+            if i == selected {
+                p.rect_filled(rr, theme::cr(8.0), with_alpha(GOLD, 18));
+                kit::outline(&p, rr, 8.0, with_alpha(GOLD, 130));
+            } else if resp.hovered() {
+                p.rect_filled(rr, theme::cr(8.0), with_alpha(SKY, 12));
+            }
+            let title = s_at(b, "title");
+            text(
+                &p,
+                c.pt(ix + 8.0, y + 13.0),
+                Align2::LEFT_CENTER,
+                remote::clip_chars(
+                    if title.is_empty() {
+                        "（无标题）"
+                    } else {
+                        title
+                    },
+                    26,
+                ),
+                c.px(12.5),
+                if i == selected { INK } else { INK2 },
+            );
+            let meta = format!(
+                "{} · {} · {} · {}",
+                s_at(b, "subject"),
+                s_at(b, "status"),
+                remote::clip_chars(s_at(b, "id"), 18),
+                remote::short_time(s_at(b, "updated_at"))
+            );
+            text(
+                &p,
+                c.pt(ix + 8.0, y + 30.0),
+                Align2::LEFT_CENTER,
+                meta,
+                c.px(10.5),
+                MUTED,
+            );
+            if resp.clicked() {
+                st.select_batch(i);
+            }
+            y += 44.0;
+        }
+        widgets::paragraph(
+            &p,
+            c.rect(ix, COL_Y + COL_H - 86.0, iw, 76.0),
+            "点批次读取 GET /ingest/batches/{id}（页面 + 条目）。上传：本地图片或「示例图」（仓库自建 ticker-tape-sample.png）经 POST /assets → 建页 → mock 识别；识别得到 1 条「[mock] 识别占位题干」条目，可到 D-06 保存校对并提交审核。",
+            c.px(10.5),
+            DIM,
+            c.px(16.0),
+        );
+    });
+
+    // ---------- 中栏：批次详情（页面 / 条目） ----------
+    kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL2_X, COL_Y, COL2_W, COL_H), 15.0);
+        let ix = COL2_X + 14.0;
+        let iw = COL2_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            COL_Y + 24.0,
+            iw,
+            "批次详情（真实）",
+            "GET /api/v1/ingest/batches/{id}",
+        );
+        let Some(d) = &detail else {
+            widgets::paragraph(
+                &p,
+                c.rect(ix, COL_Y + 48.0, iw, 80.0),
+                "未选择批次或正在读取批次详情…（先在左栏点一个批次）",
+                c.px(11.5),
+                DIM,
+                c.px(17.0),
+            );
+            return;
+        };
+        let mut y = COL_Y + 46.0;
+        text(
+            &p,
+            c.pt(ix, y),
+            Align2::LEFT_CENTER,
+            remote::clip_chars(s_at(d, "title"), 30),
+            c.px(13.0),
+            INK,
+        );
+        y += 18.0;
+        text(
+            &p,
+            c.pt(ix, y),
+            Align2::LEFT_CENTER,
+            format!(
+                "{} · {} · {} 页 · {} 条目 · {}",
+                s_at(d, "id"),
+                s_at(d, "status"),
+                page_count,
+                items.len(),
+                remote::short_time(s_at(d, "updated_at"))
+            ),
+            c.px(10.5),
+            MUTED,
+        );
+        y += 18.0;
+        kit::hline(&p, c, ix, ix + iw, y, LINE);
+        y += 12.0;
+        kit::klabel(&p, c, ix, y, &format!("页面（{page_count}）"));
+        y += 12.0;
+        let pages = d
+            .get("pages")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        if pages.is_empty() {
+            text(
+                &p,
+                c.pt(ix + 2.0, y + 8.0),
+                Align2::LEFT_CENTER,
+                "批次内没有页面（POST /ingest/batches/{id}/pages 未接）",
+                c.px(11.0),
+                DIM,
+            );
+            y += 24.0;
+        }
+        for pg in pages.iter().take(4) {
+            let line = format!(
+                "第 {} 页 · {} · {} · {}",
+                pg.get("page_no").map(|v| v.to_string()).unwrap_or_default(),
+                s_at(pg, "status"),
+                if s_at(pg, "recognizer").is_empty() {
+                    "—"
+                } else {
+                    s_at(pg, "recognizer")
+                },
+                remote::clip_chars(s_at(pg, "id"), 16)
+            );
+            widgets::dot_label(&p, c.pt(ix + 4.0, y + 8.0), SKY, "", c.px(11.0), SKY);
+            widgets::text_mono(
+                &p,
+                c.pt(ix + 16.0, y + 8.0),
+                Align2::LEFT_CENTER,
+                &line,
+                c.px(11.0),
+                INK2,
+            );
+            y += 20.0;
+        }
+        y += 6.0;
+        kit::hline(&p, c, ix, ix + iw, y, with_alpha(LINE, 150));
+        y += 12.0;
+        kit::klabel(&p, c, ix, y, &format!("条目（{}）", items.len()));
+        y += 14.0;
+        if items.is_empty() {
+            text(
+                &p,
+                c.pt(ix + 2.0, y + 8.0),
+                Align2::LEFT_CENTER,
+                "批次内没有条目（POST /ingest/batches/{id}/items 未接）",
+                c.px(11.0),
+                DIM,
+            );
+        }
+        for (i, item) in items.iter().enumerate() {
+            if y + 40.0 > COL_Y + COL_H - 66.0 {
+                break;
+            }
+            let line = format!(
+                "条目 {} · {} · v{}",
+                item.item_no, item.status, item.version
+            );
+            widgets::dot_label(&p, c.pt(ix + 4.0, y + 10.0), GOLD, "", c.px(11.0), GOLD);
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 10.0),
+                Align2::LEFT_CENTER,
+                remote::clip_chars(&line, 28),
+                c.px(11.5),
+                INK,
+            );
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 26.0),
+                Align2::LEFT_CENTER,
+                remote::clip_chars(
+                    &format!("{} · {}", item.id, remote::clip_chars(&item.stem_text, 22)),
+                    46,
+                ),
+                c.px(10.5),
+                MUTED,
+            );
+            if kit::btn(
+                ui,
+                c,
+                ix + iw - 58.0,
+                y + 4.0,
+                58.0,
+                24.0,
+                "去校对",
+                ButtonKind::Ghost,
+                reduce,
+                true,
+            ) {
+                st.real_item_idx = i;
+                st.select_real_item(i);
+                st.goto(Page::Proofread);
+            }
+            kit::hline(&p, c, ix, ix + iw, y + 38.0, with_alpha(LINE, 120));
+            y += 40.0;
+        }
+    });
+
+    // ---------- 右栏：真实接口与未接项说明 ----------
+    kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
+        let p = ui.painter().clone();
+        kit::panel_dense(&p, c.rect(COL3_X, COL_Y, COL3_W, COL_H), 15.0);
+        let ix = COL3_X + 14.0;
+        let iw = COL3_W - 28.0;
+        kit::section(
+            &p,
+            c,
+            ix,
+            COL_Y + 24.0,
+            iw,
+            "已接真实接口",
+            "与本页当前可用操作",
+        );
+        let mut y = COL_Y + 48.0;
+        let rows = [
+            ("GET /ingest/batches", "批次列表（本页左栏）"),
+            ("POST /ingest/batches", "新建批次：title + subject=physics"),
+            ("GET /ingest/batches/{id}", "批次详情：页面 + 条目（中栏）"),
+            (
+                "POST /assets",
+                "raw body 上传资产（image/png|jpeg|webp|application/pdf）",
+            ),
+            (
+                "POST /ingest/batches/{id}/pages",
+                "在批次内建页（asset_id；页码省略 = max+1）",
+            ),
+            (
+                "POST /ingest/pages/{id}/recognize",
+                "同步识别（mock：固定 1 条占位条目）",
+            ),
+            (
+                "PATCH /ingest/items/{id}",
+                "D-06 保存校对（只更新 stem.text + answer）",
+            ),
+            (
+                "POST /ingest/items/{id}/submit",
+                "D-06 提交审核（建题并置 pending_review）",
+            ),
+        ];
+        for (api, desc) in rows {
+            widgets::dot_label(&p, c.pt(ix + 4.0, y + 8.0), OK, "", c.px(10.5), OK);
+            widgets::text_mono(
+                &p,
+                c.pt(ix + 16.0, y + 8.0),
+                Align2::LEFT_CENTER,
+                api,
+                c.px(10.5),
+                INK,
+            );
+            text(
+                &p,
+                c.pt(ix + 16.0, y + 23.0),
+                Align2::LEFT_CENTER,
+                desc,
+                c.px(10.5),
+                MUTED,
+            );
+            y += 38.0;
+        }
+        y += 4.0;
+        kit::hline(&p, c, ix, ix + iw, y, LINE);
+        y += 14.0;
+        kit::klabel(&p, c, ix, y, "未接 / 边界说明");
+        y += 12.0;
+        let gaps = [
+            "识别器只有 mock（固定返回 1 条「[mock] 识别占位题干 / [mock] 待校对」条目）；真实 OCR / bbox 未接入。",
+            "手动建条目（POST /ingest/batches/{id}/items）与导入包（tools/import_template 本地 CLI，无 HTTP API）本页未做 UI。",
+        ];
+        for g in gaps {
+            let gh = kit::note_h(&p, c, g, iw, 10.5).max(36.0);
+            if y + gh > COL_Y + COL_H - 40.0 {
+                break;
+            }
+            kit::note_line(&p, c, ix, y, iw, gh, g, NoteKind::Warn, 10.5);
+            y += gh + 8.0;
+        }
+        kit::note_line(
+            &p,
+            c,
+            ix,
+            y,
+            iw,
+            kit::note_h(&p, c, "导入包（tools/import_template）走本地 CLI，无 HTTP API：本页不再展示它的演示队列。", iw, 10.5).max(36.0),
+            "导入包（tools/import_template）走本地 CLI，无 HTTP API：本页不再展示它的演示队列。",
+            NoteKind::Info,
+            10.5,
+        );
+        let _ = (COL_H, Color32::TRANSPARENT);
     });
 }

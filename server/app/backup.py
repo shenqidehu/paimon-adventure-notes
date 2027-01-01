@@ -54,6 +54,11 @@ DB_FILE_NAME = "q1.db"
 DB_ENTRY_NAME = "q1.db"
 
 #: 允许写入 manifest.counts 并参与统计的表（顺序固定）。
+#: S1 起的核心表（9 张）+ S2 的 rubrics/question_types + S3 迁移 0006–0010 新增的业务表
+#: （笔记与版本、AI 配置/提示词/记忆/基线/用量、打印任务、S3-D 回响/练习/批阅/选题单/
+#: 新题型）。``memories_fts`` 及其影子表是 FTS5 派生索引、``schema_migrations`` 是迁移
+#: 元数据、``app_meta`` 是应用元数据、``sessions`` 是运行期短命会话：均不统计。
+#: ``ingest_*``/``teaching_paths``/``sessions`` 沿用既有口径（不在 counts 中）。
 COUNT_TABLES: tuple[str, ...] = (
     "assets",
     "figures",
@@ -66,6 +71,44 @@ COUNT_TABLES: tuple[str, ...] = (
     "users",
     "rubrics",
     "question_types",
+    "notes",
+    "note_versions",
+    "ai_providers",
+    "ai_model_routes",
+    "prompt_templates",
+    "prompt_versions",
+    "memory_settings",
+    "memories",
+    "ai_baselines",
+    "ai_usage_logs",
+    "memory_confirmations",
+    "ai_baseline_overrides",
+    "print_jobs",
+    "echo_items",
+    "echo_events",
+    "practice_sessions",
+    "practice_answers",
+    "grading_sessions",
+    "grading_points",
+    "selection_sheets",
+    "selection_sheet_items",
+    "new_question_types",
+)
+
+#: 从 S1 起就统计的 9 张核心表：任何备份的 ``manifest.counts`` 都必须包含这些键。
+#: 其余表（S2 的 rubrics/question_types 与 S3 新增表）允许在旧备份的 manifest 中缺失。
+_BASE_COUNT_TABLES: frozenset[str] = frozenset(
+    {
+        "assets",
+        "figures",
+        "questions",
+        "sources",
+        "knowledge_nodes",
+        "knowledge_edges",
+        "audit_logs",
+        "jobs",
+        "users",
+    }
 )
 
 _CHUNK_SIZE = 1024 * 1024
@@ -173,13 +216,13 @@ def _counts_match_manifest(counts: dict[str, int], manifest_counts: dict[str, in
     """manifest.counts 与数据库实际统计一致（兼容缺少后加表的旧备份）。
 
     旧版备份的 manifest.counts 可能不含后来加入统计的表（S2 的 rubrics /
-    question_types）；只对这两个键允许缺失。其余统计表缺失或任一计数不同都视为
-    不一致。新备份的 counts 含全部表，等价于逐表严格比较。
+    question_types 与 S3 迁移 0006–0010 新增的业务表）；只对 :data:`_BASE_COUNT_TABLES`
+    之外的键允许缺失（表本身不存在时新备份也不会写该键）。核心 9 表缺失或任一已存在
+    键的计数不同都视为不一致。新备份的 counts 含全部存在的表，等价于逐表严格比较。
     """
-    optional_for_old_backups = frozenset({"rubrics", "question_types"})
     for table in COUNT_TABLES:
         if table not in manifest_counts:
-            if table in optional_for_old_backups:
+            if table not in _BASE_COUNT_TABLES:
                 continue
             return False
         if counts.get(table) != manifest_counts[table]:

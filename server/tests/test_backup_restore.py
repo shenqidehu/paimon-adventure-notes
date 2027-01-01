@@ -153,6 +153,29 @@ def _make_source(root: Path, *, keep_open: bool = False) -> dict[str, Any]:
         "users": 1,
         "rubrics": 0,
         "question_types": 0,
+        # S3 起纳入 counts 的表（迁移 0006–0010；全部迁移已应用 → 键必须存在，计数为 0）。
+        "notes": 0,
+        "note_versions": 0,
+        "ai_providers": 0,
+        "ai_model_routes": 0,
+        "prompt_templates": 0,
+        "prompt_versions": 0,
+        "memory_settings": 1,
+        "memories": 0,
+        "ai_baselines": 0,
+        "ai_usage_logs": 0,
+        "memory_confirmations": 0,
+        "ai_baseline_overrides": 1,
+        "print_jobs": 0,
+        "echo_items": 0,
+        "echo_events": 0,
+        "practice_sessions": 0,
+        "practice_answers": 0,
+        "grading_sessions": 0,
+        "grading_points": 0,
+        "selection_sheets": 0,
+        "selection_sheet_items": 0,
+        "new_question_types": 0,
     }
     return {
         "db": db_path,
@@ -627,6 +650,82 @@ def test_verify_rejects_tampered_backup(tmp_path: Path, pack: dict[str, Any]) ->
         assert existing_exc.value.code == expected_code, case_name
         assert _tree_snapshot(existing_root) == existing_tree_before, case_name
         assert list(existing_root.glob("*.pre-restore-*")) == [], case_name
+
+
+def test_verify_accepts_legacy_counts_without_post_s1_tables(
+    tmp_path: Path, pack: dict[str, Any]
+) -> None:
+    """旧备份兼容：manifest.counts 缺少 S2/S3 后加表的键仍通过校验；核心表键缺失仍拒绝。"""
+    entries = _load_entries(pack["zip"])
+    manifest = _load_manifest(entries)
+    base_keys = {
+        "assets",
+        "figures",
+        "questions",
+        "sources",
+        "knowledge_nodes",
+        "knowledge_edges",
+        "audit_logs",
+        "jobs",
+        "users",
+    }
+    legacy_manifest = dict(manifest)
+    legacy_manifest["counts"] = {
+        key: value for key, value in manifest["counts"].items() if key in base_keys
+    }
+    _store_manifest(entries, legacy_manifest)
+    legacy_zip = tmp_path / "legacy-counts.zip"
+    _save_entries(legacy_zip, entries)
+    verified = verify_backup(legacy_zip)
+    assert verified["counts"] == legacy_manifest["counts"]
+    assert set(verified["counts"]) == base_keys
+
+    # 新备份的 counts 含迁移 0006–0010 新增的表（有默认行的表计数为 1，其余为 0）。
+    for table in (
+        "notes",
+        "note_versions",
+        "ai_providers",
+        "ai_model_routes",
+        "prompt_templates",
+        "prompt_versions",
+        "memories",
+        "ai_usage_logs",
+        "print_jobs",
+        "echo_items",
+        "echo_events",
+        "practice_sessions",
+        "practice_answers",
+        "grading_sessions",
+        "grading_points",
+        "selection_sheets",
+        "selection_sheet_items",
+        "new_question_types",
+    ):
+        assert manifest["counts"][table] == 0, table
+    assert manifest["counts"]["memory_settings"] == 1
+    assert manifest["counts"]["ai_baseline_overrides"] == 1
+
+    # 缺少 S1 核心表键（users）→ 不一致。
+    broken = _load_entries(pack["zip"])
+    broken_manifest = _load_manifest(broken)
+    broken_manifest["counts"].pop("users")
+    _store_manifest(broken, broken_manifest)
+    broken_zip = tmp_path / "broken-counts.zip"
+    _save_entries(broken_zip, broken)
+    with pytest.raises(BackupError) as excinfo:
+        verify_backup(broken_zip)
+    assert excinfo.value.code == "COUNTS_MISMATCH"
+
+    # 新表键存在但计数不符 → 不一致。
+    wrong = _load_entries(pack["zip"])
+    wrong_manifest = _load_manifest(wrong)
+    wrong_manifest["counts"]["ai_usage_logs"] = 9
+    _store_manifest(wrong, wrong_manifest)
+    wrong_zip = tmp_path / "wrong-new-table-count.zip"
+    _save_entries(wrong_zip, wrong)
+    with pytest.raises(BackupError) as excinfo:
+        verify_backup(wrong_zip)
+    assert excinfo.value.code == "COUNTS_MISMATCH"
 
 
 def test_verify_rejects_non_zip_empty_and_missing(tmp_path: Path) -> None:

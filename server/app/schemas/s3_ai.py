@@ -834,3 +834,116 @@ class BaselineLoadOut(_StrictModel):
     updated: int
     unchanged: int
     removed: int
+
+
+# ---------------------------------------------------------------------------
+# 5. 服务端受控执行（OpenAI 兼容 chat completions）与用量查询
+# ---------------------------------------------------------------------------
+
+
+class ChatTask(StrEnum):
+    """受控执行支持的对话类任务（9 项任务枚举中的 6 项；embedding/tts/ocr 不走本入口）。"""
+
+    ASSISTANT_CHAT = "assistant_chat"
+    EXPLAIN_TEXT = "explain_text"
+    ADD_KNOWLEDGE = "add_knowledge"
+    GRADING = "grading"
+    QUESTION_TYPE_SUMMARY = "question_type_summary"
+    REVIEW_GENERATE = "review_generate"
+
+
+class ChatRole(StrEnum):
+    """对话消息角色：system / user / assistant（不接受 tool 等未知角色）。"""
+
+    SYSTEM = "system"
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+class ChatMessage(_StrictModel):
+    """一条对话消息（``content`` 1..32000 字符）。"""
+
+    role: ChatRole
+    content: Annotated[str, Field(min_length=1, max_length=32000)]
+
+
+class ChatRequest(_StrictModel):
+    """``POST /api/v1/ai/chat`` 的请求体（需登录；任一已登录用户可调用）。
+
+    ``task`` 省略默认 ``assistant_chat``，只允许对话类 6 项任务。``messages`` 1..50 条。
+    可选 ``temperature``（0..2）与 ``max_tokens``（1..200000）覆盖路由参数；其余采样参数
+    取任务路由的 ``params``。不提供 provider/model 选择字段：provider 与 model 只能由
+    管理员配置的启用任务路由决定（无路由 → 409 ``AI_ROUTE_NOT_CONFIGURED``）。
+    """
+
+    task: ChatTask = ChatTask.ASSISTANT_CHAT
+    messages: Annotated[list[ChatMessage], Field(min_length=1, max_length=50)]
+    temperature: Annotated[float, Field(ge=0, le=2, allow_inf_nan=False)] | None = None
+    max_tokens: Annotated[int, Field(ge=1, le=200000)] | None = None
+
+
+class ChatUsageOut(_StrictModel):
+    """上游返回（或由两侧相加得出）的 token 用量。"""
+
+    prompt_tokens: int = Field(ge=0)
+    completion_tokens: int = Field(ge=0)
+    total_tokens: int = Field(ge=0)
+
+
+class ChatOut(_StrictModel):
+    """``POST /api/v1/ai/chat`` 的响应：模型回复 + 用量 + 用量记录 ID（不含密钥）。"""
+
+    task: ChatTask
+    provider_id: str
+    model: str
+    content: str
+    finish_reason: str | None
+    usage: ChatUsageOut
+    usage_log_id: str
+    latency_ms: int = Field(ge=0)
+
+
+class UsageLogStatus(StrEnum):
+    """用量记录状态（与 ``ai_usage_logs.status`` CHECK 一致）。"""
+
+    OK = "ok"
+    ERROR = "error"
+    DEGRADED = "degraded"
+
+
+class UsageLogOut(_StrictModel):
+    """一条 AI 用量记录（脱敏：不含消息原文、上游响应体或密钥）。"""
+
+    id: str
+    account_id: str | None
+    task: AiTask
+    provider_id: str | None
+    model: str | None
+    prompt_version: str | None
+    baseline_version: str | None
+    tokens_in: int
+    tokens_out: int
+    latency_ms: int
+    status: UsageLogStatus
+    error_code: str | None
+    created_at: str
+
+
+class UsageSummaryOut(_StrictModel):
+    """按过滤条件聚合的用量汇总（``COUNT``/``SUM``，与分页无关）。"""
+
+    requests: int
+    ok: int
+    error: int
+    degraded: int
+    tokens_in: int
+    tokens_out: int
+
+
+class UsageListOut(_StrictModel):
+    """``GET /api/v1/admin/ai/usage`` 响应：``items``/``next_cursor``/``total``/``summary``。"""
+
+    items: list[UsageLogOut]
+    next_cursor: str | None = None
+    total: int = Field(ge=0)
+    summary: UsageSummaryOut

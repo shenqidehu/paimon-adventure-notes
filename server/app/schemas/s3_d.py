@@ -137,10 +137,14 @@ class EchoItemUpsertOut(_StrictModel):
 
 
 class EchoItemListOut(_StrictModel):
-    """回响列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """回响列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
+    """
 
     items: list[EchoItemOut]
     next_cursor: str | None = None
+    total: int = Field(ge=0)
 
 
 class EchoSummaryOut(_StrictModel):
@@ -229,10 +233,14 @@ class PracticeSessionOut(_StrictModel):
 
 
 class PracticeSessionListOut(_StrictModel):
-    """练习会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """练习会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
+    """
 
     items: list[PracticeSessionOut]
     next_cursor: str | None = None
+    total: int = Field(ge=0)
 
 
 class PracticeQuestionOut(_StrictModel):
@@ -415,10 +423,14 @@ class GradingSessionDetailOut(GradingSessionOut):
 
 
 class GradingSessionListOut(_StrictModel):
-    """批阅会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """批阅会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
+    """
 
     items: list[GradingSessionOut]
     next_cursor: str | None = None
+    total: int = Field(ge=0)
 
 
 class GradingWritebackRequest(_StrictModel):
@@ -529,10 +541,14 @@ class SelectionSheetDetailOut(SelectionSheetOut):
 
 
 class SelectionSheetListOut(_StrictModel):
-    """选题单列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """选题单列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+    ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
+    """
 
     items: list[SelectionSheetOut]
     next_cursor: str | None = None
+    total: int = Field(ge=0)
 
 
 class AssembleGroupOut(_StrictModel):
@@ -662,10 +678,16 @@ class NewQuestionTypeOut(_StrictModel):
 
 
 class NewQuestionTypeListOut(_StrictModel):
-    """新题型列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """新题型列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+    ``total`` 为当前身份可见且满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）；
+    可见性见 ``GET /api/v1/new-question-types`` 路由说明（匿名/普通用户只看到审核通过类
+    状态与本人创建的条目，管理员可看全部状态）。
+    """
 
     items: list[NewQuestionTypeOut]
     next_cursor: str | None = None
+    total: int = Field(ge=0)
 
 
 __all__ = [

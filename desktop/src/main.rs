@@ -20,6 +20,7 @@ mod args;
 mod autostart;
 mod icon;
 mod icon_data;
+mod local_data;
 mod service;
 mod tray;
 mod ui;
@@ -59,8 +60,9 @@ fn main() -> ExitCode {
         }
     }
 
-    // 本地服务管理：默认不拉起；只有 --start-server 才启动子进程并轮询健康检查。
+    // 本地服务管理：`--start-server` 显式拉起；否则默认尝试自动接入本地数据（见 `auto_local_plan`）。
     let mut managed: Option<service::ManagedServer> = None;
+    let mut auto_local: Option<String> = None;
     if cli.start_server {
         let repo_root = std::env::current_exe()
             .ok()
@@ -106,10 +108,31 @@ fn main() -> ExitCode {
         }
     } else if cli.check_server {
         return check_server(&base_url);
+    } else if let Some((server, label)) = auto_local_plan(&base_url) {
+        managed = server;
+        auto_local = label;
     }
 
     // 进入窗口：`managed`（若有）随 DesktopApp 存活，窗口/应用退出时 Drop 终止子进程。
-    run_gui(managed, &base_url)
+    run_gui(managed, &base_url, auto_local)
+}
+
+/// 启动时自动接入本地数据（2027-01-01 PC 实测反馈，默认行为）：
+/// 本机服务端已在运行 → 直接复用；否则按便携包（内置 Python + demo-data）/ 仓库（.venv + 本地库）布局拉起。
+/// 跳过条件：`Q1_OFFLINE=1`、`Q1_AUTO_LOCAL_OFF=1`、显式 `Q1_REMOTE_URL`、或指定了验收页面
+/// `Q1_DESKTOP_SCREEN`/`Q1_SCREEN`（保持演示截图行为）。
+fn auto_local_plan(base_url: &str) -> Option<(Option<service::ManagedServer>, Option<String>)> {
+    // 与 `apply_env_overrides` 共用同一套判定（验收开关 / Q1_REMOTE_URL / 指定验收页面时跳过）。
+    if !ui::state::auto_local_enabled(|k| std::env::var(k).ok()) {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    match local_data::ensure_local(base_url, dir) {
+        local_data::AutoLocal::Reused { label } => Some((None, Some(label))),
+        local_data::AutoLocal::Started { server, label } => Some((Some(server), Some(label))),
+        local_data::AutoLocal::Skipped(_) => None,
+    }
 }
 
 /// `--check-server`：探测并打印可用/不可用；退出码 0=可用，1=不可用。
@@ -242,8 +265,13 @@ impl eframe::App for DesktopApp {
     }
 }
 
-/// 打开原生窗口（eframe/egui，1440×900，可缩放，最小 1100×700）；托盘初始化失败只记录，不阻塞窗口。
-fn run_gui(managed: Option<service::ManagedServer>, base_url: &str) -> ExitCode {
+/// 打开原生窗口（eframe/egui，默认 1440×900，可缩放，最小 960×560；首帧按显示器尺寸自适应，
+/// 不超出屏幕）；托盘初始化失败只记录，不阻塞窗口。
+fn run_gui(
+    managed: Option<service::ManagedServer>,
+    base_url: &str,
+    auto_local: Option<String>,
+) -> ExitCode {
     // 验收辅助：Q1_WINDOW=1100x700 可在小屏上覆盖窗口初始尺寸（默认 1440×900）。
     let override_window = std::env::var("Q1_WINDOW").is_ok();
     let (win_w, win_h) = std::env::var("Q1_WINDOW")
@@ -258,7 +286,7 @@ fn run_gui(managed: Option<service::ManagedServer>, base_url: &str) -> ExitCode 
     let min_size = if override_window {
         [640.0, 480.0]
     } else {
-        [1100.0, 700.0]
+        [960.0, 560.0]
     };
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -266,10 +294,13 @@ fn run_gui(managed: Option<service::ManagedServer>, base_url: &str) -> ExitCode 
             // 窗口 / 任务栏图标：用户提供的图标包（cel-shading-curious）。
             .with_icon(icon::app_icon())
             .with_inner_size([win_w, win_h])
-            .with_min_inner_size(min_size),
+            .with_min_inner_size(min_size)
+            // 多分辨率：窗口不超出显示器工作区（首帧再按 monitor_size 自适应缩小）。
+            .with_clamp_size_to_monitor_size(true),
         ..Default::default()
     };
     let base_url_owned = base_url.to_string();
+    let auto_local_owned = auto_local;
     let result = eframe::run_native(
         q1_app::app_title(),
         options,
@@ -284,7 +315,7 @@ fn run_gui(managed: Option<service::ManagedServer>, base_url: &str) -> ExitCode 
                 }
             };
             Ok(Box::new(DesktopApp {
-                ui: ui::DesktopUi::new(cc, &base_url_owned),
+                ui: ui::DesktopUi::new(cc, &base_url_owned, auto_local_owned.as_deref()),
                 tray,
                 _managed: managed,
             }))

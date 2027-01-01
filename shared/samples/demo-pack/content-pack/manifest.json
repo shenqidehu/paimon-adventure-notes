@@ -1,0 +1,16 @@
+{
+  "format_version": "q1-content-v1",
+  "name": "演示数据包：物理基础内容补全（自建）",
+  "subject": "physics",
+  "description": "双端 v0.1 预览版自建演示内容补全包：为演示导入包中的 10 道物理自编题与 1 道数学解答题补 11 条评分细则、4 张物理题型卡与 11 条关联；不含任何真实题目或用户素材。",
+  "entities": {
+    "rubrics": "entities/rubrics.jsonl",
+    "question_types": "entities/question_types.jsonl",
+    "question_links": "entities/question_links.jsonl"
+  },
+  "counts": {
+    "rubrics": 11,
+    "question_types": 4,
+    "question_links": 11
+  }
+}

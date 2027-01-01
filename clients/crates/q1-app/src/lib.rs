@@ -8,11 +8,15 @@
 //! 演示数据全部自编（`demo.rs`），不含真实教辅、真实题库或用户数据；不预置 AI provider / 密钥。
 //! 字体使用本机系统中文字体（`q1_ui::theme::install_fonts`），不把字体文件入库。
 
+pub mod ai;
 pub mod canvas;
 pub mod demo;
 pub mod pages;
 pub mod remote;
 pub mod state;
+
+#[cfg(test)]
+mod test_support;
 
 use std::time::{Duration, Instant};
 
@@ -137,7 +141,18 @@ pub fn app_title() -> &'static str {
 
 /// 本地验收辅助：通过环境变量直接进入指定页面 / 状态（不写盘、不影响默认行为）。
 ///
-/// - `Q1_SCREEN=notes|paimon|capture|overview|point|focus|hourglass|settings|library|echo|bag`
+/// - `Q1_SCREEN=notes|paimon|capture|overview|point|focus|hourglass|settings|starcard|warmup|
+///   library|echo|echochain|sheet|workshop|bag|extract|ingest|review`
+///   （P1：`starcard`=M-10 星卡翻卡、`warmup`=M-11 热身小练、`library`=M-12 万卷库 · 题型卡、
+///   `echo` / `echochain`=M-14 回响 · 四阶链；P2：`sheet` / `workshop`=M-13 卷轴工坊 · 选题单只读、
+///   `bag`=M-15 我的行囊、`extract`=M-16 拍试卷 → 新星点候选、`ingest`=M-17 手机拍照录入、
+///   `review`=M-18 待审精简决定卡；`focus`=M-08 保留）
+/// - `Q1_STAR_PRESET=mid|back`（M-10 效果图中途态 / 背面态）、
+///   `Q1_WARMUP_PRESET=mid|summary`（M-11 效果图做题中 / 小结态）、
+///   `Q1_SHEET_PRESET=empty`（M-13 空选题单）、`Q1_EXTRACT_PRESET=map`（M-16 新星点候选落图）、
+///   `Q1_INGEST_PRESET=fail`（M-17 识别失败 + 单页重试）、
+///   `Q1_REVIEW_PRESET=self|member|detail`（M-18 自审置灰 / 普通成员 403 / 看详情只读浮层）、
+///   `Q1_BAG_PRESET=entries`（M-15 更多入口面板展开）——仅本机验收预设，离线演示分支
 /// - `Q1_DRAWER=1`（打开 M-02 抽屉）、`Q1_REDUCE_MOTION=1`、`Q1_AI_OFF=1`、`Q1_NO_RUBRIC=1`、
 ///   `Q1_EMPTY=1`、`Q1_CAPTURE_FAIL=1`、`Q1_COLLAPSED=1`、`Q1_PAIMON_FAILED=1`、`Q1_CAPTURE_PHASE=upload|recognize|failed`
 fn apply_env_overrides(st: &mut AppState) {
@@ -167,25 +182,11 @@ fn apply_env_overrides(st: &mut AppState) {
     if flag("Q1_PAIMON_FAILED") {
         st.paimon_failed = true;
     }
-    if let Ok(screen) = std::env::var("Q1_SCREEN") {
-        let target = match screen.as_str() {
-            "notes" => Some(state::Screen::Notes),
-            "paimon" => Some(state::Screen::Paimon),
-            "capture" => Some(state::Screen::Capture),
-            "overview" => Some(state::Screen::Overview),
-            "point" => Some(state::Screen::PointDetail),
-            "focus" => Some(state::Screen::Focus),
-            "hourglass" => Some(state::Screen::Hourglass),
-            "settings" => Some(state::Screen::Settings),
-            "library" => Some(state::Screen::Library),
-            "echo" => Some(state::Screen::Echo),
-            "bag" => Some(state::Screen::Bag),
-            _ => None,
-        };
-        if let Some(target) = target {
-            st.goto(target);
-            st.screen_anim.snap(1.0);
-        }
+    if let Ok(screen) = std::env::var("Q1_SCREEN")
+        && let Some(target) = screen_from_name(&screen)
+    {
+        st.goto(target);
+        st.screen_anim.snap(1.0);
     }
     if flag("Q1_DRAWER") {
         st.open_star(0);
@@ -256,6 +257,102 @@ fn apply_env_overrides(st: &mut AppState) {
         st.remote.register = flag("Q1_REMOTE_REGISTER");
         st.connect_remote();
     }
+    // 问派蒙本地 AI（仅本地验收）：Q1_AI_BASE_URL / Q1_AI_MODEL / Q1_AI_KEY（可空，本地免鉴权）。
+    // 密钥只从环境变量读入内存：不打印、不落盘、不写日志。
+    if let (Ok(url), Ok(model)) = (
+        std::env::var("Q1_AI_BASE_URL"),
+        std::env::var("Q1_AI_MODEL"),
+    ) && !url.trim().is_empty()
+        && !model.trim().is_empty()
+    {
+        st.ai.base_url = url.trim().to_owned();
+        st.ai.model = model.trim().to_owned();
+        st.ai.api_key = std::env::var("Q1_AI_KEY").unwrap_or_default();
+        st.configure_ai();
+    }
+    // P1 效果图静态对照预设（仅验收辅助；在连接之后应用，避免被 clear_remote_data 清掉）。
+    if st.screen == state::Screen::StarCard {
+        match std::env::var("Q1_STAR_PRESET").as_deref() {
+            Ok("mid") => st.star.preset_mid(),
+            Ok("back") => st.star.preset_back(),
+            _ => {}
+        }
+    }
+    if st.screen == state::Screen::Warmup {
+        match std::env::var("Q1_WARMUP_PRESET").as_deref() {
+            Ok("mid") => st.warmup.preset_mid(),
+            Ok("summary") => st.warmup.preset_summary(),
+            _ => {}
+        }
+    }
+    if st.screen == state::Screen::Library
+        && let Ok(id) = std::env::var("Q1_LIBRARY_OPEN")
+        && !id.trim().is_empty()
+    {
+        // 验收辅助：Q1_SCREEN=library + Q1_LIBRARY_OPEN=qt_demo01 直达详情七段。
+        st.library_open(id.trim().to_owned());
+    }
+    // P2 效果图静态对照预设（仅验收辅助；离线演示分支）。
+    if st.screen == state::Screen::Sheet
+        && std::env::var("Q1_SHEET_PRESET").as_deref() == Ok("empty")
+    {
+        // 空选题单（mobile-m13-empty.png）。
+        st.sheet.demo_empty = true;
+    }
+    if st.screen == state::Screen::Extract
+        && std::env::var("Q1_EXTRACT_PRESET").as_deref() == Ok("map")
+    {
+        // 新星点候选落图（mobile-m16-map.png）。
+        st.extract.step = state::ExtractStep::Map;
+    }
+    if std::env::var("Q1_INGEST_PRESET").as_deref() == Ok("fail") {
+        // 识别失败（mobile-m17-fail.png）。
+        st.ingest.preset_fail = true;
+        st.ingest.demo_retried = false;
+    }
+    if st.screen == state::Screen::Review {
+        match std::env::var("Q1_REVIEW_PRESET").as_deref() {
+            // 自审置灰（mobile-m18-selfreview.png）。
+            Ok("self") => st.review.demo_mode = state::ReviewDemo::SelfReview,
+            // 普通 member（403 FORBIDDEN 提示）。
+            Ok("member") => st.review.demo_mode = state::ReviewDemo::Member,
+            // 「看详情」只读浮层展开态（验收辅助）。
+            Ok("detail") => st.review.detail_open = true,
+            _ => {}
+        }
+    }
+    if st.screen == state::Screen::Bag && std::env::var("Q1_BAG_PRESET").as_deref() == Ok("entries")
+    {
+        // 「更多入口」面板展开态（保留入口对照）。
+        st.bag.entries_open = true;
+    }
+}
+
+/// `Q1_SCREEN` 取值 → 屏幕（纯函数，便于单测）。
+fn screen_from_name(name: &str) -> Option<state::Screen> {
+    Some(match name {
+        "home" => state::Screen::Home,
+        "notes" => state::Screen::Notes,
+        "paimon" => state::Screen::Paimon,
+        "capture" => state::Screen::Capture,
+        "overview" => state::Screen::Overview,
+        "point" => state::Screen::PointDetail,
+        "focus" => state::Screen::Focus,
+        "hourglass" => state::Screen::Hourglass,
+        "settings" => state::Screen::Settings,
+        "starcard" => state::Screen::StarCard,
+        "warmup" => state::Screen::Warmup,
+        "library" => state::Screen::Library,
+        "echo" | "echochain" => state::Screen::Echo,
+        // P2：`sheet` / `workshop` = M-13 卷轴工坊 · 选题单；`bag` = M-15 我的行囊；
+        // `extract` = M-16 拍试卷 → 新星点候选；`ingest` = M-17 手机拍照录入；`review` = M-18 待审精简决定卡。
+        "sheet" | "workshop" => state::Screen::Sheet,
+        "bag" => state::Screen::Bag,
+        "extract" => state::Screen::Extract,
+        "ingest" => state::Screen::Ingest,
+        "review" => state::Screen::Review,
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -276,5 +373,29 @@ mod tests {
         assert!(st.ai_connected);
         assert_eq!(st.earned_score(), 4);
         assert_eq!(st.star_map.nodes.len(), 14);
+    }
+
+    #[test]
+    fn q1_screen_names_map_to_new_and_existing_pages() {
+        assert_eq!(screen_from_name("starcard"), Some(state::Screen::StarCard));
+        assert_eq!(screen_from_name("warmup"), Some(state::Screen::Warmup));
+        assert_eq!(screen_from_name("library"), Some(state::Screen::Library));
+        assert_eq!(screen_from_name("echo"), Some(state::Screen::Echo));
+        assert_eq!(screen_from_name("echochain"), Some(state::Screen::Echo));
+        // P0 旧取值保持可用。
+        assert_eq!(screen_from_name("focus"), Some(state::Screen::Focus));
+        assert_eq!(
+            screen_from_name("hourglass"),
+            Some(state::Screen::Hourglass)
+        );
+        assert_eq!(screen_from_name("notes"), Some(state::Screen::Notes));
+        assert_eq!(screen_from_name("bag"), Some(state::Screen::Bag));
+        // P2：M-13（sheet / workshop）、M-15（bag）、M-16（extract）、M-17（ingest）、M-18（review）。
+        assert_eq!(screen_from_name("sheet"), Some(state::Screen::Sheet));
+        assert_eq!(screen_from_name("workshop"), Some(state::Screen::Sheet));
+        assert_eq!(screen_from_name("extract"), Some(state::Screen::Extract));
+        assert_eq!(screen_from_name("ingest"), Some(state::Screen::Ingest));
+        assert_eq!(screen_from_name("review"), Some(state::Screen::Review));
+        assert_eq!(screen_from_name("unknown-page"), None);
     }
 }

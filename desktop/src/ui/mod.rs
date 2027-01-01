@@ -2,14 +2,16 @@
 //!
 //! - 逻辑画布 1440×900，等比缩放居中；全屏星空底（`q1_ui::starfield`）。
 //! - 左侧导航 216 + 顶栏 56 + 主内容区 + 底部状态行 28。
-//! - 页面：D-01～D-08（已批准 P0 效果图）+ 设置（验收开关）+ 6 个 P1/P2 占位页。
+//! - 页面：D-01～D-08（P0）+ D-09～D-18（P1/P2 电脑页，2027-01-01 批准稿）+ 设置 + 2 个手机端对应占位。
 //! - 动效全部时间驱动（`q1_ui::motion::Animated01`），`reduce_motion` 下装饰动画全关。
 
 pub mod demo;
+pub mod demo_p12;
 pub mod kit;
 pub mod pages;
 pub mod remote;
 pub mod state;
+pub mod views;
 
 use std::time::{Duration, Instant};
 
@@ -77,17 +79,40 @@ impl Canvas {
     }
 }
 
+/// 按主显示器逻辑尺寸（egui points）给出窗口建议尺寸：
+/// 默认 1440×900 放不下时收小为显示器宽 94%、高 88%（上限 1440×900，下限 960×560 且不超屏）；
+/// 放得下（或尺寸未知）时返回 `None`，保持默认窗口。
+pub fn fit_window_size(monitor: Option<egui::Vec2>) -> Option<(f32, f32)> {
+    let m = monitor?;
+    if !(m.x.is_finite() && m.y.is_finite()) || m.x < 320.0 || m.y < 240.0 {
+        return None;
+    }
+    if m.x * 0.94 >= LOGICAL_W && m.y * 0.88 >= LOGICAL_H {
+        return None;
+    }
+    let min_w = 960.0_f32.min(m.x * 0.98);
+    let min_h = 560.0_f32.min(m.y * 0.92);
+    let w = (m.x * 0.94).clamp(min_w, LOGICAL_W);
+    let h = (m.y * 0.88).clamp(min_h, LOGICAL_H);
+    Some((w.round(), h.round()))
+}
+
 /// 桌面端 UI 根对象（状态 + 星点 + 帧时钟）。
 pub struct DesktopUi {
     /// 应用状态。
     pub state: DesktopState,
     stars: Vec<Star>,
     last_frame: Option<Instant>,
+    /// 上一帧下发的全屏状态（仅在变化时发 `ViewportCommand::Fullscreen`）。
+    last_fullscreen: bool,
 }
 
 impl DesktopUi {
     /// 由 eframe 创建入口调用。
-    pub fn new(cc: &eframe::CreationContext<'_>, base_url: &str) -> Self {
+    ///
+    /// `auto_local`：启动时若已发现/拉起本机服务端，传入本地数据来源标签；`None` 表示不自动接入
+    /// （验收开关、显式 `Q1_REMOTE_URL` 或找不到本地服务端时）。
+    pub fn new(cc: &eframe::CreationContext<'_>, base_url: &str, auto_local: Option<&str>) -> Self {
         const _: () = assert!(q1_ui::UI_IMPLEMENTATION_APPROVED);
         q1_ui::theme::apply_style(&cc.egui_ctx);
         let _ = q1_ui::theme::install_fonts(&cc.egui_ctx);
@@ -95,16 +120,64 @@ impl DesktopUi {
         state.base_url = base_url.to_string();
         state.server_url = endpoint_label(base_url);
         apply_env_overrides(&mut state, |k| std::env::var(k).ok());
+        if let Some(note) = auto_local {
+            state.auto_connect_local(note);
+        }
         Self {
             state,
             stars: starfield::generate_stars(0xD35C_2026, 120),
             last_frame: None,
+            last_fullscreen: false,
         }
     }
 
     /// 每帧绘制（由 `DesktopApp::ui` 调用）。
     pub fn frame(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        // —— 多分辨率 / 高 DPI 支持（2027-01-01 PC 实测反馈）——
+        // 首帧按主显示器逻辑尺寸（egui points）自适应窗口：默认 1440×900 放不下时缩到屏幕内。
+        if !self.state.initial_fit_done {
+            self.state.initial_fit_done = true;
+            if std::env::var_os("Q1_WINDOW").is_none() {
+                let monitor = ctx.input(|i| i.viewport().monitor_size);
+                if let Some((w, h)) = fit_window_size(monitor) {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(w, h)));
+                }
+            }
+        }
+        // F11 切换全屏 / 退出全屏（文本输入时不拦截）；Esc：D-18 交卷弹窗 → 关闭 / 退出做题区回批阅台，
+        // D-17 抽屉 → 关闭，其余在全屏时退出全屏。
+        if !ctx.egui_wants_keyboard_input() {
+            let f11 = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F11));
+            if f11 {
+                self.state.toggle_fullscreen();
+            }
+            let esc = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            if esc {
+                if self.state.page == Page::Exam {
+                    if self.state.exam.confirm {
+                        self.state.exam_cancel_finish();
+                    } else {
+                        self.state.exit_exam();
+                    }
+                } else if self.state.page == Page::Workshop
+                    && self.state.workshop_admin.drawer.is_some()
+                {
+                    self.state.close_matrix_drawer();
+                } else if self.state.fullscreen {
+                    self.state.fullscreen = false;
+                }
+            }
+        }
+        if self.state.fullscreen != self.last_fullscreen {
+            self.last_fullscreen = self.state.fullscreen;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.state.fullscreen));
+        }
+        // 当前窗口逻辑尺寸与系统 DPI（设置页「显示与缩放」展示；不参与布局）。
+        let rect = ctx.content_rect();
+        self.state.diag_size = (rect.width(), rect.height());
+        self.state.diag_ppp = ctx.pixels_per_point();
+
         let now = Instant::now();
         let dt = self
             .last_frame
@@ -158,8 +231,12 @@ impl DesktopUi {
             );
         }
 
-        draw_sidebar(ui, &c, &mut self.state);
-        draw_topbar(ui, &c, &mut self.state);
+        // D-18 全屏做题区：无侧栏、无顶栏、无底部状态行（专注模式）。
+        let exam = self.state.page == Page::Exam;
+        if !exam {
+            draw_sidebar(ui, &c, &mut self.state);
+            draw_topbar(ui, &c, &mut self.state);
+        }
 
         // 页面切换：淡入 + 轻微位移（reduce_motion 时直接到位）。
         let t = ease_out_cubic(self.state.screen_anim.value());
@@ -175,7 +252,9 @@ impl DesktopUi {
             pages::draw_page(ui, &cc, &mut self.state);
         });
 
-        draw_statusline(&painter, &c, &self.state, page);
+        if !exam {
+            draw_statusline(&painter, &c, &self.state, page);
+        }
 
         // 弹窗（D-07 决定确认）：遮罩淡入 + 卡片滑入。
         if let Some(modal) = self.state.modal {
@@ -194,7 +273,7 @@ impl DesktopUi {
     }
 }
 
-/// 左侧导航（216 宽）：品牌 + 4 组 15 项 + 选中态滑动指示条 + 底部状态。
+/// 左侧导航（216 宽）：品牌 + 4 组 20 项 + 选中态滑动指示条 + 底部状态。
 fn draw_sidebar(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let p = ui.painter().clone();
     let rect = c.rect(0.0, 0.0, SIDEBAR_W, LOGICAL_H);
@@ -225,12 +304,17 @@ fn draw_sidebar(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if let Some(sel) = nav_index(st.page)
         && let Some(&cy) = centers.get(sel)
     {
-        let r = c.rect(10.0, cy - 16.0, SIDEBAR_W - 18.0, 32.0);
+        let r = c.rect(
+            10.0,
+            cy - (NAV_ITEM_H - 6.0) * 0.5,
+            SIDEBAR_W - 18.0,
+            NAV_ITEM_H - 6.0,
+        );
         p.rect_filled(r, theme::cr(9.0), with_alpha(GOLD, 20));
     }
     // 选中态滑动指示条（跟随 nav_pos 动画）
     let ind_y = nav_indicator_y(st.nav_pos.value(), &centers);
-    let ind = c.rect(4.0, ind_y - 12.0, 3.0, 24.0);
+    let ind = c.rect(4.0, ind_y - (NAV_ITEM_H - 8.0) * 0.5, 3.0, NAV_ITEM_H - 8.0);
     p.rect_filled(ind, theme::cr(1.5), GOLD);
 
     let mut y = NAV_TOP;
@@ -276,9 +360,9 @@ fn draw_sidebar(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 MUTED
             };
             let font = if active {
-                kit::bold(c.px(13.0))
+                kit::bold(c.px(12.5))
             } else {
-                theme::font(c.px(13.0))
+                theme::font(c.px(12.5))
             };
             p.text(c.pt(39.0, cy), Align2::LEFT_CENTER, item.label, font, fg);
             if let Some(badge) = item.badge {
@@ -624,6 +708,45 @@ fn draw_decision_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, modal: Mo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fit_window_size_adapts_to_monitor_and_never_exceeds_it() {
+        // 大屏 / 2K / 4K：默认 1440×900 放得下 → 不改窗口。
+        assert_eq!(fit_window_size(None), None);
+        assert_eq!(fit_window_size(Some(vec2(1920.0, 1080.0))), None);
+        assert_eq!(fit_window_size(Some(vec2(2560.0, 1440.0))), None);
+        assert_eq!(fit_window_size(Some(vec2(3840.0, 2160.0))), None);
+        // 1080p @150% → 逻辑 1280×720：收小到屏幕内（宽 94%、高 88%）。
+        assert_eq!(
+            fit_window_size(Some(vec2(1280.0, 720.0))),
+            Some((1203.0, 634.0))
+        );
+        // 1366×768 @100%
+        assert_eq!(
+            fit_window_size(Some(vec2(1366.0, 768.0))),
+            Some((1284.0, 676.0))
+        );
+        // 1024×600 小屏：下限不超屏。
+        let (w, h) = fit_window_size(Some(vec2(1024.0, 600.0))).expect("小屏需收小");
+        assert!(w <= 1024.0 && h <= 600.0, "{w}x{h}");
+        assert!(w >= 960.0 && h >= 540.0, "{w}x{h}");
+        // 4:3 / 800×600 / 带鱼屏 / 竖屏：都不超过显示器逻辑尺寸。
+        for (mw, mh) in [
+            (1024.0_f32, 768.0_f32),
+            (800.0, 600.0),
+            (3440.0, 1440.0),
+            (1080.0, 1920.0),
+            (600.0, 1024.0),
+        ] {
+            if let Some((w, h)) = fit_window_size(Some(vec2(mw, mh))) {
+                assert!(w <= mw && h <= mh, "{mw}x{mh} -> {w}x{h}");
+                assert!(w >= 300.0 && h >= 220.0, "{mw}x{mh} -> {w}x{h}");
+            }
+        }
+        // 非法值不参与适配。
+        assert_eq!(fit_window_size(Some(vec2(f32::NAN, 720.0))), None);
+        assert_eq!(fit_window_size(Some(vec2(0.0, 0.0))), None);
+    }
 
     #[test]
     fn canvas_fits_and_centers_desktop_1440x900() {

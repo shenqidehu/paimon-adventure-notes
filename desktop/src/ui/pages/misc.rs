@@ -353,6 +353,15 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let h = CONNECT_H;
     let p = ui.painter().clone();
     kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
+    // 多分辨率：标题右侧显示当前窗口逻辑尺寸与系统 DPI（首帧前为 0，回退为说明文案）。
+    let display_note = if st.diag_size.0 > 0.0 && st.diag_size.1 > 0.0 {
+        format!(
+            "窗口 {:.0}×{:.0} · DPI {:.2}× · F11 全屏",
+            st.diag_size.0, st.diag_size.1, st.diag_ppp
+        )
+    } else {
+        "真实服务端 · 离线保持演示".to_owned()
+    };
     kit::section(
         &p,
         c,
@@ -360,7 +369,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         y + 22.0,
         w - 32.0,
         "连接与 AI",
-        "真实服务端 · 离线保持演示",
+        &display_note,
     );
     let connected = st.remote.is_connected();
     let connecting = st.remote.is_connecting();
@@ -403,9 +412,14 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 .map(|n| n.to_string())
                 .unwrap_or_else(|| "—".to_owned())
         ),
-        None => {
-            "连接后星图 / 知识总结卡 / 笔记 / 回响与万卷库列表使用真实数据；离线保持演示".to_owned()
-        }
+        None => match st.auto_local_note.as_deref() {
+            Some(note) => format!(
+                "{} · 等待接入（演示库自动登录；真实本地库请登录/注册）",
+                remote::clip_chars(note, 30)
+            ),
+            None => "连接后星图 / 知识总结卡 / 笔记 / 回响与万卷库列表使用真实数据；离线保持演示"
+                .to_owned(),
+        },
     };
     text(
         &p,
@@ -610,6 +624,25 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     ) {
         probe_server(st);
     }
+    let fs_label = if st.fullscreen {
+        "退出全屏（Esc）"
+    } else {
+        "全屏（F11）"
+    };
+    if kit::btn(
+        ui,
+        c,
+        x + 440.0,
+        y + 352.0,
+        122.0,
+        28.0,
+        fs_label,
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.toggle_fullscreen();
+    }
     let probe_url = st.remote.base_url.trim();
     text(
         &p,
@@ -623,7 +656,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         &p,
         c.pt(x + 18.0, y + 396.0),
         Align2::LEFT_CENTER,
-        "连接后星图 / 总结卡 / 笔记 / 回响与新题型列表改用真实数据；断开回到演示。",
+        "本地数据自动接入：便携包=demo-data（演示库）· 仓库=server/data/q1.db（本地库）；Q1_AUTO_LOCAL_OFF=1 关闭。",
         c.px(9.5),
         DIM,
     );

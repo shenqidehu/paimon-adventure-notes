@@ -495,3 +495,233 @@ fn query_parameters_are_optional() {
     assert_eq!(requests[0].path, "/api/v1/questions");
     assert_eq!(requests[0].query, "");
 }
+
+#[test]
+fn notes_update_and_delete_send_patch_and_delete_with_bearer() {
+    let server = MockServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+        ("PATCH", "/api/v1/notes/ns-1") => MockReply::json(
+            200,
+            json!({
+                "id": "ns-1",
+                "node_id": null,
+                "title": null,
+                "content": "改后",
+                "source": "manual",
+                "status": "draft",
+                "version": 2,
+                "created_at": "2027-01-01T00:00:00Z",
+                "updated_at": "2027-01-01T00:01:00Z"
+            }),
+        ),
+        ("DELETE", "/api/v1/notes/ns-1") => MockReply::empty(204),
+        _ => MockReply::json(
+            404,
+            json!({"error": {"code": "NOT_FOUND", "message": "not found", "details": {}}}),
+        ),
+    });
+    let mut client = ApiClient::with_base_url(&server.base_url).unwrap();
+    client.set_token(Some(SessionToken::new("tok-notes")));
+
+    let updated = client
+        .notes_update("ns-1", &json!({"content": "改后"}))
+        .unwrap();
+    assert_eq!(updated["version"], 2);
+    assert_eq!(updated["content"], "改后");
+    client.notes_delete("ns-1").unwrap();
+
+    let requests = server.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].method, "PATCH");
+    assert_eq!(requests[0].path, "/api/v1/notes/ns-1");
+    assert_eq!(
+        requests[0].header("authorization"),
+        Some("Bearer tok-notes")
+    );
+    assert_eq!(requests[0].json_body(), json!({"content": "改后"}));
+    assert_eq!(requests[1].method, "DELETE");
+    assert_eq!(requests[1].path, "/api/v1/notes/ns-1");
+    assert_eq!(
+        requests[1].header("authorization"),
+        Some("Bearer tok-notes")
+    );
+}
+
+#[test]
+fn patch_raw_and_post_raw_bytes_send_expected_requests() {
+    let server = MockServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+        ("PATCH", "/api/v1/arbitrary/items/1") => MockReply::json(200, json!({"ok": true})),
+        ("POST", "/api/v1/assets") => MockReply::json(201, json!({"id": "asset_1", "size": 10})),
+        ("POST", "/api/v1/assets/bad") => MockReply::json(
+            422,
+            json!({"error": {"code": "VALIDATION_ERROR", "message": "bad asset",
+                              "details": {"field": "file"}}}),
+        ),
+        _ => MockReply::json(
+            404,
+            json!({"error": {"code": "NOT_FOUND", "message": "not found", "details": {}}}),
+        ),
+    });
+    let mut client = ApiClient::with_base_url(&server.base_url).unwrap();
+    client.set_token(Some(SessionToken::new("tok-raw-1")));
+
+    let patched: Value = client
+        .patch_raw("/arbitrary/items/1", &json!({"title": "改后"}))
+        .unwrap();
+    assert_eq!(patched["ok"], true);
+
+    // 原始字节（非 JSON）：10 字节 ASCII payload。
+    let payload = b"PNGDATA-01";
+    let uploaded: Value = client
+        .post_raw_bytes("/assets", "image/png", payload)
+        .unwrap();
+    assert_eq!(uploaded["id"], "asset_1");
+
+    // 非 2xx 走统一错误解析。
+    let err = client
+        .post_raw_bytes::<Value>("/assets/bad", "image/png", payload)
+        .unwrap_err();
+    match err {
+        ClientError::Api(body) => {
+            assert_eq!(body.status, 422);
+            assert_eq!(body.code, "VALIDATION_ERROR");
+            assert_eq!(body.message, "bad asset");
+            assert_eq!(body.details, json!({"field": "file"}));
+        }
+        other => panic!("expected api error, got {other:?}"),
+    }
+
+    let requests = server.requests();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[0].method, "PATCH");
+    assert_eq!(requests[0].path, "/api/v1/arbitrary/items/1");
+    assert_eq!(
+        requests[0].header("authorization"),
+        Some("Bearer tok-raw-1")
+    );
+    assert_eq!(requests[0].json_body(), json!({"title": "改后"}));
+    for (req, path) in [
+        (&requests[1], "/api/v1/assets"),
+        (&requests[2], "/api/v1/assets/bad"),
+    ] {
+        assert_eq!(req.method, "POST");
+        assert_eq!(req.path, path);
+        assert_eq!(req.header("authorization"), Some("Bearer tok-raw-1"));
+        assert_eq!(req.header("content-type"), Some("image/png"));
+        assert_eq!(req.body.as_bytes(), payload.as_slice());
+        assert_eq!(req.header("content-length"), Some("10"));
+    }
+}
+
+#[test]
+fn pending_include_meta_and_review_decide_roundtrip() {
+    let server = MockServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+        ("GET", "/api/v1/reviews/pending") => MockReply::json(
+            200,
+            json!({
+                "items": [{
+                    "target_type": "question", "target_id": "q_1", "status": "pending_review",
+                    "version": 2, "updated_at": "2026-12-31T22:10:00Z",
+                    "title": "自编标题", "summary": "自编摘要"
+                }],
+                "next_cursor": null
+            }),
+        ),
+        ("POST", "/api/v1/reviews/question/q_1/decide") => MockReply::json(
+            200,
+            json!({
+                "target_type": "question", "target_id": "q_1", "status": "approved",
+                "version": 3,
+                "audit_log": {
+                    "id": "al_1", "target_type": "question", "target_id": "q_1",
+                    "action": "decide", "submitted_by": "u_1", "reviewed_by": "u_2",
+                    "decision": "approved", "comment": null, "details": {},
+                    "target_version": 3, "created_at": "2027-01-01T00:00:00Z"
+                }
+            }),
+        ),
+        ("POST", "/api/v1/reviews/rubric/rb_1/decide") => MockReply::json(
+            403,
+            json!({"error": {"code": "SELF_REVIEW_FORBIDDEN",
+                    "message": "Cannot review own submission", "details": {}}}),
+        ),
+        _ => MockReply::json(
+            404,
+            json!({"error": {"code": "NOT_FOUND", "message": "not found", "details": {}}}),
+        ),
+    });
+    let mut client = ApiClient::with_base_url(&server.base_url).unwrap();
+    client.set_token(Some(SessionToken::new("tok-review-1")));
+
+    // include_meta=true 与 limit 出现在查询串；未给的可选字段不出现。
+    let page = client
+        .list_pending_reviews(&PendingQuery {
+            include_meta: Some(true),
+            limit: Some(50),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0]["title"], "自编标题");
+    assert_eq!(page.items[0]["summary"], "自编摘要");
+    assert_eq!(page.items[0]["status"], "pending_review");
+
+    // 审核决定：POST + Bearer + JSON 请求体（含 comment 时才带 comment 键）。
+    let ok = client
+        .review_decide("question", "q_1", "approved", Some("自编意见"))
+        .unwrap();
+    assert_eq!(ok["status"], "approved");
+    assert_eq!(ok["version"], 3);
+    assert_eq!(ok["audit_log"]["decision"], "approved");
+
+    // 自审被拒：403 SELF_REVIEW_FORBIDDEN 作为类型化错误返回。
+    let err = client
+        .review_decide("rubric", "rb_1", "rejected", None)
+        .unwrap_err();
+    match &err {
+        ClientError::Api(body) => {
+            assert_eq!(body.status, 403);
+            assert_eq!(body.code, "SELF_REVIEW_FORBIDDEN");
+        }
+        other => panic!("expected api error, got {other:?}"),
+    }
+
+    // 本地参数校验：非法 target_type / decision / 空 ID / `.` `..` 一律不发请求。
+    for (ty, id, dec) in [
+        ("user", "q_1", "approved"),
+        ("question", "q_1", "archived"),
+        ("question", "", "rejected"),
+        ("question", "..", "rejected"),
+        ("question", ".", "approved"),
+    ] {
+        let e = client.review_decide(ty, id, dec, None).unwrap_err();
+        assert!(
+            matches!(e, ClientError::InvalidRequest { .. }),
+            "{ty}/{id}/{dec} => {e:?}"
+        );
+    }
+    // 纯函数路径：目标 ID 按段百分号编码（空格/中文/斜杠不拼进路径结构）。
+    assert_eq!(
+        q1_core::api::review_decide_path("question", "q 1/β", "rejected").unwrap(),
+        "/reviews/question/q%201%2F%CE%B2/decide"
+    );
+    assert!(q1_core::api::review_decide_path("user", "q_1", "approved").is_err());
+
+    let reqs = server.requests();
+    assert_eq!(reqs.len(), 3, "非法参数不发请求");
+    assert_eq!(reqs[0].method, "GET");
+    assert_eq!(reqs[0].path, "/api/v1/reviews/pending");
+    let q = reqs[0].query_pairs();
+    assert_eq!(q.get("include_meta").map(String::as_str), Some("true"));
+    assert_eq!(q.get("limit").map(String::as_str), Some("50"));
+    assert!(!q.contains_key("target_type"));
+    assert_eq!(reqs[1].method, "POST");
+    assert_eq!(reqs[1].path, "/api/v1/reviews/question/q_1/decide");
+    assert_eq!(reqs[1].header("authorization"), Some("Bearer tok-review-1"));
+    assert_eq!(
+        reqs[1].json_body(),
+        json!({"decision": "approved", "comment": "自编意见"})
+    );
+    assert_eq!(reqs[2].method, "POST");
+    assert_eq!(reqs[2].path, "/api/v1/reviews/rubric/rb_1/decide");
+    assert_eq!(reqs[2].json_body(), json!({"decision": "rejected"}));
+}

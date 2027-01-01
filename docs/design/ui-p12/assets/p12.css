@@ -1,0 +1,224 @@
+/* 派蒙的冒险笔记 · P1/P2 效果图适配层（docs/design/ui-p12）
+ * 说明：本目录为待审 P1/P2 效果图，审批前不用于生产 UI 实现。
+ * 设计 token 与组件类全部来自 ../ui-overall/design-system.css（只复制、不改值）；
+ * 本文件只做「独立成图」的适配：固定画布尺寸、去掉外部设备壳/投影、状态栏三段式、
+ * 1440×900 窗体内的紧凑排版，以及个别页面内联的修正（见 README「与总体方案的偏差」）。
+ * 不引入任何图片、字体文件、CDN 或网络资源；全部 CSS 几何 + 内联 SVG 原创图形。
+ */
+
+/* ============ 手机端画布：390×844（截图为 @2x = 780×1688） ============ */
+body.p12-m{width:390px;height:844px;overflow:hidden;background:#050817;position:relative}
+body.p12-m .phone{width:390px;height:844px;border:0;border-radius:0;box-shadow:none;flex:none}
+body.p12-m .phone::after{display:none}
+body.p12-m .statusbar{padding:8px 18px 0;height:32px;align-items:flex-start;font-size:10.5px;line-height:1.5;gap:8px}
+body.p12-m .statusbar .plan{flex:1 1 auto;text-align:center;font-family:var(--sans);font-size:9.5px;line-height:1.65;color:var(--dim);letter-spacing:.01em;white-space:nowrap}
+body.p12-m .statusbar .who{font-size:10.5px;white-space:nowrap}
+body.p12-m .phone-body{top:32px}
+body.p12-m .phone.full .phone-body{bottom:0}
+body.p12-m .tabbar{height:74px}
+body.p12-m .tabbar .tab{font-size:10.5px;line-height:1.3}
+body.p12-m .legend{font-size:10px;line-height:1.5;padding:5px 9px;gap:3px 9px}
+body.p12-m .legend i{width:13px}
+
+/* 手机端的紧凑工具类（不改组件基调，仅收内边距） */
+.p12-m .m-pad{padding:8px 16px 0}
+.p12-m .m-stack{display:flex;flex-direction:column;gap:8px}
+.p12-m .card.m{padding:11px 12px}
+.p12-m .card.s{padding:8px 10px}
+.p12-m .inputbar{padding:8px 14px}
+.p12-m .inputbar .inp{padding:8px 11px;font-size:12.5px}
+.p12-m .lst .row2{padding:6px 0;gap:8px}
+.p12-m .lst .row2 .tx .t1{font-size:13px;line-height:1.55}
+.p12-m .lst .row2 .tx .t2{font-size:11.5px;line-height:1.5;margin-top:1px}
+.p12-m .t135{font-size:13px;line-height:1.62}
+.p12-m .sub{font-size:12px;line-height:1.6}
+.p12-m .btn.sm{padding:6px 12px;font-size:12px}
+.p12-m .btn.xs{padding:3px 9px;font-size:11px}
+.p12-m .pill{font-size:10.5px;padding:2px 9px}
+.p12-m .chip{font-size:11px;padding:2px 9px}
+.p12-m .k{font-size:10.5px}
+.p12-m .note-line{padding:6px 10px;font-size:11.5px;line-height:1.55}
+.p12-m .why{font-size:11px;line-height:1.55;margin-top:6px}
+.p12-m .field .lb{font-size:11.5px}
+.p12-m .field .hint{font-size:11px}
+.p12-m .inp.sm{padding:6px 10px;font-size:12.5px}
+.p12-m .diff{font-size:12px;line-height:1.55}
+.p12-m .diff .ln{padding:2px 8px}
+.p12-m .hr{margin:10px 0}
+/* 手机笔记正文：--sans 14.5 / 1.75（规范 §6.2） */
+.p12-m .note-body{font-size:14.5px;line-height:1.75;color:var(--ink);margin:4px 0 0}
+/* 专注态：沙漏的沙用天蓝半透明，保持「全屏唯一金色 = 环上 3px 当前点」 */
+.p12-m .hourglass .sand{fill:rgba(124,196,255,.30)}
+.p12-m .hourglass path{stroke-width:1.4}
+/* 专注态：进度线上当前位置的金点收紧为 3px（规范 §6.1 / §6.4） */
+body.p12-m .focus .pline2 .cur{width:3px;height:3px;top:-1px}
+
+/* ============ 电脑端画布：1440×900（截图为 @2x = 2880×1800） ============ */
+body.p12-d{width:1440px;height:900px;overflow:hidden;background:#050817;position:relative}
+body.p12-d .win{width:1440px;height:900px;border:0;border-radius:0;box-shadow:none;flex:none}
+body.p12-d .win-titlebar{padding:6px 14px;font-size:11.5px;min-height:32px}
+body.p12-d .win-titlebar .right{gap:8px}
+/* 左侧栏：整体方案 18 项导航在 900 高内完整显示（只收紧行距/内边距，不删项） */
+body.p12-d .sidebar{padding:8px 0}
+body.p12-d .sidebar .grp{padding:7px 16px 2px;font-size:10.5px;line-height:1.4}
+body.p12-d .sidebar .it{padding:5px 16px;font-size:13px;line-height:1.5}
+body.p12-d .sidebar .foot{padding:8px 16px;font-size:11px;line-height:1.55}
+body.p12-d .main-head{padding:9px 20px;min-height:52px;gap:10px}
+body.p12-d .main-head h3{font-size:21px}
+body.p12-d .main-head .crumb{font-size:11.5px}
+body.p12-d .main-head .tools{gap:6px;flex:0 0 auto}
+body.p12-d .toolbar{padding:5px 20px;gap:6px}
+body.p12-d .statusline{padding:5px 20px;font-size:11px;gap:14px;min-height:27px}
+body.p12-d .statusline .plan{margin-left:auto;color:var(--dim);white-space:nowrap}
+body.p12-d .win .pill{font-size:10.5px;padding:2px 9px}
+body.p12-d .win .btn.sm{padding:5px 11px;font-size:12px}
+body.p12-d .win .btn.xs{padding:3px 9px;font-size:11px}
+body.p12-d .win .panel.m{padding:12px 14px}
+body.p12-d .win .section-h{margin-bottom:6px}
+body.p12-d .win .section-h h4{font-size:13.5px}
+body.p12-d .win .section-h .more{font-size:11px}
+body.p12-d .win .sub{font-size:12px;line-height:1.6}
+body.p12-d .win .why{font-size:11px;line-height:1.55;margin-top:5px}
+body.p12-d .win .t135{font-size:13px;line-height:1.65}
+body.p12-d .win .t12{font-size:11.5px}
+body.p12-d .win .lst .row2{padding:6px 0;gap:8px}
+body.p12-d .win .lst.tight .row2{padding:4px 0}
+body.p12-d .win .panel.tight .lst .row2{padding:4px 0}
+body.p12-d .win .lst .row2 .tx .t1{font-size:13px;line-height:1.5}
+body.p12-d .win .lst .row2 .tx .t2{font-size:11.5px;line-height:1.5;margin-top:1px}
+body.p12-d .win .tbl{font-size:12.5px}
+body.p12-d .win .tbl th{font-size:10.5px;padding:5px 9px}
+body.p12-d .win .tbl td{padding:5px 9px;line-height:1.5}
+body.p12-d .win .tbl td.num,body.p12-d .win .tbl .id{font-size:11.5px}
+body.p12-d .win .tbl .pill{font-size:10px;padding:1px 8px}
+body.p12-d .win .rulebar{font-size:11.5px;padding:6px 10px;gap:6px 12px}
+body.p12-d .win .note-line{font-size:11.5px;line-height:1.55;padding:6px 10px}
+body.p12-d .win .inp{font-size:12.5px;padding:6px 10px;border-radius:10px}
+body.p12-d .win .inp.sm{font-size:12px;padding:5px 9px}
+body.p12-d .win .field{gap:3px}
+body.p12-d .win .field .lb{font-size:11.5px}
+body.p12-d .win .field .hint{font-size:10.5px}
+body.p12-d .win .kv{font-size:12px;line-height:1.6}
+body.p12-d .win .hr{margin:8px 0}
+body.p12-d .win .wf .s3,body.p12-d .win .flowbar .st2{font-size:11.5px}
+body.p12-d .win .flowbar{padding:5px 20px}
+body.p12-d .win .chip{font-size:11px;padding:2px 9px}
+body.p12-d .win .tl .ev{padding:3px 0}
+body.p12-d .win .tl .ev .t{font-size:12px}
+body.p12-d .win .tl .ev .m{font-size:11px}
+body.p12-d .paimon-head{padding:9px 12px}
+body.p12-d .paimon-body{padding:10px 12px;gap:8px}
+body.p12-d .bubble{font-size:12.5px;line-height:1.65;padding:7px 10px}
+body.p12-d .bubble .basis{font-size:11px}
+body.p12-d .win .empty{padding:18px 14px;font-size:12.5px}
+body.p12-d .field .inp.sm,body.p12-d .field .inp{line-height:1.5}
+.p12-d .d-pad{padding:12px 20px}
+.p12-d .d-grid{display:grid;gap:14px}
+.p12-d .d-head{display:flex;align-items:center;gap:8px}
+.p12-d .panel.flush{background:rgba(9,17,42,.55)}
+/* 电脑端笔记页（D-03 / D-04）：正文 --sans 14.5 / 1.75 */
+.p12-d .note-body{font-size:14px;line-height:1.75;color:var(--ink);margin:4px 0 0}
+.p12-d .ai-note{color:var(--violet)}
+.p12-d .ai-note .u{border-bottom:1px solid rgba(183,156,255,.6)}
+
+/* ============ P1/P2 新增组件（沿用 token，不新增主色；全部 CSS 几何 + 内联 SVG） ============ */
+/* 星卡（M-10）：整屏一张卡 */
+.p12-m .starcard.big{position:relative;background:rgba(9,17,42,.5);border:1px solid var(--line);border-radius:16px;padding:22px 20px 24px;box-shadow:none}
+.p12-m .starcard.big .q{font-family:var(--serif);font-size:25px;line-height:1.68;color:var(--ink);font-weight:700}
+.p12-m .starcard.big .a{font-family:var(--serif);font-size:19px;line-height:1.7;color:var(--ink);margin-top:4px;font-weight:600}
+.p12-m .starcard.big .sp{position:absolute;right:14px;bottom:12px;width:3px;height:3px;border-radius:50%;background:var(--gold)}
+.p12-m .starcard .k{letter-spacing:.08em}
+/* 勾选框（不用颜色单独传达：✓ / × / 文字） */
+.chk{width:18px;height:18px;border-radius:5px;border:1px solid rgba(124,196,255,.4);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;flex:0 0 auto;background:rgba(9,17,42,.6);color:transparent}
+.chk.on{border-color:var(--gold);color:var(--gold);background:rgba(255,217,138,.12)}
+.chk.off{border-style:dashed;border-color:rgba(124,196,255,.2);color:var(--dim);background:transparent}
+.chk.off.on{border-color:var(--warn);color:var(--warn);background:rgba(255,184,92,.08)}
+/* 四阶链（M-14） */
+.steps4{display:flex;align-items:flex-start;gap:0;margin-top:8px}
+.steps4 .s4{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--dim);text-align:center;line-height:1.35;white-space:nowrap}
+.steps4 .s4 i{width:10px;height:10px;border-radius:50%;border:1px dashed var(--dim);display:block;box-sizing:border-box}
+.steps4 .s4.done{color:var(--ink-2)}
+.steps4 .s4.done i{background:var(--ok);border:1px solid var(--ok)}
+.steps4 .s4.cur{color:var(--gold);font-weight:600}
+.steps4 .s4.cur i{background:var(--gold);border:1px solid var(--gold);box-shadow:0 0 0 3px rgba(255,217,138,.16)}
+.steps4 .l4{flex:0 0 14px;height:1px;background:rgba(124,196,255,.3);margin-top:5px}
+.steps4 .s4.done + .l4{background:rgba(143,224,138,.5)}
+/* 校验五项小标 */
+.checks5{display:inline-flex;flex-wrap:wrap;gap:3px 5px}
+.checks5 span{display:inline-flex;align-items:center;gap:3px;font-size:10px;line-height:1.55;padding:0 5px;border-radius:4px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.checks5 span.ok{color:var(--ok);border-color:rgba(143,224,138,.3)}
+.checks5 span.bad{color:var(--danger);border-color:rgba(255,143,143,.45);background:rgba(255,143,143,.08)}
+.checks5 span.na{color:var(--dim);border-style:dashed}
+.checks5.mini span{font-size:9px;padding:0 3px;gap:2px}
+/* 电脑弹层与抽屉（位于 .win 内部） */
+.modal-scrim{position:absolute;inset:0;background:rgba(2,5,16,.68);z-index:20;display:flex;align-items:center;justify-content:center}
+.modal{width:540px;background:rgba(9,17,42,.97);border:1px solid rgba(124,196,255,.3);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.62);padding:18px 20px 16px}
+.modal h4{font-size:19px;margin:0 0 4px}
+.modal .m-sub{font-size:12px;color:var(--dim);font-family:var(--mono)}
+.modal .m-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.modal.wide{width:640px}
+.modal.narrow{width:460px}
+.drawer-d{position:absolute;top:0;right:0;bottom:0;width:470px;z-index:15;background:rgba(7,13,34,.98);border-left:1px solid rgba(255,217,138,.25);box-shadow:-24px 0 60px rgba(0,0,0,.55);display:flex;flex-direction:column}
+.drawer-d .dh{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.drawer-d .db{padding:12px 18px;flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px}
+.drawer-d .df{padding:10px 18px;border-top:1px solid var(--line);display:flex;gap:8px}
+.scrimd{position:absolute;inset:0;background:rgba(2,5,16,.55);z-index:14}
+/* 四阶矩阵（D-17） */
+.mx{display:grid;grid-template-columns:146px repeat(4,minmax(0,1fr));gap:6px}
+.mx .mh{font-size:11px;color:var(--dim);letter-spacing:.03em;padding:0 2px 2px;display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.mx .mh b{color:var(--ink-2);font-weight:600;font-size:12px;letter-spacing:0}
+.mx .rh{display:flex;flex-direction:column;justify-content:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(9,17,42,.5);font-size:12px;line-height:1.4}
+.mx .rh b{display:block;font-size:12.5px;font-weight:600}
+.mx .rh span{color:var(--dim);font-size:10.5px;font-family:var(--mono)}
+.cell{position:relative;border:1px solid var(--line);border-radius:8px;padding:6px 7px;background:rgba(9,17,42,.45);display:flex;flex-direction:column;gap:3px;min-height:92px;font-size:10.5px;line-height:1.45}
+.cell.sel{border-color:rgba(255,217,138,.55);background:rgba(255,217,138,.05)}
+.cell.bad{border-color:rgba(255,143,143,.4);background:rgba(255,143,143,.05)}
+.cell.run{border-color:rgba(124,196,255,.45)}
+.cell .ct{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-2);font-weight:600}
+.cell .cd{color:var(--muted);font-size:10.5px}
+.cell .cf{display:flex;align-items:center;gap:5px;margin-top:auto}
+.cell .c-check{width:13px;height:13px;border-radius:3px;border:1px solid rgba(124,196,255,.4);display:inline-flex;align-items:center;justify-content:center;font-size:9px;flex:0 0 auto;line-height:1;color:transparent}
+.cell .c-check.on{border-color:var(--gold);color:var(--gold);background:rgba(255,217,138,.14)}
+.cell .c-check.off{border-style:dashed;border-color:rgba(124,196,255,.2);color:var(--dim)}
+.cell .c-re{border:1px solid rgba(124,196,255,.3);border-radius:999px;padding:0 7px;font-size:10px;color:var(--sky);line-height:1.6;background:transparent;white-space:nowrap}
+.cell .c-re.off{border-color:rgba(124,196,255,.16);color:var(--dim);border-style:dashed}
+/* 小型标签（电脑端） */
+.p12-d .win .tag{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-radius:4px;font-size:10.5px;line-height:1.7;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.p12-d .win .tag.ok{color:var(--ok);border-color:rgba(143,224,138,.3)}
+.p12-d .win .tag.bad{color:var(--danger);border-color:rgba(255,143,143,.4)}
+.p12-d .win .tag.warn{color:var(--warn);border-color:rgba(255,184,92,.4)}
+.p12-d .win .tag.sky{color:var(--sky);border-color:rgba(124,196,255,.35)}
+.p12-d .win .tag.violet{color:var(--violet);border-color:rgba(183,156,255,.4)}
+.p12-d .win .tag.gold{color:var(--gold);border-color:rgba(255,217,138,.45)}
+.p12-d .win .kv.tight{line-height:1.55}
+.p12-d .win .kv.tight .k2{min-width:56px}
+.p12-d .win .tbl.xs td{padding:3px 8px}
+.p12-d .win .tbl.xs th{padding:4px 8px}
+/* 全屏做题区（D-18）：无侧栏、无标题栏，做题列最大宽 760 */
+body.p12-d .win.exam{border:0;border-radius:0;box-shadow:none}
+.exam-wrap{position:absolute;inset:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#060a1c,#070e22)}
+.exam-top{display:flex;align-items:center;gap:14px;padding:12px 26px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);flex:0 0 auto}
+.exam-main{flex:1 1 auto;min-height:0;display:flex;justify-content:center;gap:26px;padding:18px 26px 16px}
+.exam-col{width:760px;flex:0 0 760px;min-width:0;display:flex;flex-direction:column}
+.exam-side{width:236px;flex:0 0 236px;display:flex;flex-direction:column;gap:10px;padding-top:2px}
+.exam-foot{flex:0 0 auto;border-top:1px solid var(--line);padding:9px 26px;display:flex;gap:18px;justify-content:center;font-size:12px;color:var(--dim)}
+.exam-foot b{color:var(--ink-2);font-weight:500;font-family:var(--mono)}
+.qnav{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.qnav .qn{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--muted);position:relative;background:rgba(9,17,42,.45)}
+.qnav .qn.done{border-color:rgba(143,224,138,.45);color:var(--ink-2)}
+.qnav .qn.cur{border-color:rgba(238,243,255,.6);color:var(--ink);font-weight:700}
+.qnav .qn.doubt{border-color:rgba(255,184,92,.7);color:var(--warn)}
+.qnav .qn.blank{border-style:dashed;color:var(--dim)}
+/* 手机小件 */
+.smallnote{font-size:11px;line-height:1.55;color:var(--dim)}
+.hr2{height:1px;background:var(--line);margin:7px 0}
+.p12-m .banner{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,217,138,.3);background:rgba(255,217,138,.06);font-size:11.5px;line-height:1.5;color:var(--ink-2)}
+.p12-m .banner svg{width:15px;height:15px;flex:0 0 auto}
+.p12-m .seg span{padding:3px 10px;font-size:12px}
+.p12-m .seg{padding:2px}
+.p12-m .m-row{display:flex;align-items:center;gap:8px}
+/* 手机端超长页（M-12 详情七段）：只收紧行距与内边距，不改字号基调 */
+.p12-m .m-pad.compact{gap:4px}
+.p12-m .compact .card.s{padding:6px 9px}
+.p12-m .compact .card.m{padding:8px 10px}
+.p12-m .compact .t135{line-height:1.55}

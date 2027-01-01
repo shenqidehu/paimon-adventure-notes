@@ -5,6 +5,7 @@
 //! （rustls + ring + webpki-roots，不链接系统 OpenSSL），文件存储用标准库。
 //!
 //! 模块一览：
+//! - [`ai`]：用户自配 OpenAI 兼容对话接口（`AiConfig`，不预置 provider/密钥，`Debug` 脱敏）；
 //! - [`config`]：`AppConfig`（base URL 规范化，默认 [`DEFAULT_LOCAL_BASE_URL`]，可改）与超时；
 //! - [`error`]：`ClientError` / `ApiErrorBody`，把服务端统一错误体
 //!   `{"error":{"code","message","details"}}` 解析为类型化错误；
@@ -19,6 +20,7 @@
 //! [`token::SessionToken::expose_secret`] 或凭据落盘时出现；本地存储方案为文件实现，
 //! 未引入 SQLite（`rusqlite` 留给后续按需评估，避免 Windows/Android 交叉编译风险）。
 
+pub mod ai;
 pub mod api;
 pub mod config;
 pub mod error;
@@ -26,6 +28,7 @@ pub mod offline;
 pub mod store;
 pub mod token;
 
+pub use ai::{AiConfig, AiMessage, AiReply, AiRole, chat_completions_url};
 pub use api::{
     ApiClient, Capabilities, EchoItemQuery, GradingSessionQuery, Health, KnowledgeEdgeQuery,
     KnowledgeNodeQuery, LoginRequest, NewQuestionTypeQuery, Page, PendingQuery,

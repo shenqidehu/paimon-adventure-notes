@@ -3,8 +3,8 @@ info:
   title: 派蒙的冒险笔记 服务端
   version: 0.1.0
   description: |-
-    S1/S2/S3 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types 读接口；2026-12-31 S3 增补内容草稿写接口、待审摘要、教学路径 apply 预览、知识总结卡与个人笔记、备份/恢复 HTTP 与打印基础、AI 配置/提示词版本/记忆/项目级基线；S3-D 增补回响四阶、练习会话、批阅台、选题单组卷与新题型落库；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
-    覆盖 20 组路由共 154 个 HTTP 操作：health/capabilities（meta）、sources、knowledge（知识节点/关系、总结卡与聚合）、questions、rubrics、question-types、reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths、notes、backups、print、ai（admin/ai、/ai/baseline、/me/memories）、echo、practice、grading、selection-sheets、new-question-types；接口前缀 /api/v1。
+    S1/S2/S3 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types 读接口；2026-12-31 S3 增补内容草稿写接口、待审摘要、教学路径 apply 预览、知识总结卡与个人笔记、备份/恢复 HTTP 与打印基础、AI 配置/提示词版本/记忆/项目级基线；S3-D 增补回响四阶、练习会话、批阅台、选题单组卷与新题型落库；S3 收尾增补服务端受控 AI 对话 POST /api/v1/ai/chat（按任务路由调用管理员配置的 OpenAI 兼容 provider；密钥只在内存中）与管理员脱敏用量查询 GET /api/v1/admin/ai/usage；S3-D 列表接口统一返回 total（COUNT(*) 全量计数，不受分页影响），新题型公开读只返回审核通过类状态（创建者可见本人草稿、管理员可见全部）；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
+    覆盖 20 组路由共 156 个 HTTP 操作：health/capabilities（meta）、sources、knowledge（知识节点/关系、总结卡与聚合）、questions、rubrics、question-types、reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths、notes、backups、print、ai（admin/ai、/ai/baseline、/me/memories）、echo、practice、grading、selection-sheets、new-question-types；接口前缀 /api/v1。
     统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", "details": {}}}；请求参数校验失败（422）统一引用 ErrorResponse。
     rubrics 与 question-types 在公开只读列表/详情（id 升序游标分页）基础上，S3 新增草稿写接口（POST 创建 / PATCH 更新；status 仅经把关台流转）；批量导入由 q1-content-v1 内容补全包导入器负责，审核走 /api/v1/reviews/{target_type}/{target_id}/submit|decide。
     自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）可在显式配置后允许推送主库。
@@ -42,7 +42,7 @@ tags:
 - name: print
   description: 打印任务与模板：58mm 热敏/ESC-POS 模拟器、A4 模板、任务幂等
 - name: ai
-  description: 服务端 AI 配置（仅 admin；密钥只掩码/环境引用）、提示词版本化、记忆（按账号隔离）与项目级基线（只读/红线不可覆盖）
+  description: 服务端 AI 配置（仅 admin；密钥只掩码/环境引用）、提示词版本化、记忆（按账号隔离）、项目级基线（只读/红线不可覆盖）、受控对话执行（POST /ai/chat 需登录，按任务路由调用已配置 provider）与脱敏用量查询（仅 admin）
 - name: echo
   description: 回响：错题四阶重做（加入幂等、推进/回落、按账号隔离）
 - name: practice
@@ -52,7 +52,7 @@ tags:
 - name: selection-sheets
   description: 卷轴工坊：选题单、条目与分类成套（组卷只读）
 - name: new-question-types
-  description: 新题型落库：公开读 + 草稿写（status 经把关台；需 Bearer）
+  description: 新题型落库：公开读（仅审核通过类状态；创建者可见本人草稿、管理员可见全部） + 草稿写（status 经把关台；需 Bearer）
 paths:
   /api/v1/health:
     get:
@@ -3640,6 +3640,133 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/ai/chat:
+    post:
+      tags:
+      - ai
+      summary: 服务端受控 AI 对话（按任务路由调用 OpenAI 兼容接口）
+      description: |-
+        服务端受控 AI 对话（200）：需 Bearer 登录（member/admin 均可调用）。
+
+        只使用管理员已配置的 provider 与任务路由（不预置任何 provider/密钥/默认云端地址，
+        不静默切换供应商）。按 ``task`` 查 ``ai_model_routes`` 的启用路由 → 该路由指向的
+        provider（必须存在且启用）→ 服务端内存中解析 API Key（环境变量引用或主密钥加密的
+        密文）并放入 ``Authorization`` 请求头，调用 ``POST {base_url}/chat/completions``
+        （非流式）。密钥不入响应/用量/审计/日志；用户消息原文不写入用量日志与审计。
+
+        错误（统一错误体）：未登录 401；请求体非法 422；路由未配置/停用、provider 停用、
+        密钥缺失、出网白名单拒绝 → 409（``AI_ROUTE_NOT_CONFIGURED``/
+        ``AI_PROVIDER_DISABLED``/``AI_KEY_MISSING``/``AI_EGRESS_BLOCKED``）；上游超时 504
+        ``AI_PROVIDER_TIMEOUT``；不可达 503 ``AI_PROVIDER_UNREACHABLE``；上游非 2xx 502
+        ``AI_PROVIDER_HTTP_ERROR``（``details={"status"}``）；响应非法 502
+        ``AI_PROVIDER_BAD_RESPONSE``。每次调用（成功或失败）都写一条 ``ai_usage_logs``，
+        失败另写一条脱敏审计（``target_type="ai_provider_config"``、
+        ``action="chat_completion_failed"``）。
+      operationId: ai_chat_api_v1_ai_chat_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/admin/ai/usage:
+    get:
+      tags:
+      - ai
+      summary: 查询 AI 用量记录（脱敏）
+      description: |-
+        列出 AI 用量记录（仅管理员；``id`` 升序游标分页）并返回全量汇总。
+
+        只含元数据与计数（任务、provider/model、tokens、延迟、状态、错误码、调用者账号 ID），
+        不含用户消息原文、上游响应体或任何密钥。``total`` 与 ``summary`` 按过滤条件用
+        ``COUNT``/``SUM`` 聚合，与 ``limit``/``cursor`` 分页无关；末页 ``next_cursor`` 为
+        null。非法枚举/越界 ``limit`` → 422 ``VALIDATION_ERROR``；未登录 401；非管理员 403
+        ``FORBIDDEN``。
+      operationId: list_ai_usage_api_v1_admin_ai_usage_get
+      parameters:
+      - name: task
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AiTask'
+          - type: 'null'
+          description: 按任务过滤（9 项枚举）
+          title: Task
+        description: 按任务过滤（9 项枚举）
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/UsageLogStatus'
+          - type: 'null'
+          description: 按状态过滤（ok/error/degraded）
+          title: Status
+        description: 按状态过滤（ok/error/degraded）
+      - name: provider_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: 按 provider ID 精确过滤
+          title: Provider Id
+        description: 按 provider ID 精确过滤
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          description: 上一页返回的 next_cursor
+          title: Cursor
+        description: 上一页返回的 next_cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/admin/ai/prompts:
     get:
       tags:
@@ -4820,10 +4947,11 @@ paths:
       - echo
       summary: 列出当前账号的回响条目
       description: |-
-        列出当前账号自己的回响条目（200；``id`` 升序、游标分页）。
+        列出当前账号自己的回响条目（200；``id`` 升序、游标分页，返回 ``total`` 全量计数）。
 
         只返回本人数据（其他账号含管理员的条目不可见）；可选 ``status``/``stage`` 精确过滤；
-        非法枚举或越界 ``stage``/``limit`` → 422 ``VALIDATION_ERROR``。
+        ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）；非法枚举或越界
+        ``stage``/``limit`` → 422 ``VALIDATION_ERROR``。
       operationId: list_echo_items_api_v1_echo_items_get
       parameters:
       - name: status
@@ -5058,7 +5186,10 @@ paths:
       tags:
       - practice
       summary: 列出当前账号的练习会话
-      description: 列出当前账号自己的练习会话（200；``id`` 升序、游标分页）；只返回本人数据。
+      description: |-
+        列出当前账号自己的练习会话（200；``id`` 升序、游标分页）；只返回本人数据。
+
+        ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）。
       operationId: list_practice_sessions_api_v1_practice_sessions_get
       parameters:
       - name: status
@@ -5278,7 +5409,10 @@ paths:
       tags:
       - grading
       summary: 列出当前账号的批阅会话
-      description: 列出当前账号自己的批阅会话（200；``id`` 升序、游标分页）；只返回本人数据。
+      description: |-
+        列出当前账号自己的批阅会话（200；``id`` 升序、游标分页）；只返回本人数据。
+
+        ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）。
       operationId: list_grading_sessions_api_v1_grading_sessions_get
       parameters:
       - name: status
@@ -5579,7 +5713,10 @@ paths:
       tags:
       - selection-sheets
       summary: 列出当前账号的选题单
-      description: 列出当前账号自己的选题单（200；``id`` 升序、游标分页）；只返回本人数据。
+      description: |-
+        列出当前账号自己的选题单（200；``id`` 升序、游标分页）；只返回本人数据。
+
+        ``total`` 为满足过滤条件的总条数（``COUNT(*)``，不受分页影响）。
       operationId: list_selection_sheets_api_v1_selection_sheets_get
       parameters:
       - name: status
@@ -5852,10 +5989,19 @@ paths:
       - new-question-types
       summary: 列出新题型（公开只读）
       description: |-
-        列出新题型（200，公开只读，无需登录）：``id`` 升序、游标分页。
+        列出新题型（200，公开只读，可选 Bearer 会话）：``id`` 升序、游标分页。
 
-        可选精确过滤 ``status``（6 项审核状态）、``chapter``、``category``；非法枚举或越界
-        ``limit`` → 422 ``VALIDATION_ERROR``。只读接口，不修改任何数据。
+        可见性（只读，不修改任何数据）：
+
+        - 匿名：只返回审核通过类状态（``approved``/``approved_with_changes``）；草稿、待审、
+          驳回、下架不可见；
+        - 已登录的非管理员：公开状态 + 本人创建的条目（含草稿/待审/驳回/下架）；
+        - 管理员：全部状态（供审核/维护使用）。
+
+        可选精确过滤 ``status``（6 项审核状态）、``chapter``、``category``，与可见性取交集
+        （匿名查 ``draft`` 得到空列表）；``total`` 为当前身份可见且满足过滤条件的总条数
+        （``COUNT(*)``，不受 ``cursor``/``limit`` 影响）。非法枚举或越界 ``limit`` → 422
+        ``VALIDATION_ERROR``。
       operationId: list_new_question_types_api_v1_new_question_types_get
       parameters:
       - name: status
@@ -5967,7 +6113,12 @@ paths:
       tags:
       - new-question-types
       summary: 获取新题型（公开只读）
-      description: 按 ID 获取新题型（200，公开只读）；不存在 → 404 ``NEW_QUESTION_TYPE_NOT_FOUND``。
+      description: |-
+        按 ID 获取新题型（200，公开只读，可选 Bearer 会话）。
+
+        审核通过类状态（``approved``/``approved_with_changes``）任何人可读；非公开状态
+        （草稿/待审/驳回/下架）仅创建者本人与管理员可读。不存在与当前身份不可见统一返回
+        404 ``NEW_QUESTION_TYPE_NOT_FOUND``（不泄露草稿是否存在）。
       operationId: get_new_question_type_api_v1_new_question_types__nqt_id__get
       parameters:
       - name: nqt_id
@@ -7268,6 +7419,141 @@ components:
       - features
       title: CapabilitiesResponse
       description: '``GET /api/v1/capabilities`` 的响应模型。'
+    ChatMessage:
+      properties:
+        role:
+          $ref: '#/components/schemas/ChatRole'
+        content:
+          type: string
+          maxLength: 32000
+          minLength: 1
+          title: Content
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      - content
+      title: ChatMessage
+      description: 一条对话消息（``content`` 1..32000 字符）。
+    ChatOut:
+      properties:
+        task:
+          $ref: '#/components/schemas/ChatTask'
+        provider_id:
+          type: string
+          title: Provider Id
+        model:
+          type: string
+          title: Model
+        content:
+          type: string
+          title: Content
+        finish_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finish Reason
+        usage:
+          $ref: '#/components/schemas/ChatUsageOut'
+        usage_log_id:
+          type: string
+          title: Usage Log Id
+        latency_ms:
+          type: integer
+          minimum: 0.0
+          title: Latency Ms
+      additionalProperties: false
+      type: object
+      required:
+      - task
+      - provider_id
+      - model
+      - content
+      - finish_reason
+      - usage
+      - usage_log_id
+      - latency_ms
+      title: ChatOut
+      description: '``POST /api/v1/ai/chat`` 的响应：模型回复 + 用量 + 用量记录 ID（不含密钥）。'
+    ChatRequest:
+      properties:
+        task:
+          $ref: '#/components/schemas/ChatTask'
+          default: assistant_chat
+        messages:
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: Messages
+        temperature:
+          anyOf:
+          - type: number
+            maximum: 2.0
+            minimum: 0.0
+          - type: 'null'
+          title: Temperature
+        max_tokens:
+          anyOf:
+          - type: integer
+            maximum: 200000.0
+            minimum: 1.0
+          - type: 'null'
+          title: Max Tokens
+      additionalProperties: false
+      type: object
+      required:
+      - messages
+      title: ChatRequest
+      description: |-
+        ``POST /api/v1/ai/chat`` 的请求体（需登录；任一已登录用户可调用）。
+
+        ``task`` 省略默认 ``assistant_chat``，只允许对话类 6 项任务。``messages`` 1..50 条。
+        可选 ``temperature``（0..2）与 ``max_tokens``（1..200000）覆盖路由参数；其余采样参数
+        取任务路由的 ``params``。不提供 provider/model 选择字段：provider 与 model 只能由
+        管理员配置的启用任务路由决定（无路由 → 409 ``AI_ROUTE_NOT_CONFIGURED``）。
+    ChatRole:
+      type: string
+      enum:
+      - system
+      - user
+      - assistant
+      title: ChatRole
+      description: 对话消息角色：system / user / assistant（不接受 tool 等未知角色）。
+    ChatTask:
+      type: string
+      enum:
+      - assistant_chat
+      - explain_text
+      - add_knowledge
+      - grading
+      - question_type_summary
+      - review_generate
+      title: ChatTask
+      description: 受控执行支持的对话类任务（9 项任务枚举中的 6 项；embedding/tts/ocr 不走本入口）。
+    ChatUsageOut:
+      properties:
+        prompt_tokens:
+          type: integer
+          minimum: 0.0
+          title: Prompt Tokens
+        completion_tokens:
+          type: integer
+          minimum: 0.0
+          title: Completion Tokens
+        total_tokens:
+          type: integer
+          minimum: 0.0
+          title: Total Tokens
+      additionalProperties: false
+      type: object
+      required:
+      - prompt_tokens
+      - completion_tokens
+      - total_tokens
+      title: ChatUsageOut
+      description: 上游返回（或由两侧相加得出）的 token 用量。
     ContentStatus:
       type: string
       enum:
@@ -7355,12 +7641,20 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
       additionalProperties: false
       type: object
       required:
       - items
+      - total
       title: EchoItemListOut
-      description: 回响列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        回响列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+        ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
     EchoItemOut:
       properties:
         id:
@@ -7864,12 +8158,20 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
       additionalProperties: false
       type: object
       required:
       - items
+      - total
       title: GradingSessionListOut
-      description: 批阅会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        批阅会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+        ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
     GradingSessionOut:
       properties:
         id:
@@ -9668,12 +9970,22 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
       additionalProperties: false
       type: object
       required:
       - items
+      - total
       title: NewQuestionTypeListOut
-      description: 新题型列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        新题型列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+        ``total`` 为当前身份可见且满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）；
+        可见性见 ``GET /api/v1/new-question-types`` 路由说明（匿名/普通用户只看到审核通过类
+        状态与本人创建的条目，管理员可看全部状态）。
     NewQuestionTypeOut:
       properties:
         id:
@@ -10560,12 +10872,20 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
       additionalProperties: false
       type: object
       required:
       - items
+      - total
       title: PracticeSessionListOut
-      description: 练习会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        练习会话列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+        ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
     PracticeSessionOut:
       properties:
         id:
@@ -13183,12 +13503,20 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
       additionalProperties: false
       type: object
       required:
       - items
+      - total
       title: SelectionSheetListOut
-      description: 选题单列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        选题单列表：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+
+        ``total`` 为满足过滤条件的总条数（``SELECT COUNT(*)``，不受分页影响）。
     SelectionSheetOut:
       properties:
         id:
@@ -13954,6 +14282,109 @@ components:
         教材映射：教材版本、册次、章节、页码提示（五个子字段全部必填）。
 
         ``textbook``/``chapter`` 至少 1 个字符；``volume``/``section``/``page_hint`` 可为 null。
+    UsageListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/UsageLogOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        summary:
+          $ref: '#/components/schemas/UsageSummaryOut'
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      - summary
+      title: UsageListOut
+      description: '``GET /api/v1/admin/ai/usage`` 响应：``items``/``next_cursor``/``total``/``summary``。'
+    UsageLogOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        account_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Account Id
+        task:
+          $ref: '#/components/schemas/AiTask'
+        provider_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider Id
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        baseline_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Baseline Version
+        tokens_in:
+          type: integer
+          title: Tokens In
+        tokens_out:
+          type: integer
+          title: Tokens Out
+        latency_ms:
+          type: integer
+          title: Latency Ms
+        status:
+          $ref: '#/components/schemas/UsageLogStatus'
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        created_at:
+          type: string
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - account_id
+      - task
+      - provider_id
+      - model
+      - prompt_version
+      - baseline_version
+      - tokens_in
+      - tokens_out
+      - latency_ms
+      - status
+      - error_code
+      - created_at
+      title: UsageLogOut
+      description: 一条 AI 用量记录（脱敏：不含消息原文、上游响应体或密钥）。
+    UsageLogStatus:
+      type: string
+      enum:
+      - ok
+      - error
+      - degraded
+      title: UsageLogStatus
+      description: 用量记录状态（与 ``ai_usage_logs.status`` CHECK 一致）。
     UsageScope:
       type: string
       enum:
@@ -13962,6 +14393,37 @@ components:
       - global
       title: UsageScope
       description: 使用范围：仅本地 / 个人库 / 总库（可公开）。
+    UsageSummaryOut:
+      properties:
+        requests:
+          type: integer
+          title: Requests
+        ok:
+          type: integer
+          title: Ok
+        error:
+          type: integer
+          title: Error
+        degraded:
+          type: integer
+          title: Degraded
+        tokens_in:
+          type: integer
+          title: Tokens In
+        tokens_out:
+          type: integer
+          title: Tokens Out
+      additionalProperties: false
+      type: object
+      required:
+      - requests
+      - ok
+      - error
+      - degraded
+      - tokens_in
+      - tokens_out
+      title: UsageSummaryOut
+      description: 按过滤条件聚合的用量汇总（``COUNT``/``SUM``，与分页无关）。
     UserOut:
       properties:
         id:
