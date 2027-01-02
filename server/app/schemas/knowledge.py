@@ -285,10 +285,12 @@ class KnowledgeNodeOut(_StrictModel):
 
 
 class KnowledgeNodeListOut(_StrictModel):
-    """知识节点列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。"""
+    """知识节点列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+    ``total`` 为过滤后的总条数（不受分页影响）。"""
 
     items: list[KnowledgeNodeOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 class KnowledgeEdgeCreate(_StrictModel):
@@ -346,10 +348,12 @@ class KnowledgeEdgeOut(_StrictModel):
 
 
 class KnowledgeEdgeListOut(_StrictModel):
-    """知识节点关系列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。"""
+    """知识节点关系列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+    ``total`` 为过滤后的总条数（不受分页影响）。"""
 
     items: list[KnowledgeEdgeOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 class KnowledgeSummaryCardOut(_StrictModel):
@@ -374,10 +378,12 @@ class KnowledgeSummaryCardOut(_StrictModel):
 
 
 class KnowledgeSummaryCardListOut(_StrictModel):
-    """知识总结卡聚合列表：``items`` 按 ``node_id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """知识总结卡聚合列表：``items`` 按 ``node_id`` 升序；``next_cursor`` 为下一页游标或 null；
+    ``total`` 为过滤后的总条数（不受分页影响）。"""
 
     items: list[KnowledgeSummaryCardOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 class KnowledgeSummaryCardBatchQuery(_StrictModel):

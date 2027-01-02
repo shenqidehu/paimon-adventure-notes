@@ -19,10 +19,19 @@ const LEFT_W: f32 = 300.0;
 const MID_X: f32 = LEFT_X + LEFT_W + 12.0;
 const MID_W: f32 = 556.0;
 const RIGHT_X: f32 = MID_X + MID_W + 12.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const BODY_Y: f32 = 138.0;
 const BODY_H: f32 = 668.0;
 const ROW_H: f32 = 58.0;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 304）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 主体面板高度：跟到主内容底部再留 46（1440×900 时 668）。
+fn body_h(c: &Canvas) -> f32 {
+    c.bottom() - 46.0 - BODY_Y
+}
 
 /// 绘制 D-09。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -75,6 +84,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     });
     if st.sources.confirm_delete && cur.is_some() {
         draw_delete_modal(ui, c, st, cur.as_ref());
+    }
+    if st.sources.new_open {
+        draw_new_source_modal(ui, c, st);
     }
 }
 
@@ -145,7 +157,7 @@ fn draw_filter_row(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0,
+        c.inner_x1() - 84.0,
         y - 14.0,
         84.0,
         28.0,
@@ -156,14 +168,28 @@ fn draw_filter_row(
     ) {
         st.refresh_page(crate::ui::state::Page::Sources);
     }
+    if kit::btn(
+        ui,
+        c,
+        c.inner_x1() - 84.0 - 8.0 - 104.0,
+        y - 14.0,
+        104.0,
+        28.0,
+        "＋ 新建出处",
+        ButtonKind::Primary,
+        reduce,
+        !st.sources.list.busy,
+    ) {
+        st.open_new_source();
+    }
     let tag = if real {
         format!("真实 · GET /sources · 显示 {shown}/{total}")
     } else {
-        format!("演示数据 · 未连接 · {shown}/{total}")
+        format!("离线示例 · 未连接 · {shown}/{total}")
     };
     text(
         &p,
-        c.pt(1420.0 - 92.0, y),
+        c.pt(c.inner_x1() - 84.0 - 8.0 - 104.0 - 10.0, y),
         Align2::RIGHT_CENTER,
         tag,
         c.px(11.0),
@@ -222,7 +248,7 @@ fn draw_list(
     real: bool,
 ) {
     let p = ui.painter().clone();
-    let list_h = 430.0;
+    let list_h = 430.0 + (body_h(c) - BODY_H);
     kit::panel_dense(&p, c.rect(LEFT_X, BODY_Y, LEFT_W, list_h), 15.0);
     kit::section(
         &p,
@@ -325,7 +351,7 @@ fn draw_list(
 
     // 等级与使用范围说明卡
     let cy = BODY_Y + list_h + 12.0;
-    let ch = BODY_H - list_h - 12.0;
+    let ch = body_h(c) - list_h - 12.0;
     kit::panel_dense(&p, c.rect(LEFT_X, cy, LEFT_W, ch), 15.0);
     kit::section(
         &p,
@@ -426,7 +452,7 @@ fn draw_detail(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(MID_X, BODY_Y, MID_W, BODY_H), 15.0);
+    kit::panel_dense(&p, c.rect(MID_X, BODY_Y, MID_W, body_h(c)), 15.0);
     let Some(s) = cur else {
         widgets::paragraph(
             &p,
@@ -887,7 +913,7 @@ fn draw_edit_form(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::Sou
     let mut y = top + 104.0;
     for (label, hint) in [
         ("来源名称", "必填，非空"),
-        ("版本", "如：自编示例 · 2026 版"),
+        ("版本", "如：2026 版"),
         ("许可备注", "许可与使用范围说明"),
     ] {
         text(
@@ -961,9 +987,9 @@ fn draw_edit_form(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::Sou
 fn draw_widget(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, cur: Option<&views::SourceView>) {
     let p = ui.painter().clone();
     let _ = st;
-    kit::panel_dense(&p, c.rect(RIGHT_X, BODY_Y, RIGHT_W, BODY_H), 15.0);
+    kit::panel_dense(&p, c.rect(RIGHT_X, BODY_Y, right_w(c), body_h(c)), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     let top = BODY_Y;
     kit::section(
         &p,
@@ -1086,7 +1112,7 @@ fn draw_widget(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, cur: Option<&view
         x,
         y + 46.0,
         w,
-        "依据：出处签 A 级 · 自编示例，或写「推断」。AI 生成题、AI 归纳的题型卡条目、AI 起算的解析都必须带此标；人工复核后仍保留标。",
+        "依据：出处签 A 级 · 已核验来源，或写「推断」。AI 生成题、AI 归纳的题型卡条目、AI 起算的解析都必须带此标；人工复核后仍保留标。",
         10.0,
         MUTED,
         16.0,
@@ -1176,8 +1202,8 @@ fn draw_delete_modal(
     );
     let w = 460.0;
     let h = 220.0;
-    let x = (1440.0 - w) * 0.5;
-    let y = (900.0 - h) * 0.5;
+    let x = (c.vw - w) * 0.5;
+    let y = (c.vh - h) * 0.5;
     widgets::card(
         &p,
         c.rect(x, y, w, h),
@@ -1230,5 +1256,249 @@ fn draw_delete_modal(
         true,
     ) {
         st.sources.confirm_delete = false;
+    }
+}
+
+fn draw_new_source_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        720.0,
+        720.0,
+        "新建出处",
+        "POST /sources · 新条目为草稿（状态经把关台流转）；使用范围默认仅本地",
+    );
+    let p = ui.painter().clone();
+    let ix = x + 22.0;
+    let iw = 720.0 - 44.0;
+    let mut yy = y + 72.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "名称 *",
+        &mut st.sources.new_name,
+        "来源名称（必填）",
+    );
+    yy += 40.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "等级",
+        &[("A", "A 级"), ("B", "B 级"), ("C", "C 级")],
+        &st.sources.new_level,
+        reduce,
+    ) {
+        st.sources.new_level = v;
+    }
+    yy += 38.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "使用范围",
+        &[("local_only", "仅本地"), ("personal", "个人库")],
+        &st.sources.new_scope,
+        reduce,
+    ) {
+        st.sources.new_scope = v;
+    }
+    yy += 38.0;
+    let types1 = [
+        ("curriculum_standard", "课标"),
+        ("textbook", "教材"),
+        ("study_guide", "教辅"),
+        ("gaokao_real", "高考真题"),
+    ];
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "来源类型",
+        &types1,
+        &st.sources.new_type,
+        reduce,
+    ) {
+        st.sources.new_type = v;
+    }
+    yy += 36.0;
+    let types2 = [
+        ("user_upload", "用户上传"),
+        ("web", "网络"),
+        ("self_authored", "自建"),
+        ("ai_generated", "AI 生成"),
+    ];
+    if let Some(v) =
+        crate::ui::pages::modal_chips(ui, c, ix, yy, "", &types2, &st.sources.new_type, reduce)
+    {
+        st.sources.new_type = v;
+    }
+    yy += 34.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "版本",
+        &mut st.sources.new_version,
+        "如：2026 版（可空）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "许可备注",
+        &mut st.sources.new_license,
+        "许可与使用范围说明（可空）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "定位·页码",
+        &mut st.sources.new_page,
+        "如：42（可空）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "定位·题号",
+        &mut st.sources.new_question_no,
+        "如：第 4 题（可空）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "定位·章节",
+        &mut st.sources.new_chapter,
+        "如：第一章 动量（可空）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "定位·备注",
+        &mut st.sources.new_loc_note,
+        "定位补充说明（可空）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "录入人 *",
+        &mut st.sources.new_entered_by,
+        "默认当前登录账号",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "URL",
+        &mut st.sources.new_url,
+        "http(s)://…（可空）",
+    );
+    text(
+        &p,
+        c.pt(ix, y + 640.0),
+        Align2::LEFT_CENTER,
+        "草稿不开放「总库」范围；保存后可在详情里继续编辑、追加核验或提交把关台。",
+        c.px(9.0),
+        DIM,
+    );
+    let by = y + 720.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        120.0,
+        32.0,
+        "创建出处",
+        ButtonKind::Primary,
+        reduce,
+        !st.sources.list.busy,
+    ) {
+        st.create_source();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 130.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.sources.new_open = false;
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 304.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 464.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn body_height_extends_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((body_h(&base) - 668.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((body_h(&tall) - 848.0).abs() < 1e-3);
+        assert!((BODY_Y + body_h(&tall) - (tall.bottom() - 46.0)).abs() < 1e-3);
     }
 }

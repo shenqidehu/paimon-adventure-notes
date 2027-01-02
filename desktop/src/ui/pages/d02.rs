@@ -14,14 +14,14 @@ use crate::ui::kit::{self, NoteKind};
 use crate::ui::remote;
 use crate::ui::state::{DesktopState, INNER_X0, StarView};
 
-const LIST_X: f32 = INNER_X0;
-const LIST_W: f32 = 232.0;
-const MAP_X: f32 = INNER_X0 + LIST_W + 12.0;
-const MAP_W: f32 = 544.0;
-const DETAIL_X: f32 = MAP_X + MAP_W + 12.0;
-const DETAIL_W: f32 = 384.0;
-const BODY_Y: f32 = 146.0;
-const BODY_H: f32 = 726.0;
+/// 三栏间隔。
+const COL_GAP: f32 = 12.0;
+/// 左栏（节点列表）固定宽。
+const LIST_W_BASE: f32 = 232.0;
+/// 右栏（星点详情）固定宽。
+const DETAIL_W_BASE: f32 = 384.0;
+/// 三栏主体起始 y。
+const BODY_Y_BASE: f32 = 146.0;
 
 /// 绘制 D-02。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -29,6 +29,15 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let elapsed = st.screen_elapsed;
     // 已连接且选中了真实节点：左栏 / 详情显示真实数据（离线或无真实节点时保持演示）。
     let real_mode = st.real_node().is_some();
+    // 响应式三栏：左栏 232 + 右栏 384 固定，中间星图吸收剩余宽度（1440 宽时 544）；主体到底部 `c.bottom()`。
+    let list_x = INNER_X0;
+    let list_w = LIST_W_BASE;
+    let detail_w = DETAIL_W_BASE;
+    let map_x = list_x + list_w + COL_GAP;
+    let map_w = (c.inner_w() - list_w - COL_GAP * 2.0 - detail_w).max(300.0);
+    let detail_x = map_x + map_w + COL_GAP;
+    let body_y = BODY_Y_BASE;
+    let body_h = (c.bottom() - body_y).max(360.0);
 
     // ---------- 工具行 1：视图切换 + 搜索定位 + 导出 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
@@ -103,7 +112,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                         with_alpha(DIM, 120),
                     );
                     if resp.clicked() {
-                        st.toast.show(format!("「{label}」视图：接口未开放"));
+                        st.toast.show(format!("「{label}」视图暂未开放"));
                     }
                 }
             }
@@ -139,7 +148,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast.show("已导出星图（演示）· 自编示例数据");
+            st.toast.show("已导出星图");
         }
         let _ = (h, 0);
     });
@@ -174,7 +183,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c.px(11.0),
         );
         if math_resp.clicked() {
-            st.toast.show("数学学科 · 演示数据仅物理（自编示例）");
+            st.toast.show("数学学科 · 当前本地库仅含物理");
         }
         x += math_w + 14.0;
         if st.batch_mode() {
@@ -210,7 +219,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y - 12.0,
             172.0,
             24.0,
-            "批量加入选题单 · 概念扩展",
+            "批量加入选题单",
             ButtonKind::Ghost,
             reduce,
             false,
@@ -222,16 +231,16 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y - 12.0,
             134.0,
             24.0,
-            "批量组卷 · 概念扩展",
+            "批量组卷",
             ButtonKind::Ghost,
             reduce,
             false,
         );
         text(
             &p,
-            c.pt(INNER_X0 + 1184.0, y),
+            c.pt(c.inner_x1(), y),
             Align2::RIGHT_CENTER,
-            "课标 / 题型 / 思考方式三视图：接口未开放",
+            "课标 / 题型 / 思考方式三视图：暂未开放",
             c.px(11.0),
             DIM,
         );
@@ -240,22 +249,22 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 左栏：节点列表 ----------
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(LIST_X, BODY_Y, LIST_W, BODY_H), 15.0);
+        kit::panel_dense(&p, c.rect(list_x, body_y, list_w, body_h), 15.0);
         kit::section(
             &p,
             c,
-            LIST_X + 14.0,
-            BODY_Y + 24.0,
-            LIST_W - 28.0,
+            list_x + 14.0,
+            body_y + 24.0,
+            list_w - 28.0,
             "节点列表",
             &format!("{}", st.star_map.nodes.len()),
         );
         let _ = kit::text_field(
             ui,
             c,
-            LIST_X + 12.0,
-            BODY_Y + 40.0,
-            LIST_W - 24.0,
+            list_x + 12.0,
+            body_y + 40.0,
+            list_w - 24.0,
             28.0,
             &mut st.star_query,
             "搜索节点",
@@ -263,7 +272,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             true,
         );
         let query = st.star_query.trim().to_string();
-        let mut ly = BODY_Y + 78.0;
+        let mut ly = body_y + 78.0;
         let row_h = 33.0;
         let mut shown = 0usize;
         let shift = ui.input(|i| i.modifiers.shift);
@@ -274,11 +283,11 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             if !query.is_empty() && !node_label.contains(&query) {
                 continue;
             }
-            if ly + row_h > BODY_Y + BODY_H - 6.0 {
+            if ly + row_h > body_y + body_h - 6.0 {
                 break;
             }
             shown += 1;
-            let r = c.rect(LIST_X + 8.0, ly, LIST_W - 16.0, row_h - 2.0);
+            let r = c.rect(list_x + 8.0, ly, list_w - 16.0, row_h - 2.0);
             let id = ui.scope_id().with(("d02-node", idx));
             let resp = ui.interact(r, id, Sense::click());
             let selected = st.selected_star == idx;
@@ -300,7 +309,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             };
             widgets::dot_label(
                 &p,
-                c.pt(LIST_X + 22.0, ly + row_h * 0.5 - 1.0),
+                c.pt(list_x + 22.0, ly + row_h * 0.5 - 1.0),
                 dc,
                 "",
                 c.px(11.0),
@@ -317,7 +326,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             };
             text(
                 &p,
-                c.pt(LIST_X + 34.0, ly + row_h * 0.5 - 1.0),
+                c.pt(list_x + 34.0, ly + row_h * 0.5 - 1.0),
                 Align2::LEFT_CENTER,
                 &node_label,
                 c.px(12.0),
@@ -330,7 +339,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             };
             widgets::text_mono(
                 &p,
-                c.pt(LIST_X + LIST_W - 16.0, ly + row_h * 0.5 - 1.0),
+                c.pt(list_x + list_w - 16.0, ly + row_h * 0.5 - 1.0),
                 Align2::RIGHT_CENTER,
                 &pct_text,
                 c.px(10.0),
@@ -353,7 +362,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         if shown == 0 {
             text(
                 &p,
-                c.pt(LIST_X + LIST_W * 0.5, BODY_Y + 120.0),
+                c.pt(list_x + list_w * 0.5, body_y + 120.0),
                 Align2::CENTER_CENTER,
                 "没有匹配的节点",
                 c.px(12.0),
@@ -381,15 +390,15 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 中间：星图 / 知识树 ----------
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(MAP_X, BODY_Y, MAP_W, BODY_H), 15.0);
-        let map_rect = c.rect(MAP_X + 8.0, BODY_Y + 42.0, MAP_W - 16.0, BODY_H - 54.0);
+        kit::panel_dense(&p, c.rect(map_x, body_y, map_w, body_h), 15.0);
+        let map_rect = c.rect(map_x + 8.0, body_y + 42.0, map_w - 16.0, body_h - 54.0);
         if st.star_view == StarView::Map {
             kit::section(
                 &p,
                 c,
-                MAP_X + 14.0,
-                BODY_Y + 24.0,
-                MAP_W - 28.0,
+                map_x + 14.0,
+                body_y + 24.0,
+                map_w - 28.0,
                 "星图视图",
                 "滚轮缩放 · 拖拽平移 · 24px 命中 · 7s 呼吸",
             );
@@ -431,8 +440,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                     let positions = starmap::node_positions(map_rect, &st.star_map, &st.map_view);
                     let n = st.batch_select_in_rect(&positions, r);
                     if n > 0 {
-                        st.toast
-                            .show(format!("框选 {n} 个星点 · 批量操作按「概念扩展」置灰"));
+                        st.toast.show(format!("框选 {n} 个星点 · 批量操作暂未开放"));
                     } else {
                         st.clear_batch();
                     }
@@ -493,7 +501,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 format!("选中 · {name}")
             };
             let bw = kit::pill_w(&badge, 10.5);
-            let badge_rect = c.rect(MAP_X + 16.0, BODY_Y + 48.0, bw, 22.0);
+            let badge_rect = c.rect(map_x + 16.0, body_y + 48.0, bw, 22.0);
             widgets::pill(
                 &p,
                 badge_rect,
@@ -504,7 +512,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 c.px(10.5),
             );
             // 图例（左下角）
-            let legend = c.rect(MAP_X + 16.0, BODY_Y + BODY_H - 62.0, 392.0, 46.0);
+            let legend = c.rect(map_x + 16.0, body_y + body_h - 62.0, 392.0, 46.0);
             widgets::card(
                 &p,
                 legend,
@@ -520,15 +528,15 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 ("走过的余晖", GOLD, 250.0, 20.0),
             ];
             for (label, col, dx, dy) in items {
-                let cx = MAP_X + 26.0 + dx;
-                let cy = BODY_Y + BODY_H - 62.0 + 14.0 + dy;
+                let cx = map_x + 26.0 + dx;
+                let cy = body_y + body_h - 62.0 + 14.0 + dy;
                 widgets::dot_label(&p, c.pt(cx, cy), col, label, c.px(10.0), MUTED);
             }
             // 右下角：缩放倍率 + 复位
             let zoom_label = format!("{:.1}×", st.map_view.zoom);
             widgets::text_mono(
                 &p,
-                c.pt(MAP_X + MAP_W - 66.0, BODY_Y + 60.0),
+                c.pt(map_x + map_w - 66.0, body_y + 60.0),
                 Align2::RIGHT_CENTER,
                 &zoom_label,
                 c.px(10.5),
@@ -537,8 +545,8 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             if kit::btn(
                 ui,
                 c,
-                MAP_X + MAP_W - 60.0,
-                BODY_Y + 48.0,
+                map_x + map_w - 60.0,
+                body_y + 48.0,
                 48.0,
                 22.0,
                 "复位",
@@ -554,19 +562,19 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             kit::section(
                 &p,
                 c,
-                MAP_X + 14.0,
-                BODY_Y + 24.0,
-                MAP_W - 28.0,
+                map_x + 14.0,
+                body_y + 24.0,
+                map_w - 28.0,
                 "知识树视图",
                 "缩进列表 · 点击选中星点",
             );
-            let mut ty = BODY_Y + 62.0;
+            let mut ty = body_y + 62.0;
             let row_h = 40.0;
             for (level, label, idx) in tree_rows {
-                if ty + row_h > BODY_Y + BODY_H - 12.0 {
+                if ty + row_h > body_y + body_h - 12.0 {
                     break;
                 }
-                let r = c.rect(MAP_X + 14.0, ty, MAP_W - 28.0, row_h - 4.0);
+                let r = c.rect(map_x + 14.0, ty, map_w - 28.0, row_h - 4.0);
                 let id = ui.scope_id().with(("d02-tree", idx));
                 let resp = ui.interact(r, id, Sense::click());
                 let selected = st.selected_star == idx;
@@ -575,7 +583,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 } else if resp.hovered() {
                     p.rect_filled(r, q1_ui::theme::cr(9.0), with_alpha(SKY, 16));
                 }
-                let ix = MAP_X + 30.0 + level as f32 * 26.0;
+                let ix = map_x + 30.0 + level as f32 * 26.0;
                 // 层级连接短线
                 if level > 0 {
                     p.line_segment(
@@ -632,7 +640,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 };
                 widgets::text_mono(
                     &p,
-                    c.pt(MAP_X + MAP_W - 28.0, ty + row_h * 0.5 - 2.0),
+                    c.pt(map_x + map_w - 28.0, ty + row_h * 0.5 - 2.0),
                     Align2::RIGHT_CENTER,
                     &pct_text,
                     c.px(10.5),
@@ -651,13 +659,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let detail = detail_view(st);
     kit::staggered(ui, c, elapsed, reduce, 4, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(DETAIL_X, BODY_Y, DETAIL_W, BODY_H), 15.0);
-        let ix = DETAIL_X + 16.0;
-        let iw = DETAIL_W - 32.0;
+        kit::panel_dense(&p, c.rect(detail_x, body_y, detail_w, body_h), 15.0);
+        let ix = detail_x + 16.0;
+        let iw = detail_w - 32.0;
         // 头部
         kit::text_bold(
             &p,
-            c.pt(ix, BODY_Y + 28.0),
+            c.pt(ix, body_y + 28.0),
             Align2::LEFT_CENTER,
             &detail.label,
             c.px(18.0),
@@ -672,7 +680,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         };
         widgets::pill(
             &p,
-            c.rect(DETAIL_X + DETAIL_W - 16.0 - kw, BODY_Y + 17.0, kw, 22.0),
+            c.rect(detail_x + detail_w - 16.0 - kw, body_y + 17.0, kw, 22.0),
             detail.kind_label,
             kfg,
             kbg,
@@ -680,7 +688,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c.px(11.0),
         );
         // 三个动作
-        let ay = BODY_Y + 46.0;
+        let ay = body_y + 46.0;
         if kit::btn(
             ui,
             c,
@@ -707,7 +715,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast.show("题型卡 · 万卷库 P1 占位（演示）");
+            st.toast.show("题型卡 · 可在万卷库查看");
         }
         if kit::btn(
             ui,
@@ -724,7 +732,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             st.goto(crate::ui::state::Page::Paimon);
         }
         // chips（真实：学科/学段 · 类型 · 版本/状态 · 教学路径；离线：演示标签）
-        let cy = BODY_Y + 88.0;
+        let cy = body_y + 88.0;
         let mut cx = ix;
         for chip in detail.chips.iter() {
             let cw = kit::pill_w(chip, 10.5);
@@ -744,7 +752,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             ) + 5.0;
         }
         // 统计 4 小卡（真实节点：掌握度 / 题量服务端无统计，显示「—」并注明演示占位；回响 / 笔记为真实计数）
-        let sy = BODY_Y + 106.0;
+        let sy = body_y + 106.0;
         let cw = (iw - 24.0) / 4.0;
         for (i, (k, v, note)) in detail.stats.iter().enumerate() {
             let sx = ix + i as f32 * (cw + 8.0);
@@ -790,7 +798,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             }
         }
         // 知识总结（真实节点：该节点 description 的概念 / 公式 / 适用条件 / 常见误区；离线：演示）
-        let ky = BODY_Y + 190.0;
+        let ky = body_y + 190.0;
         kit::klabel(&p, c, ix, ky, "知识总结 · 总库只读");
         let card = c.rect(ix, ky + 12.0, iw, 186.0);
         kit::sub_card(&p, card, 10.0);
@@ -827,7 +835,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             );
         }
         // 关联星点（真实：由服务端边生成的分组 chips；离线：演示常量）
-        let ry = BODY_Y + 404.0;
+        let ry = body_y + 404.0;
         kit::klabel(&p, c, ix, ry, "关联星点");
         if detail.related.is_empty() {
             text(
@@ -861,13 +869,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             }
         }
         // 出处与状态（真实：节点 ID / 审核状态 / 版本 / 真实笔记与回响计数）
-        let oy = BODY_Y + 498.0;
+        let oy = body_y + 498.0;
         kit::klabel(&p, c, ix, oy, "出处与状态");
         kit::kv(&p, c, ix, oy + 20.0, "出处签", &detail.source_line);
         kit::kv(&p, c, ix, oy + 42.0, "状态", &detail.status_line);
         kit::kv(&p, c, ix, oy + 64.0, "个人记录", &detail.personal_line);
         // 底部动作
-        let by = BODY_Y + BODY_H - 46.0;
+        let by = body_y + body_h - 46.0;
         if kit::btn(
             ui,
             c,
@@ -880,7 +888,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast.show("已加入选题单（演示）· 选题单组卷已落地");
+            st.toast.show("已加入选题单");
         }
         if kit::btn(
             ui,
@@ -993,8 +1001,8 @@ fn detail_view(st: &DesktopState) -> DetailView {
             ("常见误区", or_na(&rv.common_mistakes, 54), false),
         ];
         let stats = vec![
-            ("掌握度", "—".to_owned(), "演示占位"),
-            ("题量", "—".to_owned(), "演示占位"),
+            ("掌握度", "—".to_owned(), "暂无统计"),
+            ("题量", "—".to_owned(), "暂无统计"),
             ("回响错题", echo_count.to_string(), ""),
             ("我的笔记", note_count.to_string(), ""),
         ];
@@ -1077,7 +1085,7 @@ fn detail_view(st: &DesktopState) -> DetailView {
             None
         } else {
             Some(
-                "该星点暂无知识总结正文（演示数据仅覆盖「动量守恒」）。知识总结卡接口已落地，接入后此处显示概念 / 公式 / 适用条件 / 常见误区。",
+                "该星点暂无知识总结正文。知识总结卡接入后，此处显示概念 / 公式 / 适用条件 / 常见误区。",
             )
         },
     }

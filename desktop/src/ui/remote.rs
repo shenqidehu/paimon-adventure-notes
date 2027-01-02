@@ -286,6 +286,98 @@ pub enum RemoteCommand {
         /// 练习会话 ID。
         session_id: String,
     },
+    // ---------------- 写接口补齐（D-09～D-18） ----------------
+    /// D-09：新建出处（`POST /sources`）。
+    CreateSource {
+        /// 请求体（level / source_type / name / locator / entered_by 等）。
+        body: Value,
+    },
+    /// D-10：新建教学路径配置（`POST /teaching-paths`）。
+    CreateTeachingPath {
+        /// 请求体（name / subject / stage / description 等）。
+        body: Value,
+    },
+    /// D-10：更新教学路径配置（`PATCH /teaching-paths/{id}`）。
+    UpdateTeachingPath {
+        /// 配置 ID。
+        path_id: String,
+        /// 请求体（name / volume_rules / node_overrides 等）。
+        body: Value,
+    },
+    /// D-10：删除教学路径配置（`DELETE /teaching-paths/{id}`）。
+    DeleteTeachingPath {
+        /// 配置 ID。
+        path_id: String,
+    },
+    /// D-11：新建知识节点（`POST /knowledge-nodes`）。
+    CreateKnowledgeNode {
+        /// 请求体（name / subject / stage / node_type / parent_id 等）。
+        body: Value,
+    },
+    /// D-12：新建题目（`POST /questions`）。
+    CreateQuestion {
+        /// 请求体（subject / question_form / stem / answer 等）。
+        body: Value,
+    },
+    /// D-12：更新题目（`PATCH /questions/{id}`）。
+    UpdateQuestion {
+        /// 题目 ID。
+        question_id: String,
+        /// 请求体（stem / answer / analysis / difficulty 等）。
+        body: Value,
+    },
+    /// D-13：新建题型卡草稿（`POST /question-types`）。
+    CreateQuestionType {
+        /// 请求体（name / subject / similarity_points 等）。
+        body: Value,
+    },
+    /// D-13：更新题型卡草稿（`PATCH /question-types/{id}`）。
+    UpdateQuestionType {
+        /// 题型卡 ID。
+        type_id: String,
+        /// 请求体（name / thinking_methods 等）。
+        body: Value,
+    },
+    /// D-13 / D-17：向选题单加入题目（`POST /selection-sheets/{id}/items`）。
+    AddSheetItem {
+        /// 选题单 ID。
+        sheet_id: String,
+        /// 题目 ID。
+        question_id: String,
+        /// 插入位置（None = 追加到末尾）。
+        order: Option<i64>,
+    },
+    /// D-17：从选题单移除题目（`DELETE /selection-sheets/{id}/items/{question_id}`）。
+    RemoveSheetItem {
+        /// 选题单 ID。
+        sheet_id: String,
+        /// 题目 ID。
+        question_id: String,
+    },
+    /// D-17：A4 预览渲染（`POST /print/preview`，无状态）。
+    PrintPreview {
+        /// 请求体（template_id / target / payload）。
+        body: Value,
+    },
+    /// D-14：管理员账号列表（`GET /admin/users`）。
+    LoadAdminUsers,
+    /// D-14：修改账号角色（`PATCH /admin/users/{id}`，仅 admin）。
+    UpdateUserRole {
+        /// 用户 ID。
+        user_id: String,
+        /// 目标角色（admin / member）。
+        role: String,
+    },
+    /// D-15：新建任务（`POST /jobs`）。
+    CreateJob {
+        /// 请求体（type / 可选 idempotency_key / payload_ref）。
+        body: Value,
+    },
+    /// D-18：恢复已保留的练习会话（`GET /practice/sessions/{id}`）。
+    ExamResume {
+        /// 练习会话 ID。
+        session_id: String,
+    },
 }
 
 /// 后台线程事件（UI 线程消费）。
@@ -471,6 +563,24 @@ pub enum RemoteEvent {
         /// 提示文案（脱敏）。
         message: String,
     },
+    /// D-17：A4 预览渲染结果（失败为 None + error）。
+    PrintPreview {
+        /// `PrintPreviewOut`。
+        result: Option<Value>,
+        /// 失败原因（脱敏）。
+        error: Option<String>,
+    },
+    /// D-14：管理员账号列表。
+    AdminUsers {
+        /// `GET /admin/users` 的 items。
+        items: Vec<Value>,
+        /// 总数（服务端 `total`，缺省取 items 数）。
+        total: u32,
+        /// 当前账号不是管理员（403 FORBIDDEN）。
+        forbidden: bool,
+        /// 其他失败原因（脱敏）。
+        error: Option<String>,
+    },
 }
 
 /// 从服务端拉回的真实数据（首屏 + 主要板块列表）。
@@ -601,7 +711,7 @@ impl RemoteState {
     /// 状态行文案。
     pub fn status_text(&self) -> String {
         match &self.status {
-            RemoteStatus::Offline => "未连接 · 当前为演示数据".to_owned(),
+            RemoteStatus::Offline => "未连接 · 当前为离线示例数据".to_owned(),
             RemoteStatus::Connecting => "连接中…".to_owned(),
             RemoteStatus::Connected { username, role } => format!("已连接：{username}（{role}）"),
             RemoteStatus::Error(msg) => format!("连接失败：{msg}"),
@@ -1439,14 +1549,18 @@ fn ai_error_text(err: &ClientError) -> String {
     }
 }
 
-/// 沿 `next_cursor` 拉全列表（每页 200，最多 `max_pages` 页），返回（全部 items, 是否完整）。
+/// 沿 `next_cursor` 拉全列表（每页 200，最多 `max_pages` 页），返回（全部 items, 服务端 `total`, 是否完整）。
+///
+/// 服务端列表带 `total` 时以它为准（不受分页 / 展示上限影响）；旧响应没有 `total` 时为 None，
+/// 调用方回退到已拉取的 items 数。
 fn fetch_all_items(
     client: &ApiClient,
     path: &str,
     base_query: Value,
     max_pages: usize,
-) -> (Vec<Value>, bool) {
+) -> (Vec<Value>, Option<u32>, bool) {
     let mut out = Vec::new();
+    let mut total: Option<u32> = None;
     let mut query = if base_query.is_object() {
         base_query
     } else {
@@ -1466,6 +1580,9 @@ fn fetch_all_items(
         match client.get_raw::<Value, _>(path, Some(&query)) {
             Ok(v) => {
                 out.extend(items_of(&v));
+                if let Some(t) = v.get("total").and_then(Value::as_u64) {
+                    total = Some(t.min(u32::MAX as u64) as u32);
+                }
                 cursor = v
                     .get("next_cursor")
                     .and_then(Value::as_str)
@@ -1474,10 +1591,10 @@ fn fetch_all_items(
                     break;
                 }
             }
-            Err(_) => return (out, false),
+            Err(_) => return (out, total, false),
         }
     }
-    (out, true)
+    (out, total, true)
 }
 
 fn safe_id(id: &str) -> bool {
@@ -1586,18 +1703,18 @@ fn fetch_all(client: &ApiClient) -> RemoteData {
         data.sheets = items_of(&v);
     }
     // ---- D-01 / D-07：待审（带标题摘要；分页累计总数，服务端列表无 total 字段）----
-    let (pending, _complete) = fetch_all_items(
+    let (pending, pending_total, _complete) = fetch_all_items(
         client,
         "/reviews/pending",
         json!({"include_meta": true}),
         10,
     );
     data.pending_by_type = pending_type_counts(&pending);
-    data.pending_total = pending.len().min(u32::MAX as usize) as u32;
+    data.pending_total = pending_total.unwrap_or(pending.len().min(u32::MAX as usize) as u32);
     data.pending_reviews = pending;
-    // ---- D-01：任务队列（分页累计总数与失败数；只保留前 50 条供展示）----
-    let (jobs, _complete) = fetch_all_items(client, "/jobs", json!({}), 10);
-    data.jobs_total = jobs.len().min(u32::MAX as usize) as u32;
+    // ---- D-01：任务队列（优先用服务端 total；失败数按已拉取条目统计；只保留前 50 条供展示）----
+    let (jobs, jobs_total, _complete) = fetch_all_items(client, "/jobs", json!({}), 10);
+    data.jobs_total = jobs_total.unwrap_or(jobs.len().min(u32::MAX as usize) as u32);
     data.jobs_failed = jobs
         .iter()
         .filter(|j| str_at(j, "status") == "failed")
@@ -2619,10 +2736,7 @@ fn worker(rx: Receiver<RemoteCommand>, tx: Sender<RemoteEvent>) {
                     let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
                     continue;
                 };
-                match c.get_raw::<Value, _>(
-                    "/question-types",
-                    Some(&json!({"status": "approved", "limit": 100})),
-                ) {
+                match c.get_raw::<Value, _>("/question-types", Some(&json!({"limit": 100}))) {
                     Ok(v) => {
                         let _ = tx.send(RemoteEvent::QuestionTypes(items_of(&v)));
                     }
@@ -3069,6 +3183,506 @@ fn worker(rx: Receiver<RemoteCommand>, tx: Sender<RemoteEvent>) {
                     }
                 }
             }
+            // ---------------- 写接口补齐（D-09～D-18） ----------------
+            RemoteCommand::CreateSource { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/sources", &body) {
+                    Ok(v) => {
+                        let id = str_at(&v, "id");
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已新建出处（草稿）".to_owned(),
+                        });
+                        let _ = tx.send(RemoteEvent::SourceDetail {
+                            source_id: id,
+                            detail: Some(v),
+                            error: None,
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/sources", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::Sources(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("新建出处失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::CreateTeachingPath { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/teaching-paths", &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已新建教学路径配置（草稿）".to_owned(),
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/teaching-paths", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::TeachingPaths(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("新建教学路径配置失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::UpdateTeachingPath { path_id, body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&path_id) {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "配置 ID 不合法".to_owned(),
+                    });
+                    continue;
+                }
+                match c.patch_raw::<Value, _>(&format!("/teaching-paths/{path_id}"), &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已保存教学路径配置（version+1）".to_owned(),
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/teaching-paths", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::TeachingPaths(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("保存教学路径配置失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::DeleteTeachingPath { path_id } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&path_id) {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "配置 ID 不合法".to_owned(),
+                    });
+                    continue;
+                }
+                match delete_with_client(c, &format!("/teaching-paths/{path_id}")) {
+                    Ok(()) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已删除教学路径配置".to_owned(),
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/teaching-paths", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::TeachingPaths(items_of(&list)));
+                        }
+                    }
+                    Err(msg) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("删除教学路径配置失败：{msg}"),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::CreateKnowledgeNode { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/knowledge-nodes", &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已新建知识节点（草稿）".to_owned(),
+                        });
+                        let data = fetch_all(c);
+                        let _ = tx.send(RemoteEvent::Data(data));
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("新建知识节点失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::CreateQuestion { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/questions", &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已新建题目（草稿）".to_owned(),
+                        });
+                        let data = fetch_all(c);
+                        let _ = tx.send(RemoteEvent::Data(data));
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("新建题目失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::UpdateQuestion { question_id, body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&question_id) {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "题目 ID 不合法".to_owned(),
+                    });
+                    continue;
+                }
+                match c.patch_raw::<Value, _>(&format!("/questions/{question_id}"), &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已保存题目修改".to_owned(),
+                        });
+                        let data = fetch_all(c);
+                        let _ = tx.send(RemoteEvent::Data(data));
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("保存题目失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::CreateQuestionType { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/question-types", &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已新建题型卡（草稿）".to_owned(),
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/question-types", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::QuestionTypes(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("新建题型卡失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::UpdateQuestionType { type_id, body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&type_id) {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "题型卡 ID 不合法".to_owned(),
+                    });
+                    continue;
+                }
+                match c.patch_raw::<Value, _>(&format!("/question-types/{type_id}"), &body) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已保存题型卡修改（version+1）".to_owned(),
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/question-types", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::QuestionTypes(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("保存题型卡失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::AddSheetItem {
+                sheet_id,
+                question_id,
+                order,
+            } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&sheet_id) || !safe_id(&question_id) {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "选题单或题目 ID 不合法".to_owned(),
+                    });
+                    continue;
+                }
+                let mut body = json!({"question_id": question_id});
+                if let Some(o) = order {
+                    body["order"] = json!(o);
+                }
+                match c.post_raw::<Value, _>(&format!("/selection-sheets/{sheet_id}/items"), &body)
+                {
+                    Ok(v) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已加入选题单".to_owned(),
+                        });
+                        let _ = tx.send(RemoteEvent::SheetDetail {
+                            sheet_id,
+                            detail: Some(v),
+                            error: None,
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/selection-sheets", Some(&json!({"limit": 50})))
+                        {
+                            let _ = tx.send(RemoteEvent::Sheets(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("加入选题单失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::RemoveSheetItem {
+                sheet_id,
+                question_id,
+            } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&sheet_id) || !safe_id(&question_id) {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "选题单或题目 ID 不合法".to_owned(),
+                    });
+                    continue;
+                }
+                match delete_with_client(
+                    c,
+                    &format!("/selection-sheets/{sheet_id}/items/{question_id}"),
+                ) {
+                    Ok(()) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: "已从选题单移除题目（后续条目自动前移）".to_owned(),
+                        });
+                        if let Ok(v) = c.get_raw::<Value, _>(
+                            &format!("/selection-sheets/{sheet_id}"),
+                            None::<&()>,
+                        ) {
+                            let _ = tx.send(RemoteEvent::SheetDetail {
+                                sheet_id,
+                                detail: Some(v),
+                                error: None,
+                            });
+                        }
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/selection-sheets", Some(&json!({"limit": 50})))
+                        {
+                            let _ = tx.send(RemoteEvent::Sheets(items_of(&list)));
+                        }
+                    }
+                    Err(msg) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("移除选题单条目失败：{msg}"),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::PrintPreview { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/print/preview", &body) {
+                    Ok(v) => {
+                        let _ = tx.send(RemoteEvent::PrintPreview {
+                            result: Some(v),
+                            error: None,
+                        });
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::PrintPreview {
+                            result: None,
+                            error: Some(short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::LoadAdminUsers => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                send_admin_users(&tx, c);
+            }
+            RemoteCommand::UpdateUserRole { user_id, role } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&user_id) || !matches!(role.as_str(), "admin" | "member") {
+                    let _ = tx.send(RemoteEvent::Action {
+                        ok: false,
+                        message: "账号或角色参数不合法".to_owned(),
+                    });
+                    continue;
+                }
+                match c.patch_raw::<Value, _>(
+                    &format!("/admin/users/{user_id}"),
+                    &json!({"role": role}),
+                ) {
+                    Ok(u) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: format!(
+                                "已调整账号角色：{} → {}",
+                                str_at(&u, "username"),
+                                str_at(&u, "role")
+                            ),
+                        });
+                        send_admin_users(&tx, c);
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("调整账号角色失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::CreateJob { body } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                match c.post_raw::<Value, _>("/jobs", &body) {
+                    Ok(v) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: true,
+                            message: format!(
+                                "已创建任务 {}（{}）· 状态 {}",
+                                str_at(&v, "id"),
+                                str_at(&v, "type"),
+                                str_at(&v, "status")
+                            ),
+                        });
+                        if let Ok(list) =
+                            c.get_raw::<Value, _>("/jobs", Some(&json!({"limit": 100})))
+                        {
+                            let _ = tx.send(RemoteEvent::Jobs(items_of(&list)));
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::Action {
+                            ok: false,
+                            message: format!("创建任务失败：{}", short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::ExamResume { session_id } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::Error("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_id(&session_id) {
+                    let _ = tx.send(RemoteEvent::ExamSession {
+                        detail: None,
+                        error: Some("练习会话 ID 不合法".to_owned()),
+                    });
+                    continue;
+                }
+                match c.practice_get_session(&session_id) {
+                    Ok(d) => {
+                        let _ = tx.send(RemoteEvent::ExamSession {
+                            detail: Some(d),
+                            error: None,
+                        });
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::ExamSession {
+                            detail: None,
+                            error: Some(short_client_error(&e)),
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 拉取管理员账号列表并发送 `AdminUsers`（403 单独标为无权限）。
+fn send_admin_users(tx: &Sender<RemoteEvent>, client: &ApiClient) {
+    match client.get_raw::<Value, _>("/admin/users", Some(&json!({"limit": 100}))) {
+        Ok(v) => {
+            let items = items_of(&v);
+            let total = v
+                .get("total")
+                .and_then(Value::as_u64)
+                .map(|n| n.min(u32::MAX as u64) as u32)
+                .unwrap_or(items.len().min(u32::MAX as usize) as u32);
+            let _ = tx.send(RemoteEvent::AdminUsers {
+                items,
+                total,
+                forbidden: false,
+                error: None,
+            });
+        }
+        Err(e) if e.status() == Some(403) || e.code() == Some("FORBIDDEN") => {
+            let _ = tx.send(RemoteEvent::AdminUsers {
+                items: Vec::new(),
+                total: 0,
+                forbidden: true,
+                error: None,
+            });
+        }
+        Err(e) => {
+            let _ = tx.send(RemoteEvent::AdminUsers {
+                items: Vec::new(),
+                total: 0,
+                forbidden: false,
+                error: Some(short_client_error(&e)),
+            });
         }
     }
 }
@@ -3668,5 +4282,104 @@ mod tests {
             e,
             RemoteEvent::Error(msg) if msg.contains("尚未连接服务端")
         )));
+    }
+
+    #[test]
+    fn fetch_all_items_uses_server_total_when_present() {
+        let (base, rx) = mock_http("200 OK", r#"{"items":[{"id":"a"},{"id":"b"}],"total":42}"#);
+        let client = ApiClient::with_base_url(&base).expect("client");
+        let (items, total, complete) = fetch_all_items(&client, "/jobs", json!({}), 3);
+        assert_eq!(items.len(), 2);
+        assert_eq!(total, Some(42), "服务端 total 优先于已拉取条数");
+        assert!(complete);
+        let req = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("request");
+        let head = req.lines().next().unwrap_or("");
+        assert!(head.starts_with("GET /api/v1/jobs?"), "{head}");
+        assert!(head.contains("limit=200"), "{head}");
+        // 旧响应无 total：返回 None，调用方回退到 items 数
+        let (base2, _rx2) = mock_http("200 OK", r#"{"items":[{"id":"a"}]}"#);
+        let client2 = ApiClient::with_base_url(&base2).expect("client");
+        let (items2, total2, complete2) = fetch_all_items(
+            &client2,
+            "/reviews/pending",
+            json!({"include_meta": true}),
+            3,
+        );
+        assert_eq!(items2.len(), 1);
+        assert_eq!(total2, None);
+        assert!(complete2);
+    }
+
+    #[test]
+    fn new_write_commands_require_connection() {
+        let handle = RemoteHandle::spawn().expect("spawn");
+        let commands = vec![
+            RemoteCommand::CreateSource {
+                body: json!({"name": "x"}),
+            },
+            RemoteCommand::CreateTeachingPath {
+                body: json!({"name": "x"}),
+            },
+            RemoteCommand::UpdateTeachingPath {
+                path_id: "tp_1".to_owned(),
+                body: json!({"name": "x"}),
+            },
+            RemoteCommand::DeleteTeachingPath {
+                path_id: "tp_1".to_owned(),
+            },
+            RemoteCommand::CreateKnowledgeNode {
+                body: json!({"name": "x"}),
+            },
+            RemoteCommand::CreateQuestion {
+                body: json!({"answer": "A"}),
+            },
+            RemoteCommand::UpdateQuestion {
+                question_id: "q_1".to_owned(),
+                body: json!({"answer": "B"}),
+            },
+            RemoteCommand::CreateQuestionType {
+                body: json!({"name": "x"}),
+            },
+            RemoteCommand::UpdateQuestionType {
+                type_id: "qt_1".to_owned(),
+                body: json!({"name": "x"}),
+            },
+            RemoteCommand::AddSheetItem {
+                sheet_id: "sh_1".to_owned(),
+                question_id: "q_1".to_owned(),
+                order: Some(2),
+            },
+            RemoteCommand::RemoveSheetItem {
+                sheet_id: "sh_1".to_owned(),
+                question_id: "q_1".to_owned(),
+            },
+            RemoteCommand::PrintPreview {
+                body: json!({"template_id": "a4_sheet"}),
+            },
+            RemoteCommand::LoadAdminUsers,
+            RemoteCommand::UpdateUserRole {
+                user_id: "u_1".to_owned(),
+                role: "admin".to_owned(),
+            },
+            RemoteCommand::CreateJob {
+                body: json!({"type": "noop"}),
+            },
+            RemoteCommand::ExamResume {
+                session_id: "ps_1".to_owned(),
+            },
+        ];
+        for cmd in commands {
+            assert!(handle.send(cmd));
+            let events = wait_event(&handle, std::time::Duration::from_secs(5));
+            assert!(
+                events.iter().any(|e| matches!(
+                    e,
+                    RemoteEvent::Error(msg) if msg.contains("尚未连接服务端")
+                )),
+                "未连接时新写命令应返回尚未连接服务端"
+            );
+        }
     }
 }

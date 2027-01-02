@@ -12,7 +12,7 @@ use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
 
 use crate::ui::Canvas;
 use crate::ui::kit::{self, NoteKind};
-use crate::ui::state::DesktopState;
+use crate::ui::state::{DesktopState, LOGICAL_H, LOGICAL_W};
 use crate::ui::views;
 
 const COL_X: f32 = 120.0;
@@ -20,6 +20,26 @@ const COL_W: f32 = 760.0;
 const SIDE_X: f32 = 1010.0;
 const SIDE_W: f32 = 360.0;
 const LIMIT_SECS: f32 = 2700.0;
+
+/// 宽屏时整块 1440 基准布局的水平居中偏移（1440 宽时 0）。
+fn ox(c: &Canvas) -> f32 {
+    ((c.vw - LOGICAL_W) * 0.5).max(0.0)
+}
+
+/// 高屏时整块 900 基准布局的垂直居中偏移（900 高时 0）。
+fn oy(c: &Canvas) -> f32 {
+    ((c.vh - LOGICAL_H) * 0.5).max(0.0)
+}
+
+/// 做题列左边界（随画布宽居中；1440 宽时 120）。
+fn col_x(c: &Canvas) -> f32 {
+    ox(c) + COL_X
+}
+
+/// 右侧计时侧栏左边界（随画布宽居中；1440 宽时 1010）。
+fn side_x(c: &Canvas) -> f32 {
+    ox(c) + SIDE_X
+}
 
 /// 绘制 D-18。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -33,7 +53,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let p = ui.painter().clone();
         text(
             &p,
-            c.pt(720.0, 420.0),
+            c.pt(c.vw * 0.5, oy(c) + 420.0),
             Align2::CENTER_CENTER,
             "正在创建热身小练会话…",
             c.px(16.0),
@@ -41,7 +61,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         );
         text(
             &p,
-            c.pt(720.0, 448.0),
+            c.pt(c.vw * 0.5, oy(c) + 448.0),
             Align2::CENTER_CENTER,
             "POST /practice/sessions {mode:\"warmup\", count:5} → GET /practice/sessions/{id}",
             c.px(10.5),
@@ -53,7 +73,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let p = ui.painter().clone();
         text(
             &p,
-            c.pt(720.0, 420.0),
+            c.pt(c.vw * 0.5, oy(c) + 420.0),
             Align2::CENTER_CENTER,
             "没有可做的题：退出后重试，或检查服务端题量。",
             c.px(15.0),
@@ -62,8 +82,8 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         if kit::btn(
             ui,
             c,
-            660.0,
-            460.0,
+            c.vw * 0.5 - 60.0,
+            oy(c) + 460.0,
             120.0,
             34.0,
             "返回批阅台",
@@ -83,6 +103,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if st.exam.confirm {
         draw_confirm(ui, c, st);
     }
+    if st.exam.exit_confirm {
+        draw_exit_confirm(ui, c, st);
+    }
 }
 
 fn handle_keys(ui: &mut Ui, st: &mut DesktopState) {
@@ -101,6 +124,12 @@ fn handle_keys(ui: &mut Ui, st: &mut DesktopState) {
     if st.exam.confirm {
         if enter {
             st.exam_confirm_finish();
+        }
+        return;
+    }
+    if st.exam.exit_confirm {
+        if enter {
+            st.confirm_exit_exam();
         }
         return;
     }
@@ -141,11 +170,11 @@ fn draw_topbar(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
     p.rect_filled(
-        c.rect(0.0, 0.0, 1440.0, 72.0),
+        c.rect(0.0, 0.0, c.vw, 72.0),
         0.0,
         Color32::from_rgba_unmultiplied(6, 11, 30, 200),
     );
-    kit::hline(&p, c, 0.0, 1440.0, 72.0, with_alpha(LINE, 200));
+    kit::hline(&p, c, 0.0, c.vw, 72.0, with_alpha(LINE, 200));
     if kit::btn(
         ui,
         c,
@@ -211,7 +240,7 @@ fn draw_topbar(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let clock = format!("{} / 45:00", views::mmss(st.exam.elapsed));
     widgets::text_mono(
         &p,
-        c.pt(1420.0 - 154.0, 36.0),
+        c.pt(c.inner_x1() - 154.0, 36.0),
         Align2::RIGHT_CENTER,
         &clock,
         c.px(14.0),
@@ -220,7 +249,7 @@ fn draw_topbar(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if kit::btn(
         ui,
         c,
-        1420.0 - 144.0,
+        c.inner_x1() - 144.0,
         22.0,
         144.0,
         28.0,
@@ -245,9 +274,9 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let ans = st.exam.answers.get(idx).cloned().unwrap_or_default();
     let marked = st.exam.marked.get(idx).copied().unwrap_or(false);
     let n = st.exam.questions.len();
-    let mut y = 100.0;
+    let mut y = 100.0 + oy(c);
     // pills 行
-    let mut px = COL_X;
+    let mut px = col_x(c);
     let subj = crate::ui::remote::subject_zh(&q.subject);
     let kp = q.knowledge_points.first().cloned().unwrap_or_default();
     let label1 = if kp.is_empty() {
@@ -307,7 +336,7 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     text(
         &p,
-        c.pt(COL_X + COL_W, y),
+        c.pt(col_x(c) + COL_W, y),
         Align2::RIGHT_CENTER,
         "无侧栏导航 · 无标题栏 · 做题列最大宽 760",
         c.px(9.0),
@@ -316,9 +345,9 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if let Some(e) = st.exam.error.clone() {
         text(
             &p,
-            c.pt(COL_X, y + 22.0),
+            c.pt(col_x(c), y + 22.0),
             Align2::LEFT_CENTER,
-            crate::ui::remote::clip_chars(&format!("演示题：{e}"), 76),
+            crate::ui::remote::clip_chars(&format!("离线示例题：{e}"), 76),
             c.px(9.5),
             WARN,
         );
@@ -326,13 +355,13 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     y += 34.0;
     // 题干
-    let stem_h = kit::para(&p, c, COL_X, y, COL_W, &q.stem_text, 15.0, INK, 27.0);
+    let stem_h = kit::para(&p, c, col_x(c), y, COL_W, &q.stem_text, 15.0, INK, 27.0);
     y += stem_h + 14.0;
     // 选项（选择题）
     let mut draft = st.exam.draft.clone();
     if !q.options.is_empty() {
         for (key, content) in q.options.iter().take(5) {
-            let r = c.rect(COL_X, y, COL_W, 34.0);
+            let r = c.rect(col_x(c), y, COL_W, 34.0);
             let resp = ui.interact(r, ui.scope_id().with(("exam-opt", key)), Sense::click());
             let active = draft.trim() == key.as_str();
             p.rect(
@@ -357,7 +386,7 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             );
             text(
                 &p,
-                c.pt(COL_X + 14.0, y + 17.0),
+                c.pt(col_x(c) + 14.0, y + 17.0),
                 Align2::LEFT_CENTER,
                 key,
                 c.px(12.0),
@@ -365,7 +394,7 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             );
             text(
                 &p,
-                c.pt(COL_X + 40.0, y + 17.0),
+                c.pt(col_x(c) + 40.0, y + 17.0),
                 Align2::LEFT_CENTER,
                 crate::ui::remote::clip_chars(content, 60),
                 c.px(12.0),
@@ -381,7 +410,7 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 作答草稿
     text(
         &p,
-        c.pt(COL_X, y),
+        c.pt(col_x(c), y),
         Align2::LEFT_CENTER,
         "作答草稿 · 已存本机（切题自动保存 · 交卷前不判对错）",
         c.px(9.5),
@@ -389,23 +418,23 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     );
     text(
         &p,
-        c.pt(COL_X + COL_W, y),
+        c.pt(col_x(c) + COL_W, y),
         Align2::RIGHT_CENTER,
         format!("本题 {}", views::mmss(st.exam.elapsed)),
         c.px(9.0),
         DIM,
     );
     y += 10.0;
-    let area_h = 132.0f32.min(760.0 - y - 56.0 + 70.0).max(90.0);
+    let area_h = 132.0f32.min(760.0 + oy(c) - y - 56.0 + 70.0).max(90.0);
     let _ = kit::text_area(
         ui,
         c,
-        COL_X,
+        col_x(c),
         y,
         COL_W,
         area_h,
         &mut draft,
-        "在此写答案或草稿（演示题已存草稿；切题自动保存）",
+        "在此写答案或草稿（切题自动保存）",
         12.0,
         true,
         4000,
@@ -421,13 +450,13 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 if st.exam.real {
                     "已提交 · 主观题不自动判分（is_correct=null）".to_owned()
                 } else {
-                    "已提交（演示）· 未连接服务端不判分".to_owned()
+                    "已记录（离线示例）· 未连接服务端不判分".to_owned()
                 }
             }
         };
         text(
             &p,
-            c.pt(COL_X, y + 12.0),
+            c.pt(col_x(c), y + 12.0),
             Align2::LEFT_CENTER,
             verdict,
             c.px(10.5),
@@ -440,7 +469,7 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     } else if marked {
         text(
             &p,
-            c.pt(COL_X, y + 12.0),
+            c.pt(col_x(c), y + 12.0),
             Align2::LEFT_CENTER,
             "本题已标记存疑：可先跳过，交卷前可再回来",
             c.px(10.5),
@@ -450,7 +479,7 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if kit::btn(
         ui,
         c,
-        COL_X + COL_W - 116.0,
+        col_x(c) + COL_W - 116.0,
         y,
         116.0,
         30.0,
@@ -470,12 +499,13 @@ fn draw_question(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    let mut y = 86.0;
+    let mut y = 86.0 + oy(c);
+    let sx = side_x(c);
     // 卡 1：本轮计时
-    kit::panel_dense(&p, c.rect(SIDE_X, y, SIDE_W, 102.0), 14.0);
+    kit::panel_dense(&p, c.rect(sx, y, SIDE_W, 102.0), 14.0);
     text(
         &p,
-        c.pt(SIDE_X + 16.0, y + 20.0),
+        c.pt(sx + 16.0, y + 20.0),
         Align2::LEFT_CENTER,
         "本轮计时",
         c.px(10.0),
@@ -484,7 +514,7 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if kit::btn(
         ui,
         c,
-        SIDE_X + SIDE_W - 88.0,
+        sx + SIDE_W - 88.0,
         y + 8.0,
         76.0,
         24.0,
@@ -497,7 +527,7 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     widgets::text_mono(
         &p,
-        c.pt(SIDE_X + 16.0, y + 48.0),
+        c.pt(sx + 16.0, y + 48.0),
         Align2::LEFT_CENTER,
         views::mmss(st.exam.elapsed),
         c.px(28.0),
@@ -505,7 +535,7 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     );
     text(
         &p,
-        c.pt(SIDE_X + 16.0, y + 72.0),
+        c.pt(sx + 16.0, y + 72.0),
         Align2::LEFT_CENTER,
         format!(
             "已用 {} / 45:00 · 共 {} 题",
@@ -518,7 +548,7 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::bar(
         &p,
         c,
-        SIDE_X + 16.0,
+        sx + 16.0,
         y + 86.0,
         SIDE_W - 32.0,
         4.0,
@@ -529,16 +559,16 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 卡 2：题号
     let n = st.exam.questions.len();
     let h2 = 96.0 + n.div_ceil(6) as f32 * 34.0;
-    kit::panel_dense(&p, c.rect(SIDE_X, y, SIDE_W, h2), 14.0);
+    kit::panel_dense(&p, c.rect(sx, y, SIDE_W, h2), 14.0);
     text(
         &p,
-        c.pt(SIDE_X + 16.0, y + 20.0),
+        c.pt(sx + 16.0, y + 20.0),
         Align2::LEFT_CENTER,
         format!("题号 · {n} 题"),
         c.px(10.0),
         DIM,
     );
-    let mut gx = SIDE_X + 16.0;
+    let mut gx = sx + 16.0;
     let mut gy = y + 34.0;
     for i in 0..n {
         let (answered, marked, current) = q_state(st, i);
@@ -592,16 +622,16 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         }
         gx += 54.0;
         if (i + 1) % 6 == 0 {
-            gx = SIDE_X + 16.0;
+            gx = sx + 16.0;
             gy += 34.0;
         }
     }
     y += h2 + 12.0;
     // 卡 3：快捷键
-    kit::panel_dense(&p, c.rect(SIDE_X, y, SIDE_W, 110.0), 14.0);
+    kit::panel_dense(&p, c.rect(sx, y, SIDE_W, 110.0), 14.0);
     text(
         &p,
-        c.pt(SIDE_X + 16.0, y + 20.0),
+        c.pt(sx + 16.0, y + 20.0),
         Align2::LEFT_CENTER,
         "快捷键",
         c.px(10.0),
@@ -618,7 +648,7 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     {
         widgets::text_mono(
             &p,
-            c.pt(SIDE_X + 16.0, y + 42.0 + i as f32 * 17.0),
+            c.pt(sx + 16.0, y + 42.0 + i as f32 * 17.0),
             Align2::LEFT_CENTER,
             *line,
             c.px(9.0),
@@ -630,11 +660,12 @@ fn draw_side(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 fn draw_bottom(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    let by = 828.0;
+    let by = 828.0 + oy(c);
+    let cx = col_x(c);
     if kit::btn(
         ui,
         c,
-        COL_X,
+        cx,
         by,
         104.0,
         34.0,
@@ -648,7 +679,7 @@ fn draw_bottom(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if kit::btn(
         ui,
         c,
-        COL_X + 250.0,
+        cx + 250.0,
         by,
         158.0,
         34.0,
@@ -662,7 +693,7 @@ fn draw_bottom(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if kit::btn(
         ui,
         c,
-        COL_X + 418.0,
+        cx + 418.0,
         by,
         118.0,
         34.0,
@@ -676,7 +707,7 @@ fn draw_bottom(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if kit::btn(
         ui,
         c,
-        COL_X + COL_W - 104.0,
+        cx + COL_W - 104.0,
         by,
         104.0,
         34.0,
@@ -689,7 +720,7 @@ fn draw_bottom(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     text(
         &p,
-        c.pt(720.0, 884.0),
+        c.pt(c.vw * 0.5, oy(c) + 884.0),
         Align2::CENTER_CENTER,
         "← / → 上一题 / 下一题　　M 标记存疑　　Enter 交卷　　Tab 折叠计时侧栏　　Esc 退出全屏",
         c.px(9.5),
@@ -719,8 +750,8 @@ fn draw_confirm(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     );
     let w = 580.0;
     let h = 300.0;
-    let x = (1440.0 - w) * 0.5;
-    let y = (900.0 - h) * 0.5;
+    let x = (c.vw - w) * 0.5;
+    let y = (c.vh - h) * 0.5;
     widgets::card(
         &p,
         c.rect(x, y, w, h),
@@ -881,8 +912,8 @@ fn draw_summary(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::ExamS
     let reduce = st.reduce_motion;
     let w = 600.0;
     let h = 330.0;
-    let x = (1440.0 - w) * 0.5;
-    let y = 236.0;
+    let x = (c.vw - w) * 0.5;
+    let y = 236.0 + oy(c);
     widgets::card(
         &p,
         c.rect(x, y, w, h),
@@ -906,7 +937,7 @@ fn draw_summary(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::ExamS
         if st.exam.real {
             "真实会话"
         } else {
-            "演示题"
+            "离线示例题"
         },
         if st.exam.real { OK } else { MUTED },
         with_alpha(PANEL2, 180),
@@ -948,7 +979,7 @@ fn draw_summary(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::ExamS
             &p,
             c.pt(x + 26.0 + 200.0, y + 96.0),
             Align2::LEFT_CENTER,
-            "演示题不判分：连接服务端后交卷返回对错 / 得分 / 用时",
+            "离线示例题不判分：连接服务端后交卷返回对错 / 得分 / 用时",
             c.px(9.5),
             DIM,
         );
@@ -995,7 +1026,7 @@ fn draw_summary(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::ExamS
         y + 250.0,
         w - 52.0,
         30.0,
-        "交卷后按作答汇总对错 / 得分 / 用时；「生成批阅笺」按目标态标注（批阅台 D-08 可继续阅卷）。",
+        "交卷后按作答汇总对错 / 得分 / 用时；可在批阅台继续阅卷与逐点核对。",
         NoteKind::Info,
         9.0,
     );
@@ -1028,4 +1059,138 @@ fn draw_summary(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, s: &views::ExamS
         st.exit_exam();
     }
     let _ = Sense::click();
+}
+
+fn draw_exit_confirm(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let p = ui.painter().clone();
+    let reduce = st.reduce_motion;
+    p.rect_filled(
+        c.bounds(),
+        0.0,
+        Color32::from_rgba_unmultiplied(2, 6, 20, 188),
+    );
+    let w = 560.0;
+    let h = 280.0;
+    let x = (c.vw - w) * 0.5;
+    let y = (c.vh - h) * 0.5;
+    widgets::card(
+        &p,
+        c.rect(x, y, w, h),
+        16.0,
+        Color32::from_rgb(13, 24, 56),
+        Some(with_alpha(GOLD, 120)),
+    );
+    kit::text_bold(
+        &p,
+        c.pt(x + 24.0, y + 32.0),
+        Align2::LEFT_CENTER,
+        "退出全屏做题区？",
+        c.px(16.0),
+        INK,
+    );
+    let keep = st.exam.real && !st.exam.session_id.is_empty();
+    let (answered, _marked, unanswered) = st.exam_counts();
+    let body = if keep {
+        format!(
+            "当前练习尚未交卷：已提交 {answered} 题，{} 题未作答。退出后本次会话保留为进行中，已提交的作答保存在服务端；下次从批阅台再次进入可继续作答。",
+            unanswered.len()
+        )
+    } else {
+        format!(
+            "当前练习尚未交卷：已提交 {answered} 题，{} 题未作答。本次为离线示例题，退出后本次作答不会保存。",
+            unanswered.len()
+        )
+    };
+    widgets::paragraph(
+        &p,
+        c.rect(x + 24.0, y + 58.0, w - 48.0, 80.0),
+        &body,
+        c.px(11.0),
+        INK2,
+        c.px(18.0),
+    );
+    kit::note_line(
+        &p,
+        c,
+        x + 24.0,
+        y + 150.0,
+        w - 48.0,
+        42.0,
+        "继续作答将回到当前题目；退出不会交卷，也不会清空服务端已保存的作答。",
+        NoteKind::Info,
+        9.0,
+    );
+    let by = y + h - 52.0;
+    let primary = if keep {
+        "退出并保留会话"
+    } else {
+        "仍要退出"
+    };
+    let pw = 136.0;
+    if kit::btn(
+        ui,
+        c,
+        x + w - 24.0 - pw,
+        by,
+        pw,
+        34.0,
+        primary,
+        ButtonKind::Primary,
+        reduce,
+        true,
+    ) {
+        st.confirm_exit_exam();
+    }
+    if kit::btn(
+        ui,
+        c,
+        x + w - 24.0 - pw - 8.0 - 100.0,
+        by,
+        100.0,
+        34.0,
+        "继续作答",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.cancel_exit_exam();
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn layout_stays_centered_on_wide_and_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((ox(&base) - 0.0).abs() < 1e-3);
+        assert!((oy(&base) - 0.0).abs() < 1e-3);
+        assert!((col_x(&base) - 120.0).abs() < 1e-3);
+        assert!((side_x(&base) - 1010.0).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((ox(&wide) - 80.0).abs() < 1e-3);
+        assert!((oy(&wide) - 0.0).abs() < 1e-3);
+        assert!((col_x(&wide) - 200.0).abs() < 1e-3);
+        assert!((side_x(&wide) - 1090.0).abs() < 1e-3);
+        // 整块 1440 基准布局在宽屏水平居中：右侧留白 = ox + 原 70。
+        let right = wide.vw - (side_x(&wide) + SIDE_W);
+        assert!((right - (ox(&wide) + 70.0)).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((oy(&tall) - 90.0).abs() < 1e-3);
+        assert!((col_x(&tall) - 120.0).abs() < 1e-3);
+        assert!((side_x(&tall) - 1010.0).abs() < 1e-3);
+    }
 }

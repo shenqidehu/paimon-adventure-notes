@@ -12,13 +12,22 @@ use crate::ui::Canvas;
 use crate::ui::demo;
 use crate::ui::kit::{self, NoteKind};
 use crate::ui::remote;
-use crate::ui::state::{
-    Decision, DesktopState, INNER_W, INNER_X0, Perspective, ReviewStatus, TOPBAR_H,
-};
+use crate::ui::state::{Decision, DesktopState, INNER_X0, Perspective, ReviewStatus, TOPBAR_H};
 
-const LEFT_W: f32 = 607.6;
-const RIGHT_X: f32 = INNER_X0 + LEFT_W + 14.0;
-const RIGHT_W: f32 = 1184.0 - LEFT_W - 14.0;
+/// 左列（待审列表 + 口径卡）宽度：按可用宽比例分配（1440 宽时 607.6）。
+fn left_w(c: &Canvas) -> f32 {
+    (c.inner_w() - 14.0).max(600.0) * (607.6 / 1170.0)
+}
+
+/// 右列（对象详情 + 决定面板）起点（1440 宽时 236 + 607.6 + 14 = 857.6）。
+fn right_x(c: &Canvas) -> f32 {
+    INNER_X0 + left_w(c) + 14.0
+}
+
+/// 右列宽度：吸收剩余可用宽（1440 宽时 562.4）。
+fn right_w(c: &Canvas) -> f32 {
+    (c.inner_w() - left_w(c) - 14.0).max(360.0)
+}
 
 /// 绘制 D-07。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -29,6 +38,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let left_w = left_w(c);
+    let right_x = right_x(c);
+    let right_w = right_w(c);
 
     // ---------- 筛选行：对象类型 / 状态 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
@@ -147,7 +159,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let p = ui.painter().clone();
         let x = INNER_X0;
         let y = 112.0;
-        let w = LEFT_W;
+        let w = left_w;
         let h = 420.0;
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         let ix = x + 14.0;
@@ -159,10 +171,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y + 24.0,
             iw,
             "待审列表",
-            "GET /api/v1/reviews/pending · 已补标题摘要",
+            "GET /api/v1/reviews/pending · 含标题摘要",
         );
-        let note =
-            "「存疑」筛选为只读占位：服务端尚无存疑状态，选中后列表为空；存疑点先记在审核意见里。";
+        let note = "「存疑」筛选当前为空：服务端尚无存疑状态；存疑点先记在审核意见里。";
         kit::note_line(&p, c, ix, y + 38.0, iw, 32.0, note, NoteKind::Warn, 10.5);
         // 表头
         let hy = y + 78.0;
@@ -191,7 +202,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 &p,
                 c.pt(ix + iw * 0.5, ry + 24.0),
                 Align2::CENTER_CENTER,
-                "没有符合条件的待审对象（存疑筛选为只读占位）",
+                "没有符合条件的待审对象（存疑筛选为空）",
                 c.px(12.0),
                 DIM,
             );
@@ -295,7 +306,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let p = ui.painter().clone();
         let x = INNER_X0;
         let y = 546.0;
-        let w = LEFT_W;
+        let w = left_w;
         let h = 326.0;
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         let ix = x + 14.0;
@@ -349,7 +360,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 kit::hline(&p, c, ix, ix + iw, ry + 52.0, with_alpha(LINE, 120));
             }
         }
-        kit::klabel(&p, c, ix, y + 228.0, "演示视角（切换后决定按钮联动置灰）");
+        kit::klabel(&p, c, ix, y + 228.0, "视角预览（切换后决定按钮联动置灰）");
         let _ = 0;
         let mut cx = ix;
         for persp in Perspective::ALL {
@@ -358,7 +369,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             let active = st.perspective == persp;
             if kit::chip_btn(ui, c, cx, y + 238.0, cw, 26.0, label, active, reduce) {
                 st.perspective = persp;
-                st.toast.show(format!("把关台演示视角 → {}", label));
+                st.toast.show(format!("已切换把关台视角 → {}", label));
             }
             cx += cw + 6.0;
         }
@@ -380,9 +391,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let comment_len = st.review_comment.chars().count();
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        let x = RIGHT_X;
+        let x = right_x;
         let y = 112.0;
-        let w = RIGHT_W;
+        let w = right_w;
         let h = 760.0;
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         let ix = x + 14.0;
@@ -488,9 +499,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         );
         let why = match st.decide_disabled_reason() {
             Some(reason) => format!(
-                "{reason}。「存疑下架（概念扩展）」置灰：现状仅支持对已通过内容下架（archive：approved / approved_with_changes → archived）；存疑点写进审核意见。"
+                "{reason}。「存疑下架」置灰：现状仅支持对已通过内容下架（archive：approved / approved_with_changes → archived）；存疑点写进审核意见。"
             ),
-            None => "「存疑下架（概念扩展）」置灰：现状仅支持对已通过内容下架（archive：approved / approved_with_changes → archived）；存疑点写进审核意见。当前视角：admin 阿星，不是提交人，状态 = 待审 → 通过 / 修改后通过 / 驳回可用。".to_string(),
+            None => "「存疑下架」置灰：现状仅支持对已通过内容下架（archive：approved / approved_with_changes → archived）；存疑点写进审核意见。当前视角：admin 阿星，不是提交人，状态 = 待审 → 通过 / 修改后通过 / 驳回可用。".to_string(),
         };
         let why_h = kit::para(
             &p,
@@ -680,6 +691,9 @@ fn detail_lines(v: &serde_json::Value) -> Vec<(String, String)> {
 fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let left_w = left_w(c);
+    let right_x = right_x(c);
+    let right_w = right_w(c);
     // 选中对象详情（同一对象已加载时不重复请求；离线无句柄时静默跳过）。
     st.load_selected_review_detail();
     let rows = st.real_pending_filtered();
@@ -757,7 +771,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         }
         text(
             &p,
-            c.pt(INNER_X0 + INNER_W, y),
+            c.pt(c.inner_x1(), y),
             Align2::RIGHT_CENTER,
             format!("真实待审 {total} 条 · 仅 pending_review"),
             c.px(11.0),
@@ -770,7 +784,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let p = ui.painter().clone();
         let x = INNER_X0;
         let y = 112.0;
-        let w = LEFT_W;
+        let w = left_w;
         let h = 470.0;
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         let ix = x + 14.0;
@@ -902,7 +916,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let p = ui.painter().clone();
         let x = INNER_X0;
         let y = 596.0;
-        let w = LEFT_W;
+        let w = left_w;
         let h = 276.0;
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         let ix = x + 14.0;
@@ -1011,9 +1025,9 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let status_txt = row.as_ref().map(|r| r.status.clone()).unwrap_or_default();
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        let x = RIGHT_X;
+        let x = right_x;
         let y = 112.0;
-        let w = RIGHT_W;
+        let w = right_w;
         let h = 760.0;
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         let ix = x + 14.0;

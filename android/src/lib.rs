@@ -14,6 +14,8 @@
 //! 注意：非 Android 目标下本 crate 只保留日志级别/ tag 这类可测试的小逻辑（便于 Windows 上
 //! `cargo test -p q1-android` 与 `cargo check --workspace`）；`android_main` 仅在 Android 目标编译。
 
+pub mod ime_bridge;
+
 /// logcat 日志 tag（android_logger 的 tag；与 `adb logcat -s q1-android` 对应）。
 pub const LOG_TAG: &str = "q1-android";
 
@@ -33,7 +35,7 @@ pub const fn max_log_level(debug_assertions: bool) -> log::LevelFilter {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: winit::platform::android::activity::AndroidApp) {
-    use log::{error, info};
+    use log::{error, info, warn};
 
     // init_once：Activity 重建再次进入 android_main 时不会重复注册 logger。
     android_logger::init_once(
@@ -52,6 +54,24 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
         },
         max_log_level(cfg!(debug_assertions)),
     );
+
+    // 本机数据目录（星卡进度 starcard_progress.json / 行囊状态 bag_state.json 写这里）：
+    // `AndroidApp::internal_data_path()` = 应用内部存储 `<data>/files`；再建 `q1/` 子目录。
+    if let Some(data) = app.internal_data_path() {
+        let dir = data.join("q1");
+        // SAFETY: 启动阶段在 eframe 运行前设置进程级环境变量，此时无并发读线程；q1-app 的
+        // AppState::new() 读取 Q1_DATA_DIR / Q1_HOME 决定本机数据目录。
+        unsafe {
+            std::env::set_var("Q1_DATA_DIR", &dir);
+        }
+        info!("q1-android: data dir = {}", dir.display());
+    } else {
+        warn!("q1-android: internal_data_path() unavailable; progress will stay in memory");
+    }
+
+    // Android 中文输入桥：注册每帧 IME 泵（q1-app 的 Q1App::ui 开头调用），并在 Java 主线程
+    // 异步创建 JNI EditText 输入代理（启动早期完成，不阻塞 eframe）。
+    ime_bridge::install(app.clone());
 
     let options = eframe::NativeOptions {
         // android_app 是 winit/eframe 在 Android 上创建事件循环的必需项（缺失时 eframe 报错）。
@@ -100,5 +120,11 @@ mod tests {
     #[test]
     fn log_tag_is_stable() {
         assert_eq!(LOG_TAG, "q1-android");
+    }
+
+    #[test]
+    fn ime_bridge_install_is_a_safe_noop_off_android() {
+        // 非 Android 目标：`install()` 是无操作（真正的 JNI 桥只在 Android 目标编译）。
+        crate::ime_bridge::install();
     }
 }

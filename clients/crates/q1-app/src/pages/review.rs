@@ -171,11 +171,8 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     let top = 102.0;
     let desc = if let Some(sum) = item.summary.as_deref() {
         sum.to_owned()
-    } else if online {
-        "include_meta=true 下服务端未返回\n标题 / 摘要（可为 null）。".to_owned()
     } else {
-        "GET /reviews/pending 只回 target_type /\ntarget_id / status / version / updated_at，\n不回标题。"
-            .to_owned()
+        "暂无摘要".to_owned()
     };
     let desc_lines = widgets::wrap_lines(&p, &desc, c.px(11.5), c.px(318.0))
         .len()
@@ -198,15 +195,23 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         INK,
     );
     let submitter_line = if online {
-        match item.submitter.as_deref() {
-            Some(s) if s == username => format!("提交人 {s}（当前账号）"),
-            Some(s) => format!("提交人 {s}"),
-            None => "提交人 · pending 未返回".to_owned(),
+        // 服务端 `GET /reviews/pending?include_meta=true` 附带 `submitted_by`（用户 id）与
+        // `submitted_by_name`（显示名）；显示名优先，缺失时回退用户 id，再缺失显示「未提供」。
+        let name = item
+            .submitter_name
+            .as_deref()
+            .map(str::to_owned)
+            .or_else(|| item.submitter.clone())
+            .unwrap_or_else(|| "未提供".to_owned());
+        if is_self {
+            format!("提交人 {name}（当前账号）")
+        } else {
+            format!("提交人 {name}")
         }
     } else {
         match st.review.demo_mode {
-            ReviewDemo::SelfReview => "提交人 小光（当前账号）· member".to_owned(),
-            _ => "提交人 小光（member）· 非当前账号".to_owned(),
+            ReviewDemo::SelfReview => "提交人 小光（当前账号）".to_owned(),
+            _ => "提交人 小光".to_owned(),
         }
     };
     text(
@@ -224,7 +229,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     // 摘要头 + 摘要 / 口径说明。
     let (sum_head, sum_head_col) = match item.title.as_deref() {
         Some(t) => (clip_chars(t, 20), INK),
-        None => ("摘要待补".to_owned(), INK2),
+        None => ("待审条目".to_owned(), INK2),
     };
     text(
         &p,
@@ -243,7 +248,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         text(p, c.pt(362.0, y), Align2::RIGHT_CENTER, v, c.px(11.0), vcol);
     };
     if online {
-        draw_kv(&p, c, ry, "出处签", "—（pending 未返回出处签）", MUTED);
+        draw_kv(&p, c, ry, "出处签", "—", MUTED);
         ry += 22.0;
         draw_kv(
             &p,
@@ -254,7 +259,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             INK2,
         );
         ry += 22.0;
-        draw_kv(&p, c, ry, "版次", "—（pending 未返回版次串）", MUTED);
+        draw_kv(&p, c, ry, "版次", "—", MUTED);
     } else {
         text(
             &p,
@@ -264,7 +269,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             c.px(10.5),
             MUTED,
         );
-        let src_label = "A 级 · 自编示例 · 已核验";
+        let src_label = "A 级 · 已核验";
         let src_w = widgets::estimate_text_width(src_label, 11.0) + 12.0;
         p.circle_filled(c.pt(362.0 - src_w, ry), c.px(3.0), OK);
         text(
@@ -285,7 +290,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             INK2,
         );
         ry += 22.0;
-        draw_kv(&p, c, ry, "版次", "自编示例 · 第 2 版（TEXT 版次串）", INK2);
+        draw_kv(&p, c, ry, "版次", "第 2 版", INK2);
     }
 
     // ---- 决定卡 ----
@@ -359,7 +364,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         28.0,
         dy + 82.0,
         318.0,
-        "「修改后通过」「存疑下架」不在手机端：\n修改需要编辑能力，存疑需要写清存疑点，\n都留给电脑端把关台。",
+        "「修改后通过」「存疑下架」请在电脑端把关台操作。",
         11.5,
         MUTED,
         17.0,
@@ -378,8 +383,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         )
     } else if self_review {
         (
-            "你是这条的提交人。自审被拒\n（SELF_REVIEW_FORBIDDEN），需另一位管理员审核。\n通过 / 驳回置灰；看详情为只读入口，保持可点。"
-                .to_owned(),
+            "你是这条内容的提交人，不能审核自己提交的内容。\n请由另一位管理员审核。\n通过 / 驳回已置灰；看详情仍可查看。".to_owned(),
             GOLD,
             with_alpha(GOLD, 95),
             with_alpha(GOLD, 12),
@@ -387,7 +391,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     } else if admin_ok {
         (
             format!(
-                "当前身份 admin（{username}）且不是提交人、\n状态为{} → 通过 / 驳回可点。\n若你是提交人：两个决定按钮置灰并提示\nSELF_REVIEW_FORBIDDEN；\nmember 打开则提示 403 FORBIDDEN。",
+                "当前身份 admin（{username}），且不是提交人；\n条目状态：{} → 通过 / 驳回可点。",
                 pages::status_zh(&item.status)
             ),
             SKY,
@@ -397,7 +401,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     } else {
         (
             format!(
-                "当前身份 member（{username}）：只有管理员可决定 / 下架\n（服务端 403 FORBIDDEN）。通过 / 驳回置灰；\n看详情为只读入口。"
+                "当前身份 member（{username}）：只有管理员可以审核。\n通过 / 驳回已置灰；看详情仍可查看。"
             ),
             WARN,
             with_alpha(WARN, 100),
@@ -492,7 +496,7 @@ pub fn draw_review(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         16.0,
         y,
         358.0,
-        "「存疑下架（概念扩展）」+「现状仅支持对已通过内容下架」\n只在电脑端显示；存疑点先写进审核意见。",
+        "存疑下架仅在电脑端提供；存疑点请先写入审核意见。",
         10.5,
         DIM,
         16.0,
@@ -535,7 +539,7 @@ fn draw_list_state(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, onli
             195.0,
             224.0,
             310.0,
-            "GET /reviews/pending?include_meta=true&limit=50",
+            "正在读取待审列表…",
             10.0,
             MUTED,
             16.0,
@@ -576,9 +580,9 @@ fn draw_list_state(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, onli
         INK,
     );
     let note = if online {
-        "待审队列已清空（GET /reviews/pending 返回空）；新的提交会出现在这里。"
+        "待审队列已清空；新的提交会出现在这里。"
     } else {
-        "演示：本地列表已清空（不写服务端审计）。可以刷新重看，或回我的行囊。"
+        "待审列表已清空。可以刷新重看，或回我的行囊。"
     };
     pages::para_centered(p, c, 195.0, 222.0, 310.0, note, 10.5, MUTED, 16.0);
     let refresh = widgets::button(
@@ -601,7 +605,7 @@ fn draw_list_state(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, onli
         if online {
             st.review_reload();
         } else {
-            st.toast.show("演示：列表已清空 · 无更多待审条目");
+            st.toast.show("列表已清空 · 没有更多待审条目");
         }
     }
     if back.clicked() {
@@ -700,16 +704,8 @@ fn draw_detail_overlay(
     );
     kv("版本", &format!("v{}（审计链维护）", item.version), false);
     kv("更新时间", &fmt_when(&item.updated_at), false);
-    kv(
-        "标题",
-        item.title.as_deref().unwrap_or("—（pending 未返回）"),
-        true,
-    );
-    kv(
-        "摘要",
-        item.summary.as_deref().unwrap_or("—（pending 未返回）"),
-        true,
-    );
+    kv("标题", item.title.as_deref().unwrap_or("—"), true);
+    kv("摘要", item.summary.as_deref().unwrap_or("—"), true);
     // 说明。
     let note = "只读 · 手机端不提供编辑 / 修改后通过 / 存疑下架；完整详情与编辑在电脑端把关台。";
     let nh = pages::para(&p, c, 42.0, 560.0, 306.0, note, 10.5, DIM, 16.0);
@@ -729,11 +725,7 @@ fn draw_detail_overlay(
 
 /// 详情浮层里的来源短注。
 fn online_note(online: bool) -> &'static str {
-    if online {
-        "在线 · 真实"
-    } else {
-        "离线演示"
-    }
+    if online { "在线" } else { "示例" }
 }
 
 #[cfg(test)]
@@ -763,9 +755,10 @@ mod tests {
         assert_eq!(pages::status_zh(&it.status), "待审");
         assert_eq!(it.version, 2);
         assert_eq!(fmt_when(&it.updated_at), "12-31 22:10");
-        // pending 不回标题 / 摘要 / 提交人：演示卡全部 None → 界面显示「摘要待补」。
-        assert!(it.title.is_none());
-        assert!(it.summary.is_none());
+        // 离线示例卡自带标题 / 摘要；提交人未知（按默认 admin 视角可点）。
+        assert!(it.title.is_some());
+        assert!(it.summary.is_some());
         assert!(it.submitter.is_none());
+        assert!(it.submitter_name.is_none());
     }
 }

@@ -1,0 +1,158 @@
+[
+  {
+    "owner": "admin",
+    "question_id": "demo_q07",
+    "recognized_text": "解：(1) 电源频率为 50 Hz，打点周期为 0.02 s，相邻计数点间有 5 个时间间隔，所以 T = 0.1 s。\n(2) 由逐差法得 a = [(x_3 + x_4) - (x_1 + x_2)] / (2T²) = (5.60 - 4.40) × 10⁻² / (2 × 0.1²) = 0.60 m/s²。\n(3) 第 2 个计数点是 x_1 与 x_2 两段的中间时刻，v_2 = (x_1 + x_2) / (2T) = (2.00 + 2.40) × 10⁻² / (2 × 0.1) = 0.22 m/s。",
+    "points": [
+      {
+        "point_id": "sp-01",
+        "judgement": {
+          "awarded_score": 2.0,
+          "note": "打点周期与计数点间隔换算正确，T = 0.1 s",
+          "basis": "打点计时器原理：50 Hz 对应打点周期 0.02 s，5 个间隔为 0.1 s"
+        }
+      },
+      {
+        "point_id": "sp-02",
+        "judgement": {
+          "status": "miss",
+          "note": "分母写成 2T²，应为 4T²；代入时位移也没有换算成米",
+          "basis": "逐差法公式 a = [(x_3 + x_4) - (x_1 + x_2)] / (4T²)"
+        }
+      },
+      {
+        "point_id": "sp-03",
+        "judgement": {
+          "status": "miss",
+          "note": "分母错误导致结果不等于 0.40 m/s²",
+          "basis": "按正确公式代入得 0.40 m/s²"
+        }
+      },
+      {
+        "point_id": "sp-04",
+        "judgement": {
+          "awarded_score": 3.0,
+          "note": "用中间时刻速度公式求得 0.22 m/s，过程正确",
+          "basis": "匀变速直线运动中间时刻的瞬时速度等于该段平均速度"
+        }
+      }
+    ],
+    "summary": {
+      "error_categories": ["逐差法公式", "单位换算"],
+      "nonstandard_points": ["逐差法分母应为 4T²，写成 2T²", "位移代入前未由 cm 换算为 m"],
+      "suggested_solution": "T = 5 × 0.02 s = 0.1 s；a = [(x_3 + x_4) - (x_1 + x_2)] / (4T²) = 0.40 m/s²；v_2 = (x_1 + x_2) / (2T) = 0.22 m/s。",
+      "comment": "公式记忆有混淆：逐差法分母是 4T²；代入前先把 cm 换算成 m。第 (1)(3) 问完成得很好。"
+    },
+    "finalize": true,
+    "writeback": true
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q05",
+    "recognized_text": "解：(1) 取初速度方向为正方向，a = -3 m/s²。由 v = v_0 + a t 得 v = 12 - 3 × 2 = 6 m/s。\n(2) 令 v = 0，由 0 = 12 - 3t 得 t = 4 s，即刹车后 4 s 停止。\n(3) 由 x = v_0 t + (1/2) a t²，代入 t = 6 s 得 x = 12 × 6 - 0.5 × 3 × 6² = 72 - 54 = 18 m。",
+    "points": [
+      {
+        "point_id": "sp-01",
+        "judgement": {
+          "awarded_score": 2.0,
+          "note": "速度公式与符号处理正确，2 s 末速度为 6 m/s",
+          "basis": "速度与时间的关系"
+        }
+      },
+      {
+        "point_id": "sp-02",
+        "judgement": {
+          "awarded_score": 2.0,
+          "note": "令 v = 0 解得停止时间为 4 s",
+          "basis": "速度与时间的关系"
+        }
+      },
+      {
+        "point_id": "sp-03",
+        "judgement": {
+          "status": "miss",
+          "note": "第 (3) 问直接把 6 s 代入位移公式，未判断汽车已在 4 s 时停止",
+          "basis": "刹车类问题需先比较题给时间与停止时间"
+        }
+      }
+    ],
+    "summary": {
+      "error_categories": ["刹车时间判断"],
+      "nonstandard_points": ["第 (3) 问把题给 6 s 直接代入位移公式"],
+      "suggested_solution": "先令 v = 0 求停止时间 t_停 = 4 s；6 s 内的位移只算到 4 s：x = 12 × 4 - 0.5 × 3 × 4² = 24 m。",
+      "comment": "前两问正确。第 (3) 问先判断停止时间，再决定代入哪个时间；位移结果待核对后给分。"
+    },
+    "finalize": false,
+    "writeback": false
+  },
+  {
+    "owner": "member",
+    "question_id": "demo_q07",
+    "recognized_text": "解：(1) 电源频率 50 Hz，所以相邻计数点间的时间间隔 T = 0.02 s。\n(2) 由逐差法 a = [(x_3 + x_4) - (x_1 + x_2)] / (4T²) = (5.60 - 4.40) / (4 × 0.02²) = 750 m/s²。\n(3) 第 2 个计数点的速度 v_2 = (x_1 + x_2) / T = (2.00 + 2.40) / 0.02 = 220 m/s。",
+    "points": [
+      {
+        "point_id": "sp-01",
+        "judgement": {
+          "status": "miss",
+          "note": "T 算成打点周期 0.02 s，漏乘 5 个时间间隔",
+          "basis": "相邻计数点间有 4 个点未画出，共 5 个时间间隔"
+        }
+      },
+      {
+        "point_id": "sp-02",
+        "judgement": {
+          "awarded_score": 2.0,
+          "note": "逐差法公式写对，但代入时未把位移由 cm 换算成 m，扣 1 分",
+          "basis": "逐差法公式 a = [(x_3 + x_4) - (x_1 + x_2)] / (4T²)"
+        }
+      },
+      {
+        "point_id": "sp-03",
+        "judgement": {
+          "status": "miss",
+          "note": "时间间隔与单位都有误，结果远大于 0.40 m/s²",
+          "basis": "按正确时间间隔与单位计算应为 0.40 m/s²"
+        }
+      },
+      {
+        "point_id": "sp-04",
+        "judgement": {
+          "status": "miss",
+          "note": "分母应取 2T，且位移未换算单位",
+          "basis": "中间时刻速度 v = (x_1 + x_2) / (2T)"
+        }
+      }
+    ],
+    "summary": {
+      "error_categories": ["计数点时间间隔", "单位换算"],
+      "nonstandard_points": ["T 应为 0.1 s，写成 0.02 s", "位移未由 cm 换算为 m"],
+      "suggested_solution": "T = 5 × 0.02 s = 0.1 s；a = [(x_3 + x_4) - (x_1 + x_2)] / (4T²) = 0.40 m/s²；v_2 = (x_1 + x_2) / (2T) = 0.22 m/s。",
+      "comment": "逐差法公式记住了。先把计数点时间间隔和单位换算处理对，再代入计算。"
+    },
+    "finalize": true,
+    "writeback": true
+  },
+  {
+    "owner": "member",
+    "question_id": "demo_q08",
+    "recognized_text": "选 A。v-t 图线与时间轴围成的面积表示位移，图线围成梯形，x = 2 × 4 + 1/2 × 4 × 10 = 28 m。",
+    "points": [
+      {
+        "point_id": "sp-01",
+        "judgement": {
+          "awarded_score": 2.0,
+          "note": "知道 v-t 图线与时间轴围成的面积表示位移，并识别出梯形",
+          "basis": "v-t 图像面积的物理意义"
+        }
+      }
+    ],
+    "summary": {
+      "error_categories": ["梯形面积计算"],
+      "nonstandard_points": ["把梯形右端的三角形底边按 4 s 计算，面积多算了 4 m"],
+      "suggested_solution": "x = ((v_0 + v_4) / 2) × t = ((2 + 10) / 2) × 4 = 24 m，选 B。",
+      "comment": "面积表示位移的思路正确。梯形面积公式再核对：上底 2、下底 10、高 4。"
+    },
+    "finalize": false,
+    "writeback": false
+  }
+]

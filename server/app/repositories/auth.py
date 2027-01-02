@@ -21,6 +21,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -34,6 +35,9 @@ from app.repositories.sources import now_utc_iso
 USER_COLUMNS: tuple[str, ...] = ("id", "username", "role", "display_name", "created_at")
 
 _USER_SELECT: str = "SELECT id, username, role, display_name, created_at FROM users"
+_ADMIN_USER_SELECT: str = (
+    "SELECT id, username, display_name, role, created_at, updated_at FROM users"
+)
 _INSERT_USER_SQL: str = (
     "INSERT INTO users (id, username, password_hash, role, display_name, created_at, updated_at) "
     "VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -270,14 +274,115 @@ def get_user(conn: sqlite3.Connection, user_id: str) -> dict[str, object] | None
     return _user_dict(row)
 
 
+def _admin_user_dict(row: sqlite3.Row) -> dict[str, object]:
+    """把用户行裁剪为管理员视图字段（不含 ``password_hash``）。"""
+    return {
+        "id": row["id"],
+        "username": row["username"],
+        "display_name": row["display_name"],
+        "role": row["role"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def list_users(
+    conn: sqlite3.Connection, *, limit: int = 50, offset: int = 0
+) -> tuple[list[dict[str, object]], int]:
+    """按 ``id`` 升序列出用户（不含 ``password_hash``），返回 ``(items, total)``。
+
+    ``total`` 为 ``users`` 表全量行数（不受 ``limit``/``offset`` 影响）；``limit`` 须为
+    正整数、``offset`` 非负整数。
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit 必须 >= 1")
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError("offset 必须 >= 0")
+    total_row = conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()
+    total = int(total_row["n"]) if total_row is not None else 0
+    rows = conn.execute(
+        f"{_ADMIN_USER_SELECT} ORDER BY id ASC LIMIT ? OFFSET ?", (limit, offset)
+    ).fetchall()
+    return [_admin_user_dict(row) for row in rows], total
+
+
+def update_user_role(
+    conn: sqlite3.Connection,
+    user_id: str,
+    role: str,
+    *,
+    actor_id: str,
+) -> dict[str, object] | None:
+    """在写事务内修改用户角色并写审计；用户不存在返回 ``None``。
+
+    不能把最后一个 ``admin`` 降级为 ``member``：写锁内统计 ``users.role='admin'`` 的
+    行数，若目标当前是 admin、目标角色不是 admin 且 admin 总数不超过 1 → 409
+    ``LAST_ADMIN_FORBIDDEN``（不改任何数据、不写审计）。角色未变化时幂等返回当前行
+    （不刷新 ``updated_at``、不写审计）。
+
+    审计：``audit_logs.target_type='other'``（既有 14 项枚举不含 ``user``，沿用
+    ``other`` + ``details.target="user"`` 的先例）、``action='update_user_role'``、
+    ``decision='not_applicable'``；不记录口令哈希等敏感字段。
+    """
+    if role not in ("admin", "member"):
+        raise ValueError("role 必须是 admin 或 member")
+    now = now_utc_iso()
+    with transaction(conn):
+        row = conn.execute(f"{_ADMIN_USER_SELECT} WHERE id = ?", (user_id,)).fetchone()
+        if row is None:
+            return None
+        current_role = str(row["role"])
+        if current_role == role:
+            return _admin_user_dict(row)
+        if current_role == "admin" and role != "admin":
+            admin_row = conn.execute(
+                "SELECT COUNT(*) AS n FROM users WHERE role = 'admin'"
+            ).fetchone()
+            admin_count = int(admin_row["n"]) if admin_row is not None else 0
+            if admin_count <= 1:
+                raise ConflictError(
+                    "LAST_ADMIN_FORBIDDEN",
+                    "Cannot demote the last administrator",
+                )
+        cursor = conn.execute(
+            "UPDATE users SET role = ?, updated_at = ? WHERE id = ?",
+            (role, now, user_id),
+        )
+        if cursor.rowcount != 1:  # pragma: no cover - 写锁下已确认行存在
+            raise RuntimeError("用户角色更新失败")
+        conn.execute(
+            "INSERT INTO audit_logs (id, target_type, target_id, action, submitted_by, "
+            "reviewed_by, decision, comment, details, target_version, created_at) "
+            "VALUES (?, 'other', ?, 'update_user_role', ?, NULL, 'not_applicable', NULL, "
+            "?, 1, ?)",
+            (
+                f"aud_{uuid.uuid4().hex}",
+                user_id,
+                actor_id,
+                json.dumps(
+                    {"target": "user", "from_role": current_role, "to_role": role},
+                    ensure_ascii=False,
+                    sort_keys=True,
+                ),
+                now,
+            ),
+        )
+        updated = conn.execute(f"{_ADMIN_USER_SELECT} WHERE id = ?", (user_id,)).fetchone()
+    if updated is None:  # pragma: no cover - 同一事务内刚更新的行必定可读
+        raise RuntimeError("用户角色更新回读失败")
+    return _admin_user_dict(updated)
+
+
 __all__ = [
     "USER_COLUMNS",
     "authenticate_user",
     "create_session",
     "get_user",
+    "list_users",
     "new_session_id",
     "new_user_id",
     "register_user",
     "resolve_session",
     "revoke_session",
+    "update_user_role",
 ]

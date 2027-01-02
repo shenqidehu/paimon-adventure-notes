@@ -3,8 +3,8 @@ info:
   title: 派蒙的冒险笔记 服务端
   version: 0.1.0
   description: |-
-    S1/S2/S3 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types 读接口；2026-12-31 S3 增补内容草稿写接口、待审摘要、教学路径 apply 预览、知识总结卡与个人笔记、备份/恢复 HTTP 与打印基础、AI 配置/提示词版本/记忆/项目级基线；S3-D 增补回响四阶、练习会话、批阅台、选题单组卷与新题型落库；S3 收尾增补服务端受控 AI 对话 POST /api/v1/ai/chat（按任务路由调用管理员配置的 OpenAI 兼容 provider；密钥只在内存中）与管理员脱敏用量查询 GET /api/v1/admin/ai/usage；S3-D 列表接口统一返回 total（COUNT(*) 全量计数，不受分页影响），新题型公开读只返回审核通过类状态（创建者可见本人草稿、管理员可见全部）；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
-    覆盖 20 组路由共 156 个 HTTP 操作：health/capabilities（meta）、sources、knowledge（知识节点/关系、总结卡与聚合）、questions、rubrics、question-types、reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths、notes、backups、print、ai（admin/ai、/ai/baseline、/me/memories）、echo、practice、grading、selection-sheets、new-question-types；接口前缀 /api/v1。
+    S1/S2/S3 服务端 API 契约（2026-12-29 契约补齐；2026-12-30 增补 rubrics / question-types 读接口；2026-12-31 S3 增补内容草稿写接口、待审摘要、教学路径 apply 预览、知识总结卡与个人笔记、备份/恢复 HTTP 与打印基础、AI 配置/提示词版本/记忆/项目级基线；S3-D 增补回响四阶、练习会话、批阅台、选题单组卷与新题型落库；S3 收尾增补服务端受控 AI 对话 POST /api/v1/ai/chat（按任务路由调用管理员配置的 OpenAI 兼容 provider；密钥只在内存中）与管理员脱敏用量查询 GET /api/v1/admin/ai/usage；S3-D 及 S3 后置收口：全部 cursor 分页列表统一返回 total（COUNT(*) 全量计数，不受分页影响），待审列表附带提交人（submitted_by / submitted_by_name），新题型公开读只返回审核通过类状态（创建者可见本人草稿、管理员可见全部）；S3-V 后置收口增补管理员账户管理 GET/PATCH /api/v1/admin/users；AI 对话增加成本/并发/账号限流与出网 allowlist 默认拒绝、执行器整体 deadline、已发布提示词模板与项目级基线注入；rubric 审核通过后回写引用题目的内联 rubric；与运行时 create_app().openapi() 的 paths × methods 完全一致）。
+    覆盖 20 组路由共 158 个 HTTP 操作：health/capabilities（meta）、sources、knowledge（知识节点/关系、总结卡与聚合）、questions、rubrics、question-types、reviews、jobs、auth（含 /admin/users 账户管理）、ingest（assets/figures/ingest）、teaching-paths、notes、backups、print、ai（admin/ai、/ai/baseline、/me/memories）、echo、practice、grading、selection-sheets、new-question-types；接口前缀 /api/v1。
     统一错误格式为 {"error": {"code": "STRING_CODE", "message": "human readable", "details": {}}}；请求参数校验失败（422）统一引用 ErrorResponse。
     rubrics 与 question-types 在公开只读列表/详情（id 升序游标分页）基础上，S3 新增草稿写接口（POST 创建 / PATCH 更新；status 仅经把关台流转）；批量导入由 q1-content-v1 内容补全包导入器负责，审核走 /api/v1/reviews/{target_type}/{target_id}/submit|decide。
     自建实例（self_hosted）的 upstream_publish 恒为 false；仅官方实例（official）可在显式配置后允许推送主库。
@@ -2259,6 +2259,95 @@ paths:
                 $ref: '#/components/schemas/UserOut'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/admin/users:
+    get:
+      tags:
+      - auth
+      summary: 列出账户（仅管理员）
+      description: |-
+        列出全部用户（仅管理员；``id`` 升序，``limit``/``offset`` 分页）。
+
+        ``total`` 为全部用户数（不受分页影响）；每项含 ``id``/``username``/``display_name``/
+        ``role``/``created_at``/``updated_at``，绝不含 ``password_hash``。未登录 401；非管理员
+        403 ``FORBIDDEN``。
+      operationId: list_admin_users_api_v1_admin_users_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数（1..200，默认 50）
+          default: 50
+          title: Limit
+        description: 每页条数（1..200，默认 50）
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: 跳过的条数（默认 0）
+          default: 0
+          title: Offset
+        description: 跳过的条数（默认 0）
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/admin/users/{user_id}:
+    patch:
+      tags:
+      - auth
+      summary: 修改用户角色（仅管理员）
+      description: |-
+        修改用户角色（仅管理员）：``{"role": "admin" | "member"}``。
+
+        不能把最后一个 ``admin`` 降级 → 409 ``LAST_ADMIN_FORBIDDEN``；用户不存在 → 404
+        ``USER_NOT_FOUND``；角色未变化时幂等返回当前对象（不写审计、不刷新 ``updated_at``）。
+        成功变更写一条审计（``target_type="other"``、``action="update_user_role"``）。
+      operationId: update_admin_user_api_v1_admin_users__user_id__patch
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserRoleUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserOut'
+        '422':
+          description: 请求参数校验失败（统一错误格式）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/assets:
     post:
       tags:
@@ -3653,6 +3742,13 @@ paths:
         provider（必须存在且启用）→ 服务端内存中解析 API Key（环境变量引用或主密钥加密的
         密文）并放入 ``Authorization`` 请求头，调用 ``POST {base_url}/chat/completions``
         （非流式）。密钥不入响应/用量/审计/日志；用户消息原文不写入用量日志与审计。
+
+        成本与限流：请求级 ``max_tokens`` 以路由 ``params.max_tokens`` 为上限（超出时 clamp 到
+        路由值；路由未配置时受硬上限 4096 约束）；按账号滑动窗口限流（默认每 60 秒 30 次，
+        超限 429 ``AI_RATE_LIMITED``）；按 provider ``concurrency`` 限制并发（超限 429
+        ``AI_CONCURRENCY_LIMITED``）；并发槽在异常/超时下也会释放。若管理员为当前任务发布了
+        提示词模板，其已发布版本渲染文本与项目级只读基线一起作为系统提示词附加；用户消
+        息/检索/记忆保持为独立消息或 ``<data>`` 数据分区。
 
         错误（统一错误体）：未登录 401；请求体非法 422；路由未配置/停用、provider 停用、
         密钥缺失、出网白名单拒绝 → 409（``AI_ROUTE_NOT_CONFIGURED``/
@@ -6149,8 +6245,13 @@ paths:
       description: |-
         部分更新新题型（200）：需 Bearer 登录；只有显式提供的字段被替换。
 
-        错误顺序：先查存在性（404 ``NEW_QUESTION_TYPE_NOT_FOUND``）→ 空更新（400
-        ``EMPTY_UPDATE``）→ 在单个写事务内重新读取当前行并检查状态（仅 ``draft``/``rejected``
+        仅创建者本人（``created_by``）或管理员可改：其他已登录用户 → 403 ``FORBIDDEN``
+        （不泄露草稿/驳回条目的存在性细节以外的信息；与详情可见性口径一致：创建者与管理员
+        可见非公开状态，其他登录用户仅见公开状态——对公开状态条目同样不可改）。
+
+        错误顺序：先查存在性（404 ``NEW_QUESTION_TYPE_NOT_FOUND``）→ 所有权（403
+        ``FORBIDDEN``）→ 空更新（400 ``EMPTY_UPDATE``）→ 在单个写事务内重新读取当前行并
+        检查状态（仅 ``draft``/``rejected``
         可改；其余 → 409 ``CONTENT_NOT_EDITABLE``，``details={"target_type":
         "new_question_type", "status": status}``）→ 合并 patch、校验引用 → ``version+1``、
         刷新 ``updated_at``、写审计 ``action="update_new_question_type"`` 并回读。显式 null 仅
@@ -6187,6 +6288,66 @@ paths:
           $ref: '#/components/responses/NotFound'
 components:
   schemas:
+    AdminUserListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AdminUserOut'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: AdminUserListOut
+      description: 管理员列出用户（``id`` 升序；``total`` 为全部用户数，不受 limit/offset 影响）。
+    AdminUserOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        username:
+          type: string
+          title: Username
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Name
+        role:
+          $ref: '#/components/schemas/UserRole'
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - username
+      - display_name
+      - role
+      - created_at
+      - updated_at
+      title: AdminUserOut
+      description: 管理员视角的用户对象（含 ``updated_at``；绝不含 ``password_hash``）。
+    AdminUserRoleUpdate:
+      properties:
+        role:
+          $ref: '#/components/schemas/UserRole'
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      title: AdminUserRoleUpdate
+      description: 管理员修改用户角色（仅 ``role``；只允许 ``admin``/``member``）。
     AiInfo-Input:
       properties:
         generated:
@@ -6641,12 +6802,17 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: AuditLogListOut
-      description: 审计记录列表（``id`` 升序游标分页）。
+      description: 审计记录列表（``id`` 升序游标分页）；``total`` 为过滤后的总条数。
     AuditLogOut:
       properties:
         id:
@@ -6816,12 +6982,17 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: BackupListOut
-      description: 备份列表（按 ID 升序、游标分页）。
+      description: 备份列表（按 ID 升序、游标分页）；``total`` 为合法备份总数（不受分页影响）。
     BackupRestoreOut:
       properties:
         backup_id:
@@ -7332,12 +7503,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: BatchListOut
-      description: 批次列表：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        批次列表：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     BatchOut:
       properties:
         id:
@@ -7510,9 +7688,12 @@ components:
         ``POST /api/v1/ai/chat`` 的请求体（需登录；任一已登录用户可调用）。
 
         ``task`` 省略默认 ``assistant_chat``，只允许对话类 6 项任务。``messages`` 1..50 条。
-        可选 ``temperature``（0..2）与 ``max_tokens``（1..200000）覆盖路由参数；其余采样参数
-        取任务路由的 ``params``。不提供 provider/model 选择字段：provider 与 model 只能由
-        管理员配置的启用任务路由决定（无路由 → 409 ``AI_ROUTE_NOT_CONFIGURED``）。
+        ``temperature``（0..2）覆盖路由参数。``max_tokens``（1..200000）是请求级上限，
+        实际发送值以路由 ``params.max_tokens`` 为上限（超出时 clamp 到路由值）；路由未配置
+        ``max_tokens`` 时受硬上限 4096 约束。其余采样参数取任务路由的 ``params``。不提供
+        provider/model 选择字段：provider 与 model 只能由管理员配置的启用任务路由决定
+        （无路由 → 409 ``AI_ROUTE_NOT_CONFIGURED``）。账号级限流与 provider 并发上限超限
+        返回 429（``AI_RATE_LIMITED`` / ``AI_CONCURRENCY_LIMITED``）。
     ChatRole:
       type: string
       enum:
@@ -8681,12 +8862,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: JobListOut
-      description: 任务列表（``id`` 升序游标分页）：``next_cursor`` 为末页时是 ``None``。
+      description: |-
+        任务列表（``id`` 升序游标分页）：``next_cursor`` 为末页时是 ``None``；
+        ``total`` 为过滤后的任务总数（不受分页影响）。
     JobOut:
       properties:
         id:
@@ -8831,12 +9019,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: KnowledgeEdgeListOut
-      description: 知识节点关系列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        知识节点关系列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     KnowledgeEdgeOut:
       properties:
         id:
@@ -9032,12 +9227,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: KnowledgeNodeListOut
-      description: 知识节点列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        知识节点列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     KnowledgeNodeOut:
       properties:
         id:
@@ -9331,12 +9533,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: KnowledgeSummaryCardListOut
-      description: 知识总结卡聚合列表：``items`` 按 ``node_id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        知识总结卡聚合列表：``items`` 按 ``node_id`` 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     KnowledgeSummaryCardOut:
       properties:
         node_id:
@@ -9544,13 +9753,18 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       - next_cursor
       title: MemoryListOut
-      description: 记忆列表（``id`` 升序游标分页）。
+      description: 记忆列表（``id`` 升序游标分页）；``total`` 为满足过滤条件的总条数（不受分页影响）。
     MemoryOut:
       properties:
         id:
@@ -10289,12 +10503,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: NoteListOut
-      description: 笔记列表响应：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        笔记列表响应：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     NoteOut:
       properties:
         id:
@@ -10407,12 +10628,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: NoteVersionListOut
-      description: 版本历史列表：``items`` 按 ``version`` 降序（最新在前），``next_cursor`` 为下一页游标。
+      description: |-
+        版本历史列表：``items`` 按 ``version`` 降序（最新在前），``next_cursor`` 为下一页游标；
+        ``total`` 为该笔记的版本总数（不受分页影响）。
     NoteVersionOperation:
       type: string
       enum:
@@ -10565,6 +10793,16 @@ components:
         updated_at:
           type: string
           title: Updated At
+        submitted_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Submitted By
+        submitted_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Submitted By Name
         title:
           anyOf:
           - type: string
@@ -10587,11 +10825,12 @@ components:
       description: |-
         待审列表中的一项（各可审核实体的精简视图）。
 
-        默认响应只含 5 个既有字段：``target_type``/``target_id``/``status``/``version``/
-        ``updated_at``。只有请求 ``GET /reviews/pending?include_meta=true`` 时才附带 S3 新增的
-        可选摘要字段 ``title``/``summary``（可能为 null，取决于实体内容是否可提取）；未请求时
-        这两个键不出现在 JSON 中（路由使用 ``response_model_exclude_unset=True``），因此既有
-        客户端与既有测试看到的响应结构完全不变。
+        始终返回 ``target_type``/``target_id``/``status``/``version``/``updated_at`` 与
+        ``submitted_by``（最近一次提交审核的用户 ID，无提交记录时为 null）/
+        ``submitted_by_name``（该用户的 ``display_name``，用户不存在或未设置时为 null）。
+        只有请求 ``GET /reviews/pending?include_meta=true`` 时才附带摘要字段
+        ``title``/``summary``（可能为 null，取决于实体内容是否可提取）；未请求时这两个键不出
+        现在 JSON 中（路由使用 ``response_model_exclude_unset=True``）。
     PendingListOut:
       properties:
         items:
@@ -10604,12 +10843,20 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: PendingListOut
-      description: 待审列表（游标分页；合并查询时按 ``(target_type, target_id)`` 升序）。
+      description: |-
+        待审列表（游标分页；合并查询时按 ``(target_type, target_id)`` 升序）。
+
+        ``total`` 为满足条件（可选 ``target_type`` 过滤）的待审条目总数，不受分页影响。
     PitfallsAndNorms:
       properties:
         common_mistakes:
@@ -11092,12 +11339,17 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: PrintJobListOut
-      description: 打印任务列表（id 升序、游标分页）。
+      description: 打印任务列表（id 升序、游标分页）；``total`` 为当前身份可见且满足过滤条件的任务总数。
     PrintJobOut:
       properties:
         id:
@@ -11761,6 +12013,8 @@ components:
         （写入用明文，仅用于服务端加密，绝不出现在响应/日志/审计）；两者都省略时由
         服务层返回 422 ``AI_KEY_MISSING``，同时提供则校验失败。
         ``base_url`` 必须显式提供；服务端不预置任何 provider、密钥或默认云端地址。
+        ``egress_allowlist`` 默认空列表 = **默认拒绝所有出网**；必须显式列出允许的主机
+        （精确主机名或 ``*.domain``）才能调用，回环/私网/链路本地地址也须显式列出。
     ProviderListOut:
       properties:
         items:
@@ -12242,12 +12496,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: QuestionListOut
-      description: 题目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        题目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     QuestionOption:
       properties:
         key:
@@ -12498,12 +12759,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: QuestionTypeListOut
-      description: 题型卡列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        题型卡列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     QuestionTypeOut:
       properties:
         id:
@@ -13138,12 +13406,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: RubricListOut
-      description: 评分细则列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        评分细则列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     RubricOut:
       properties:
         id:
@@ -13737,12 +14012,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: SourceListOut
-      description: 出处条目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        出处条目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     SourceLocator:
       properties:
         page:
@@ -14113,12 +14395,19 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          default: 0
       additionalProperties: false
       type: object
       required:
       - items
       title: TeachingPathListOut
-      description: 教学路径配置列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。
+      description: |-
+        教学路径配置列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+        ``total`` 为过滤后的总条数（不受分页影响）。
     TeachingPathOut:
       properties:
         id:

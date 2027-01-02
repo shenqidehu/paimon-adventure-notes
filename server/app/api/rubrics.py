@@ -53,7 +53,7 @@ def list_rubrics(
     交集。非法枚举、越界 ``limit`` 由请求校验返回 422 ``VALIDATION_ERROR``。只读接口，
     不修改任何数据。
     """
-    rows, next_cursor = repo.list_rubrics(
+    rows, next_cursor, total = repo.list_rubrics(
         db,
         question_id=question_id,
         status=status.value if status is not None else None,
@@ -63,6 +63,7 @@ def list_rubrics(
     return RubricListOut(
         items=[RubricOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

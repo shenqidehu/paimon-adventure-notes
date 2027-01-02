@@ -15,10 +15,24 @@ use crate::ui::views;
 
 const LEFT_W: f32 = 560.0;
 const RIGHT_X: f32 = INNER_X0 + LEFT_W + 14.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const TOP_Y: f32 = 138.0;
 const LIST_H: f32 = 372.0;
 const ROW_H: f32 = 46.0;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 610）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 主内容底部（1440×900 时 806，状态行上沿再留 46）。
+fn content_bottom(c: &Canvas) -> f32 {
+    c.bottom() - 46.0
+}
+
+/// 列表高度：随画布高延伸（1440×900 时 372）。
+fn list_h(c: &Canvas) -> f32 {
+    LIST_H + (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
 
 /// 绘制 D-16。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -85,7 +99,7 @@ fn draw_top(
         if real {
             "真实 · GET /backups"
         } else {
-            "演示数据 · 自编示例"
+            "离线示例数据"
         },
         if real { OK } else { MUTED },
         with_alpha(PANEL2, 180),
@@ -95,7 +109,7 @@ fn draw_top(
     if kit::btn(
         ui,
         c,
-        1420.0 - 96.0,
+        c.inner_x1() - 96.0,
         y - 15.0,
         96.0,
         30.0,
@@ -109,7 +123,7 @@ fn draw_top(
     if kit::btn(
         ui,
         c,
-        1420.0 - 96.0 - 8.0 - 76.0,
+        c.inner_x1() - 96.0 - 8.0 - 76.0,
         y - 15.0,
         76.0,
         30.0,
@@ -122,7 +136,7 @@ fn draw_top(
     }
     text(
         &p,
-        c.pt(1420.0 - 96.0 - 8.0 - 76.0 - 12.0, y),
+        c.pt(c.inner_x1() - 96.0 - 8.0 - 76.0 - 12.0, y),
         Align2::RIGHT_CENTER,
         format!("共 {} 个备份 · 仅 admin", items.len()),
         c.px(9.5),
@@ -158,7 +172,7 @@ fn draw_list(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(INNER_X0, TOP_Y, LEFT_W, LIST_H), 15.0);
+    kit::panel_dense(&p, c.rect(INNER_X0, TOP_Y, LEFT_W, list_h(c)), 15.0);
     let x = INNER_X0 + 14.0;
     let w = LEFT_W - 28.0;
     kit::section(
@@ -204,7 +218,7 @@ fn draw_list(
         with_alpha(LINE, 170),
     );
     let y0 = ty + 16.0;
-    let max_rows = ((LIST_H - 66.0) / ROW_H).floor() as usize;
+    let max_rows = ((list_h(c) - 66.0) / ROW_H).floor() as usize;
     if real && st.backups_admin.forbidden {
         widgets::paragraph(
             &p,
@@ -313,7 +327,7 @@ fn draw_list(
     }
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 38.0),
+        c.pt(x, TOP_Y + list_h(c) - 38.0),
         Align2::LEFT_CENTER,
         format!(
             "共 {} 个 · 显示最近 {} 个 · 仅 admin",
@@ -325,7 +339,7 @@ fn draw_list(
     );
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 22.0),
+        c.pt(x, TOP_Y + list_h(c) - 22.0),
         Align2::LEFT_CENTER,
         "POST /backups/verify：备份损坏仍回 200 + valid=false，界面按 valid 显示成功 / 失败；校验失败的行「恢复」置灰并写明原因（先校验，valid=true 才可恢复）。",
         c.px(8.5),
@@ -333,7 +347,7 @@ fn draw_list(
     );
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 8.0),
+        c.pt(x, TOP_Y + list_h(c) - 8.0),
         Align2::LEFT_CENTER,
         "校验结果为本会话内 POST /backups/verify 的返回（GET /backups 不含 valid 字段）；重新登录后需重新校验。",
         c.px(8.5),
@@ -354,8 +368,8 @@ fn fmt_day(ts: &str) -> String {
 
 fn draw_counts(ui: &mut Ui, c: &Canvas, real: bool) {
     let p = ui.painter().clone();
-    let y = TOP_Y + LIST_H + 12.0;
-    let h = 806.0 - y;
+    let y = TOP_Y + list_h(c) + 12.0;
+    let h = content_bottom(c) - y;
     kit::panel_dense(&p, c.rect(INNER_X0, y, LEFT_W, h), 15.0);
     let x = INNER_X0 + 14.0;
     let w = LEFT_W - 28.0;
@@ -416,48 +430,50 @@ fn draw_counts(ui: &mut Ui, c: &Canvas, real: bool) {
         );
     }
     let mut yy = y + 74.0;
-    p.circle_filled(c.pt(x + 4.0, yy), c.px(2.5), OK);
-    text(
-        &p,
-        c.pt(x + 14.0, yy),
-        Align2::LEFT_CENTER,
-        "只读演练（drill）· 通过　今天 03:14 · 2.1s · 源库只读，不写回",
-        c.px(9.5),
-        INK2,
-    );
-    let _ = kit::pill_at(
-        &p,
-        c,
-        x + w - 56.0,
-        yy,
-        "drill 通过",
-        OK,
-        with_alpha(OK, 16),
-        Some(with_alpha(OK, 90)),
-        8.5,
-    );
-    yy += 22.0;
-    p.circle_filled(c.pt(x + 4.0, yy), c.px(2.5), OK);
-    text(
-        &p,
-        c.pt(x + 14.0, yy),
-        Align2::LEFT_CENTER,
-        "q1-backup-20261230-214005.zip · 校验通过后 drill 通过　12-30 21:41 · 小光（虚构）",
-        c.px(9.5),
-        INK2,
-    );
-    let _ = kit::pill_at(
-        &p,
-        c,
-        x + w - 44.0,
-        yy,
-        "通过",
-        OK,
-        with_alpha(OK, 16),
-        Some(with_alpha(OK, 90)),
-        8.5,
-    );
-    yy += 26.0;
+    if !real {
+        p.circle_filled(c.pt(x + 4.0, yy), c.px(2.5), OK);
+        text(
+            &p,
+            c.pt(x + 14.0, yy),
+            Align2::LEFT_CENTER,
+            "只读演练（drill）· 通过　今天 03:14 · 2.1s · 源库只读，不写回",
+            c.px(9.5),
+            INK2,
+        );
+        let _ = kit::pill_at(
+            &p,
+            c,
+            x + w - 56.0,
+            yy,
+            "drill 通过",
+            OK,
+            with_alpha(OK, 16),
+            Some(with_alpha(OK, 90)),
+            8.5,
+        );
+        yy += 22.0;
+        p.circle_filled(c.pt(x + 4.0, yy), c.px(2.5), OK);
+        text(
+            &p,
+            c.pt(x + 14.0, yy),
+            Align2::LEFT_CENTER,
+            "q1-backup-20261230-214005.zip · 校验通过后 drill 通过　12-30 21:41 · 小光",
+            c.px(9.5),
+            INK2,
+        );
+        let _ = kit::pill_at(
+            &p,
+            c,
+            x + w - 44.0,
+            yy,
+            "通过",
+            OK,
+            with_alpha(OK, 16),
+            Some(with_alpha(OK, 90)),
+            8.5,
+        );
+        yy += 26.0;
+    }
     kit::note_line(
         &p,
         c,
@@ -465,7 +481,7 @@ fn draw_counts(ui: &mut Ui, c: &Canvas, real: bool) {
         yy,
         w,
         (y + h - yy - 10.0).max(40.0),
-        "备份 / 恢复为本地数据安全功能：不把整库内容、绝对路径或密钥写进界面；备份文件只保存在本机数据目录（示意），不自动上传。drill 只读演练属本机 CLI 工具能力（tools/backup_restore.py），HTTP 仅备份 / 校验 / 恢复。",
+        "备份 / 恢复为本地数据安全功能：不把整库内容、绝对路径或密钥写进界面；备份文件只保存在本机数据目录，不自动上传。只读演练（drill）请在本机运行 CLI 工具（tools/backup_restore.py）；HTTP 提供备份 / 校验 / 恢复。",
         NoteKind::Info,
         9.0,
     );
@@ -480,10 +496,10 @@ fn draw_restore(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    let h = 806.0 - TOP_Y;
-    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, RIGHT_W, h), 15.0);
+    let h = content_bottom(c) - TOP_Y;
+    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, right_w(c), h), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     kit::section(
         &p,
         c,
@@ -666,14 +682,12 @@ fn draw_restore(
         by,
         118.0,
         32.0,
-        "只读演练（drill）",
+        "drill 走本机 CLI",
         ButtonKind::Ghost,
         reduce,
-        true,
+        false,
     ) {
-        st.toast.show(
-            "只读演练（drill）属本机 CLI 工具（tools/backup_restore.py）；HTTP 不提供 drill 接口",
-        );
+        // 只读演练仅本机 CLI（tools/backup_restore.py）；HTTP 不提供 drill 接口。
     }
     let can_restore = b.valid == Some(true)
         && !st.backups_admin.list.busy
@@ -776,7 +790,7 @@ fn draw_restore(
             OK,
         ),
         ("今天 03:14", "只读演练 drill", "通过 · 2.1s", OK),
-        ("12-30 21:40", "人工备份 · 小光（虚构）", "成功", OK),
+        ("12-30 21:40", "人工备份 · 小光", "成功", OK),
     ] {
         text(
             &p,
@@ -800,4 +814,40 @@ fn draw_restore(
         yy += 20.0;
     }
     let _ = real;
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 610.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 770.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn list_extends_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((list_h(&base) - 372.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((list_h(&tall) - 552.0).abs() < 1e-3);
+        assert!((content_bottom(&tall) - 986.0).abs() < 1e-3);
+    }
 }

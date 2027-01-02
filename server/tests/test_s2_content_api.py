@@ -681,7 +681,8 @@ def test_list_rubrics_returns_schema_valid_items(env: ContentEnv) -> None:
     response = env.client.get("/api/v1/rubrics")
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
+    assert payload["total"] == 2
     assert payload["next_cursor"] is None
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted([RUBRIC_1, RUBRIC_2]) == [RUBRIC_2, RUBRIC_1]
@@ -727,7 +728,7 @@ def test_list_rubrics_filters_by_question_id_and_status(env: ContentEnv) -> None
         RUBRIC_2
     )
     missing = _get_json(env.client, "/api/v1/rubrics", question_id="q_s2test_missing")
-    assert missing == {"items": [], "next_cursor": None}
+    assert missing == {"items": [], "next_cursor": None, "total": 0}
 
     expected_by_status: dict[str, list[str]] = {
         "draft": [RUBRIC_1],
@@ -749,7 +750,7 @@ def test_list_rubrics_filters_by_question_id_and_status(env: ContentEnv) -> None
     empty_combo = _get_json(
         env.client, "/api/v1/rubrics", question_id=QUESTION_1, status="approved"
     )
-    assert empty_combo == {"items": [], "next_cursor": None}
+    assert empty_combo == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_list_rubrics_cursor_pagination(env: ContentEnv) -> None:
@@ -772,7 +773,7 @@ def test_list_rubrics_cursor_pagination(env: ContentEnv) -> None:
     assert max_page["next_cursor"] is None
 
     after_last = _get_json(env.client, "/api/v1/rubrics", cursor=RUBRIC_1)
-    assert after_last == {"items": [], "next_cursor": None}
+    assert after_last == {"items": [], "next_cursor": None, "total": 2}
 
     filtered = _get_json(env.client, "/api/v1/rubrics", status="draft", limit=1)
     assert [item["id"] for item in filtered["items"]] == [RUBRIC_1]
@@ -804,7 +805,8 @@ def test_list_question_types_returns_schema_valid_items(env: ContentEnv) -> None
     response = env.client.get("/api/v1/question-types")
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
+    assert payload["total"] == 2
     assert payload["next_cursor"] is None
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted([QUESTION_TYPE_1, QUESTION_TYPE_2]) == [QUESTION_TYPE_2, QUESTION_TYPE_1]
@@ -878,7 +880,7 @@ def test_list_question_types_cursor_pagination(env: ContentEnv) -> None:
     assert full["next_cursor"] is None
 
     after_last = _get_json(env.client, "/api/v1/question-types", cursor=QUESTION_TYPE_1)
-    assert after_last == {"items": [], "next_cursor": None}
+    assert after_last == {"items": [], "next_cursor": None, "total": 2}
 
     filtered = _get_json(env.client, "/api/v1/question-types", status="draft", limit=1)
     assert [item["id"] for item in filtered["items"]] == [QUESTION_TYPE_1]

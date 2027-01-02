@@ -188,7 +188,7 @@ def list_notes(
     source: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
+) -> tuple[list[dict[str, object]], str | None, int]:
     """列出指定账号的笔记（只命中 ``owner_id`` 自己的行；``id`` 升序、游标分页）。
 
     过滤片段只由固定白名单列名生成，值一律通过 ``?`` 绑定；``cursor`` 为上一页返回的
@@ -196,7 +196,8 @@ def list_notes(
     下一页。``limit < 1`` 抛 ``ValueError``。
 
     返回:
-        ``(items, next_cursor)``；无匹配项时为 ``([], None)``。
+        ``(items, next_cursor, total)``；无匹配项时为 ``([], None, 0)``；``total`` 为满足
+        过滤条件的总条数（不受 ``cursor``/``limit`` 影响）。
     """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
@@ -206,6 +207,10 @@ def list_notes(
         if value is not None:
             filters.append(f"{column} = ?")
             params.append(value)
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM notes WHERE {' AND '.join(filters)}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -214,9 +219,9 @@ def list_notes(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_note_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def _build_note_assignments(patch: dict[str, object]) -> tuple[str, list[object]]:
@@ -334,7 +339,7 @@ def list_note_versions(
     *,
     limit: int,
     cursor: int | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
+) -> tuple[list[dict[str, object]], str | None, int]:
     """列出一条笔记的历史版本（``version`` 降序，最新在前；游标分页）。
 
     ``cursor`` 为上一页最后一项的 ``version``（整数），下一页取 ``version < cursor``；
@@ -342,13 +347,18 @@ def list_note_versions(
     必须先确认该笔记属于当前账号。``limit < 1`` 抛 ``ValueError``。
 
     返回:
-        ``(items, next_cursor)``；无版本时 ``([], None)``；``next_cursor`` 为字符串化的
-        最后一项 ``version`` 或 ``None``。
+        ``(items, next_cursor, total)``；无版本时 ``([], None, 0)``；``next_cursor`` 为
+        字符串化的最后一项 ``version`` 或 ``None``；``total`` 为该笔记的版本总数（不受
+        分页影响）。
     """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
     filters: list[str] = ["note_id = ?"]
     params: list[object] = [note_id]
+    total_row = conn.execute(
+        "SELECT COUNT(*) AS n FROM note_versions WHERE note_id = ?", (note_id,)
+    ).fetchone()
+    total = int(total_row["n"]) if total_row is not None else 0
     if cursor is not None:
         filters.append("version < ?")
         params.append(cursor)
@@ -357,9 +367,9 @@ def list_note_versions(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_version_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["version"])
+    return page, str(page[-1]["version"]), total
 
 
 def get_note_version(

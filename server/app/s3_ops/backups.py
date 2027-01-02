@@ -184,17 +184,20 @@ def list_backups(
     *,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    """列出本地备份（按备份 ID 升序、游标分页；目录不存在返回空列表）。"""
+) -> tuple[list[dict[str, Any]], str | None, int]:
+    """列出本地备份（按备份 ID 升序、游标分页；目录不存在返回空列表）。
+
+    返回 ``(items, next_cursor, total)``；``total`` 为合法备份总数（不受分页影响）。
+    """
     if limit < 1:
         raise ValueError("limit must be >= 1")
     directory = backups_dir(settings)
     try:
         if not directory.is_dir():
-            return [], None
+            return [], None, 0
         entries = list(directory.iterdir())
     except OSError:
-        return [], None
+        return [], None, 0
     parsed: list[dict[str, Any]] = []
     for entry in entries:
         name = entry.name
@@ -220,14 +223,15 @@ def list_backups(
             }
         )
     parsed.sort(key=lambda item: (str(item["id"]), int(item["_mtime"])))
+    total = len(parsed)
     if cursor:
         parsed = [item for item in parsed if str(item["id"]) > cursor]
     for item in parsed:
         item.pop("_mtime", None)
     if len(parsed) <= limit:
-        return parsed, None
+        return parsed, None, total
     page = parsed[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def resolve_backup_file(settings: Settings, backup_id: str) -> Path:

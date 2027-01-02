@@ -142,7 +142,7 @@ pub const NAV_GROUPS: [(&str, &[NavItem]); 4] = [
 ];
 
 /// 账号显示名（虚构）。
-pub const ACCOUNT: &str = "admin · 阿星（虚构）";
+pub const ACCOUNT: &str = "admin · 阿星";
 
 /// D-01 待审摘要（已按 S3-A 补标题摘要，不再「摘要待补」）。
 pub struct PendingSummary {
@@ -164,21 +164,21 @@ pub const PENDING_SUMMARY: [PendingSummary; 3] = [
         kind: "question",
         id: "q_2b7e…c09f",
         version: "审核版本 v2",
-        meta: "更新 12-29 21:40 · 提交人 小光（虚构）",
+        meta: "更新 12-29 21:40 · 提交人 小光",
         summary: "动量守恒 · 碰撞后共速（第 2 题）",
     },
     PendingSummary {
         kind: "question",
         id: "q_7d1a…e52b",
         version: "审核版本 v2",
-        meta: "更新 12-29 21:12 · 提交人 小光（虚构）",
+        meta: "更新 12-29 21:12 · 提交人 小光",
         summary: "机械能守恒 · 单摆周期计算",
     },
     PendingSummary {
         kind: "knowledge_node",
         id: "kn_5e6f",
         version: "审核版本 v4",
-        meta: "更新 12-29 18:03 · 提交人 小光（虚构）",
+        meta: "更新 12-29 18:03 · 提交人 小光",
         summary: "动量守恒定律 · 知识总结卡",
     },
 ];
@@ -211,7 +211,8 @@ pub const CAPABILITIES: [(&str, &str); 14] = [
 ];
 
 /// D-01 未实现项集中置灰说明。
-pub const UNIMPLEMENTED: &str = "以下能力服务端尚未实现，界面置灰并写明原因：真实 OCR 与 bbox、存疑状态与存疑下架、向量检索、AI 用量 / tool-policy / eval。";
+pub const UNIMPLEMENTED: &str =
+    "以下能力暂未开放：真实 OCR 与 bbox 切图、存疑状态与存疑下架、向量检索、AI 用量与策略评估。";
 
 /// D-01 任务与备份说明。
 pub const JOB_FAIL_REASON: &str = "识别超时，已重试 2 / 3 次";
@@ -445,7 +446,7 @@ pub const STAR_CONDITIONS: &str = "内力远大于外力时可近似成立；碰
 pub const STAR_MISTAKES: &str =
     "把「内力远大于外力」当成「合外力为零」；漏判地面摩擦；不规定正方向。";
 /// 出处签。
-pub const STAR_SOURCE: &str = "A 级 · 自编示例 · 已核验";
+pub const STAR_SOURCE: &str = "A 级 · 自建内容 · 已核验";
 /// 状态。
 pub const STAR_STATUS: &str = "通过 · 版本 v3（只读，只能经把关台流转）";
 /// 个人记录。
@@ -496,7 +497,7 @@ pub const DIFF_PLUS_1: &str = "做题时先选系统、再判受力。系统选�
 /// D-03 diff 新增行 2。
 pub const DIFF_PLUS_2: &str = "写「系统」时把研究对象写全：两个木块看成一个系统，地面摩擦是外力。";
 /// D-03 diff 依据行。
-pub const DIFF_BASIS: &str = "依据：知识总结 · 适用条件一条；Q-0107（自编示例）出处签";
+pub const DIFF_BASIS: &str = "依据：知识总结 · 适用条件一条；Q-0107 出处签";
 
 /// 知识总结卡（概念定义 / 公式 / 适用条件 / 常见误区）。
 pub const NOTE_CARD_CONCEPT: &str =
@@ -535,8 +536,7 @@ pub const PAIMON_QUESTION: &str = "这句话对不对？为什么动能定理还
 /// AI 回答（打字机逐字显现）。
 pub const PAIMON_ANSWER: &str = "动能定理的量是单个物体的动能变化，外力远大于内力时可用；动量守恒看的是系统总动量，内力在系统里互相抵消。粘在一起时动能转内能，机械能不守恒，但动量仍然守恒。";
 /// AI 依据行。
-pub const PAIMON_BASIS: &str =
-    "依据：星点「动量守恒」知识总结 · 适用条件一条；出处签 自编示例 · 标注：推断";
+pub const PAIMON_BASIS: &str = "依据：星点「动量守恒」知识总结 · 适用条件一条；出处签 · 标注：推断";
 /// 建议动作 4 枚。
 pub const PAIMON_ACTIONS: [&str; 4] = ["＋ 增补知识", "拆题", "改笔记", "出变式"];
 /// 侧栏提示条。
@@ -567,31 +567,31 @@ pub enum QueueKind {
 /// 文件队列行：(文件名, 说明, 右侧胶囊, 类别)。
 pub const UPLOAD_QUEUE: [(&str, &str, &str, QueueKind); 5] = [
     (
-        "自编第 1 页.jpg",
+        "物理卷第 1 页.jpg",
         "已归档 · sha256 9f2c…a41d · 1.4 MiB",
         "201",
         QueueKind::Archived,
     ),
     (
-        "自编第 2 页.jpg",
+        "物理卷第 2 页.jpg",
         "内容相同，已复用 · 不重复存盘",
         "200",
         QueueKind::Reused,
     ),
     (
-        "自编第 3 页.jpg",
+        "物理卷第 3 页.jpg",
         "上传中 62%",
         "上传中",
         QueueKind::Uploading,
     ),
     (
-        "自编第 4 页.bmp",
+        "物理卷第 4 页.bmp",
         "类型不在白名单，选文件时就拦下，未上传",
         "415",
         QueueKind::Rejected,
     ),
     (
-        "自编整卷.pdf",
+        "力学综合卷.pdf",
         "超过 20 MiB 上限",
         "413",
         QueueKind::TooLarge,
@@ -627,7 +627,8 @@ pub const IMPORT_ROLLBACK_NOTE: &str =
 // ---------------- D-06 录入校对 ----------------
 
 /// 题干。
-pub const PROOF_STEM: &str = "自编示例：光滑水平面上，质量 2 kg 的 A 以 3 m/s 撞上静止的 1 kg 的 B，碰后两物共速。求共速大小。";
+pub const PROOF_STEM: &str =
+    "光滑水平面上，质量 2 kg 的 A 以 3 m/s 撞上静止的 1 kg 的 B，碰后两物共速。求共速大小。";
 /// 公式。
 pub const PROOF_FORMULA: &str = "m_1 v_1 = (m_1 + m_2) v";
 /// 图引用。
@@ -717,15 +718,8 @@ pub const REVIEW_KINDS: [&str; 6] = [
 ];
 
 /// 状态筛选（存疑为只读占位）。
-pub const REVIEW_STATUSES: [&str; 7] = [
-    "待审",
-    "草稿",
-    "通过",
-    "修改后通过",
-    "驳回",
-    "下架",
-    "存疑（只读占位）",
-];
+pub const REVIEW_STATUSES: [&str; 7] =
+    ["待审", "草稿", "通过", "修改后通过", "驳回", "下架", "存疑"];
 
 /// 待审列表 3 行。
 pub const REVIEW_ROWS: [ReviewRow; 3] = [
@@ -735,9 +729,9 @@ pub const REVIEW_ROWS: [ReviewRow; 3] = [
         version: "2",
         updated: "12-29 21:40",
         summary: "动量守恒 · 碰撞后共速（第 2 题）",
-        edition: "自编示例 · 第 2 版（TEXT 版次串）",
-        submitter: "小光（虚构）· member",
-        source: "A 级 · 自编示例 · local_only",
+        edition: "第 2 版",
+        submitter: "小光 · member",
+        source: "A 级 · 自建内容 · local_only",
     },
     ReviewRow {
         kind: "question",
@@ -745,9 +739,9 @@ pub const REVIEW_ROWS: [ReviewRow; 3] = [
         version: "2",
         updated: "12-29 21:12",
         summary: "机械能守恒 · 单摆周期计算",
-        edition: "自编示例 · 第 2 版（TEXT 版次串）",
-        submitter: "小光（虚构）· member",
-        source: "A 级 · 自编示例 · local_only",
+        edition: "第 2 版",
+        submitter: "小光 · member",
+        source: "A 级 · 自建内容 · local_only",
     },
     ReviewRow {
         kind: "knowledge_node",
@@ -755,9 +749,9 @@ pub const REVIEW_ROWS: [ReviewRow; 3] = [
         version: "4",
         updated: "12-29 18:03",
         summary: "动量守恒定律 · 知识总结卡",
-        edition: "自编示例 · 第 4 版（TEXT 版次串）",
-        submitter: "小光（虚构）· member",
-        source: "A 级 · 自编示例 · local_only",
+        edition: "第 4 版",
+        submitter: "小光 · member",
+        source: "A 级 · 自建内容 · local_only",
     },
 ];
 

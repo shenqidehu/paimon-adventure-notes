@@ -109,11 +109,38 @@ class SessionOut(_StrictModel):
     user: UserOut
 
 
+class AdminUserOut(_StrictModel):
+    """管理员视角的用户对象（含 ``updated_at``；绝不含 ``password_hash``）。"""
+
+    id: str
+    username: str
+    display_name: str | None
+    role: UserRole
+    created_at: DateTimeUTC
+    updated_at: DateTimeUTC
+
+
+class AdminUserListOut(_StrictModel):
+    """管理员列出用户（``id`` 升序；``total`` 为全部用户数，不受 limit/offset 影响）。"""
+
+    items: list[AdminUserOut]
+    total: int = Field(ge=0)
+
+
+class AdminUserRoleUpdate(_StrictModel):
+    """管理员修改用户角色（仅 ``role``；只允许 ``admin``/``member``）。"""
+
+    role: UserRole
+
+
 __all__ = [
     "DISPLAY_NAME_MAX_LENGTH",
     "USERNAME_MAX_LENGTH",
     "USERNAME_MIN_LENGTH",
     "USERNAME_PATTERN",
+    "AdminUserListOut",
+    "AdminUserOut",
+    "AdminUserRoleUpdate",
     "DisplayName",
     "LoginRequest",
     "RegisterPassword",

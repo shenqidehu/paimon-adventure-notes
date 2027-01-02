@@ -497,7 +497,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
         let demo_btn = widgets::button(
             ui,
             c.rect(130.0, top + 268.0, 116.0, 34.0),
-            "改用演示回答",
+            "改用示例回答",
             ButtonKind::Ghost,
             st.reduce_motion,
             true,
@@ -519,7 +519,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
         widgets::paragraph(
             p,
             c.rect(26.0, top + 316.0, 336.0, 40.0),
-            "可重试、改用演示回答，或点右上角改接口地址 / 模型 / 密钥。",
+            "可重试、改用示例回答，或点右上角改接口地址 / 模型 / 密钥。",
             c.px(9.2),
             DIM,
             c.px(14.0),
@@ -555,13 +555,13 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
                 st.paimon_failed = false;
                 st.answer_anim.snap(0.0);
                 st.answer_anim.set_target(1.0);
-                st.toast.show("已重试（演示）· 未配置真实 AI 接口");
+                st.toast.show("已重试 · 未配置 AI 接口");
             }
             text(
                 p,
                 c.pt(134.0, top + 253.0),
                 Align2::LEFT_CENTER,
-                "演示失败态 · 点右上角配置真实接口",
+                "请求失败 · 点右上角配置接口",
                 c.px(9.2),
                 DIM,
             );
@@ -586,7 +586,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
             widgets::paragraph(
                 p,
                 c.rect(26.0, top + 232.0, 336.0, 96.0),
-                "未配置真实 AI 接口，也未启用演示回答。点右上角或下方「去配置」填写本地/云端 OpenAI 兼容接口（仅内存保存、不预置密钥）；知识总结卡与个人笔记不受影响。",
+                "未配置 AI 接口，示例回答也已关闭。点右上角或下方「去配置」填写本地/云端 OpenAI 兼容接口（仅内存保存、不预置密钥）；知识总结卡与个人笔记不受影响。",
                 c.px(11.0),
                 MUTED,
                 c.px(18.0),
@@ -607,7 +607,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
             widgets::pill(
                 p,
                 c.rect(26.0, top + 186.0, 60.0, 20.0),
-                "演示回答",
+                "示例回答",
                 WARN,
                 with_alpha(WARN, 24),
                 Some(with_alpha(WARN, 110)),
@@ -617,7 +617,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
                 p,
                 c.pt(94.0, top + 196.0),
                 Align2::LEFT_CENTER,
-                "未配置真实 AI 接口 · 自编演示数据",
+                "未配置 AI 接口 · 示例回答",
                 c.px(9.6),
                 MUTED,
             );
@@ -633,7 +633,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
             widgets::paragraph(
                 p,
                 c.rect(26.0, top + 306.0, 336.0, 60.0),
-                "演示依据：自编示例。点右上角配置本地/云端 OpenAI 兼容接口后，这里显示真实回复。",
+                "示例依据：本机示例数据。点右上角配置本地/云端 OpenAI 兼容接口后，这里显示真实回复。",
                 c.px(9.2),
                 DIM,
                 c.px(14.5),
@@ -746,7 +746,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
         );
         if resp.clicked() {
             st.toast
-                .show(format!("{} · 演示（写入个人笔记草稿）", action));
+                .show(format!("{} · 示例（写入个人笔记草稿）", action));
         }
         ax += w + 6.0;
     }
@@ -766,7 +766,7 @@ fn draw_chat_area(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, top: 
             p,
             c.pt(195.0, top + 430.0),
             Align2::CENTER_CENTER,
-            "未配置真实 AI 接口 · 当前为自编演示回答",
+            "未配置 AI 接口 · 当前为示例回答",
             c.px(8.8),
             DIM,
         );

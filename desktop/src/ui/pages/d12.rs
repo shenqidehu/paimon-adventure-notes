@@ -16,10 +16,24 @@ use crate::ui::views;
 
 const LEFT_W: f32 = 440.0;
 const RIGHT_X: f32 = INNER_X0 + LEFT_W + 14.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const TOP_Y: f32 = 118.0;
 const LIST_H: f32 = 480.0;
 const ROW_H: f32 = 46.0;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 730）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 主内容底部（1440×900 时 806，状态行上沿再留 46）。
+fn content_bottom(c: &Canvas) -> f32 {
+    c.bottom() - 46.0
+}
+
+/// 列表高度：随画布高延伸（1440×900 时 480）。
+fn list_h(c: &Canvas) -> f32 {
+    LIST_H + (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
 
 fn status_color(s: &str) -> Color32 {
     match s {
@@ -80,6 +94,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     if st.questions_admin.duplicate {
         draw_duplicate_modal(ui, c, st);
     }
+    if st.questions_admin.new_open {
+        draw_new_question_modal(ui, c, st);
+    }
 }
 
 fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, total: usize, real: bool) {
@@ -132,14 +149,14 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, total: usize, real: 
     // 右上：统计 + 刷新 + 置灰的新建 / 导入
     text(
         &p,
-        c.pt(1130.0, y),
+        c.pt(c.inner_x1() - 290.0, y),
         Align2::RIGHT_CENTER,
         format!(
             "共 {total} 题 · {}",
             if real {
                 "真实 · GET /questions"
             } else {
-                "演示数据"
+                "离线示例"
             }
         ),
         c.px(10.5),
@@ -148,7 +165,7 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, total: usize, real: 
     if kit::btn(
         ui,
         c,
-        1420.0 - 76.0,
+        c.inner_x1() - 76.0,
         y - 14.0,
         76.0,
         28.0,
@@ -162,7 +179,7 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, total: usize, real: 
     if kit::btn(
         ui,
         c,
-        1420.0 - 76.0 - 8.0 - 92.0,
+        c.inner_x1() - 76.0 - 8.0 - 92.0,
         y - 14.0,
         92.0,
         28.0,
@@ -176,22 +193,22 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, total: usize, real: 
     if kit::btn(
         ui,
         c,
-        1420.0 - 76.0 - 8.0 - 92.0 - 8.0 - 92.0,
+        c.inner_x1() - 76.0 - 8.0 - 92.0 - 8.0 - 92.0,
         y - 14.0,
         92.0,
         28.0,
         "新建题目",
         ButtonKind::Primary,
         reduce,
-        false,
+        !st.questions_admin.list.busy,
     ) {
-        // 置灰：不响应
+        st.open_new_question();
     }
     text(
         &p,
         c.pt(INNER_X0, 104.0),
         Align2::LEFT_CENTER,
-        "新建 / 编辑题目表单本轮未接（POST /questions、PATCH /questions/{id} 已在服务端实现）；导入题目走「数据上传 / 导入」。",
+        "支持新建、编辑（题干 / 答案 / 解析 / 题型 / 难度 / 知识点）与删除；批量导入题目请使用本机命令行导入工具。",
         c.px(9.5),
         DIM,
     );
@@ -207,7 +224,7 @@ fn draw_list(
     all: &[views::QuestionView],
 ) {
     let p = ui.painter().clone();
-    kit::panel_dense(&p, c.rect(INNER_X0, TOP_Y, LEFT_W, LIST_H), 15.0);
+    kit::panel_dense(&p, c.rect(INNER_X0, TOP_Y, LEFT_W, list_h(c)), 15.0);
     let x = INNER_X0 + 12.0;
     kit::section(
         &p,
@@ -263,7 +280,7 @@ fn draw_list(
         with_alpha(LINE, 170),
     );
     let y0 = ty + 14.0;
-    let max_rows = ((LIST_H - 70.0) / ROW_H).floor() as usize;
+    let max_rows = ((list_h(c) - 70.0) / ROW_H).floor() as usize;
     if filtered.is_empty() {
         widgets::paragraph(
             &p,
@@ -371,7 +388,7 @@ fn draw_list(
     }
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 24.0),
+        c.pt(x, TOP_Y + list_h(c) - 24.0),
         Align2::LEFT_CENTER,
         format!(
             "第 1 页 · 显示 {}/{} 条 · content_hash 由服务端计算、客户端只读",
@@ -385,8 +402,8 @@ fn draw_list(
 
 fn draw_rules_card(ui: &mut Ui, c: &Canvas) {
     let p = ui.painter().clone();
-    let y = TOP_Y + LIST_H + 12.0;
-    let h = 806.0 - y;
+    let y = TOP_Y + list_h(c) + 12.0;
+    let h = content_bottom(c) - y;
     kit::panel_dense(&p, c.rect(INNER_X0, y, LEFT_W, h), 15.0);
     let x = INNER_X0 + 14.0;
     kit::section(
@@ -447,7 +464,11 @@ fn draw_detail(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, RIGHT_W, 806.0 - TOP_Y), 15.0);
+    kit::panel_dense(
+        &p,
+        c.rect(RIGHT_X, TOP_Y, right_w(c), content_bottom(c) - TOP_Y),
+        15.0,
+    );
     let Some(q) = cur else {
         text(
             &p,
@@ -459,10 +480,14 @@ fn draw_detail(
         );
         return;
     };
+    if st.questions_admin.editing {
+        draw_question_edit_form(ui, c, st, q);
+        return;
+    }
     let x = RIGHT_X + 14.0;
     let lw = 404.0;
     let rx = x + lw + 14.0;
-    let rw = RIGHT_W - 28.0 - lw - 14.0;
+    let rw = right_w(c) - 28.0 - lw - 14.0;
     let top = TOP_Y;
     // 标题行
     widgets::text_mono(
@@ -512,25 +537,25 @@ fn draw_detail(
             9.5,
         );
     }
-    // 右上：删除（真实可点 / 演示提示）+ 置灰的保存修改
+    // 右上：编辑 + 删除
     if kit::btn(
         ui,
         c,
-        RIGHT_X + RIGHT_W - 14.0 - 110.0,
+        RIGHT_X + right_w(c) - 14.0 - 110.0,
         top + 12.0,
         110.0,
         28.0,
-        "保存修改（未接）",
-        ButtonKind::Primary,
+        "编辑",
+        ButtonKind::Ghost,
         reduce,
-        false,
+        !st.questions_admin.list.busy,
     ) {
-        // 置灰：本轮未接编辑
+        st.start_question_edit();
     }
     if kit::btn(
         ui,
         c,
-        RIGHT_X + RIGHT_W - 14.0 - 110.0 - 8.0 - 54.0,
+        RIGHT_X + right_w(c) - 14.0 - 110.0 - 8.0 - 54.0,
         top + 12.0,
         54.0,
         28.0,
@@ -554,7 +579,7 @@ fn draw_detail(
             if real {
                 "真实 · GET /questions/{id}"
             } else {
-                "演示数据 · 自编示例"
+                "离线示例数据"
             }
         ),
         c.px(9.5),
@@ -564,7 +589,7 @@ fn draw_detail(
         &p,
         c,
         x,
-        RIGHT_X + RIGHT_W - 14.0,
+        RIGHT_X + right_w(c) - 14.0,
         top + 62.0,
         with_alpha(LINE, 170),
     );
@@ -1028,7 +1053,7 @@ fn draw_detail(
     );
     ry += ah + 10.0;
     // 状态与留痕卡
-    let sh = 806.0 - ry - 12.0;
+    let sh = content_bottom(c) - ry - 12.0;
     kit::outline(
         &p,
         c.rect(rx, ry, rw, sh.max(64.0)),
@@ -1069,8 +1094,8 @@ fn draw_duplicate_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     );
     let w = 620.0;
     let h = 330.0;
-    let x = (1440.0 - w) * 0.5;
-    let y = (900.0 - h) * 0.5;
+    let x = (c.vw - w) * 0.5;
+    let y = (c.vh - h) * 0.5;
     widgets::card(
         &p,
         c.rect(x, y, w, h),
@@ -1187,7 +1212,7 @@ fn draw_duplicate_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         &p,
         c.pt(bx, y + h - 54.0),
         Align2::LEFT_CENTER,
-        "演示弹窗：新建 / 编辑题目表单本轮桌面端未接，此弹窗按效果图展示 409 口径，未调用写接口。",
+        "内容重复 409 QUESTION_DUPLICATE：与已有题目内容重复（服务端 details.existing_id 给出已有题目，content_hash 由服务端权威计算）；修改题干 / 答案后重试。",
         c.px(9.0),
         DIM,
     );
@@ -1208,7 +1233,7 @@ fn draw_duplicate_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     ) {
         st.questions_admin.duplicate = false;
         st.select_question(0);
-        st.toast.show("已选中 q_demo01（演示）");
+        st.toast.show("已选中 q_demo01");
     }
     let g2 = "对比差异";
     if kit::btn(
@@ -1223,7 +1248,8 @@ fn draw_duplicate_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         reduce,
         true,
     ) {
-        st.toast.show("差异对比本轮未接（演示）");
+        st.toast
+            .show("差异对比暂不支持：请对照已有题目内容检查重复字段");
     }
     let g1 = "返回修改";
     if kit::btn(
@@ -1239,5 +1265,449 @@ fn draw_duplicate_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         true,
     ) {
         st.questions_admin.duplicate = false;
+    }
+}
+
+fn draw_question_edit_form(
+    ui: &mut Ui,
+    c: &Canvas,
+    st: &mut DesktopState,
+    q: &views::QuestionView,
+) {
+    let p = ui.painter().clone();
+    let reduce = st.reduce_motion;
+    let x = RIGHT_X + 14.0;
+    let w = right_w(c) - 28.0;
+    let top = TOP_Y;
+    kit::text_bold(
+        &p,
+        c.pt(x, top + 26.0),
+        Align2::LEFT_CENTER,
+        format!("编辑题目 · {}", crate::ui::remote::clip_chars(&q.id, 24)),
+        c.px(15.0),
+        INK,
+    );
+    text(
+        &p,
+        c.pt(x + w, top + 26.0),
+        Align2::RIGHT_CENTER,
+        format!("当前版本 v{} · 保存后版本 +1", q.version),
+        c.px(9.5),
+        DIM,
+    );
+    kit::hline(&p, c, x, x + w, top + 42.0, with_alpha(LINE, 170));
+    let mut y = top + 60.0;
+    text(
+        &p,
+        c.pt(x, y),
+        Align2::LEFT_CENTER,
+        "题干 stem.text *（stem.latex / figure_refs 原样带回）",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_area(
+        ui,
+        c,
+        x,
+        y + 12.0,
+        w,
+        96.0,
+        &mut st.questions_admin.edit_stem,
+        "题干（必填）",
+        11.5,
+        true,
+        4000,
+    );
+    y += 120.0;
+    text(
+        &p,
+        c.pt(x, y),
+        Align2::LEFT_CENTER,
+        "答案 answer *",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_field(
+        ui,
+        c,
+        x,
+        y + 12.0,
+        w,
+        32.0,
+        &mut st.questions_admin.edit_answer,
+        "答案（必填）",
+        11.5,
+        true,
+    );
+    y += 56.0;
+    text(
+        &p,
+        c.pt(x, y),
+        Align2::LEFT_CENTER,
+        "解析（每行一步）",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_area(
+        ui,
+        c,
+        x,
+        y + 12.0,
+        w,
+        120.0,
+        &mut st.questions_admin.edit_analysis,
+        "每行一步解析（可空）",
+        11.0,
+        true,
+        4000,
+    );
+    y += 146.0;
+    text(
+        &p,
+        c.pt(x, y + 13.0),
+        Align2::LEFT_CENTER,
+        "题型",
+        c.px(9.5),
+        DIM,
+    );
+    let mut cx = x + 44.0;
+    for (key, label) in [
+        ("choice", "选择"),
+        ("fill_blank", "填空"),
+        ("solution", "解答"),
+        ("experiment", "实验"),
+    ] {
+        let cw = kit::pill_w(label, 9.5).max(46.0);
+        if kit::chip_btn(
+            ui,
+            c,
+            cx,
+            y,
+            cw,
+            26.0,
+            label,
+            st.questions_admin.edit_form == key,
+            reduce,
+        ) {
+            st.questions_admin.edit_form = key.to_owned();
+        }
+        cx += cw + 5.0;
+    }
+    y += 36.0;
+    text(
+        &p,
+        c.pt(x, y + 13.0),
+        Align2::LEFT_CENTER,
+        "难度",
+        c.px(9.5),
+        DIM,
+    );
+    let mut cx = x + 44.0;
+    for (key, label) in [
+        ("basic", "基础"),
+        ("medium", "中档"),
+        ("gaokao_final", "高考压轴"),
+        ("qiangji_reference", "强基参考"),
+        ("extension", "拓展"),
+    ] {
+        let cw = kit::pill_w(label, 9.5).max(46.0);
+        if kit::chip_btn(
+            ui,
+            c,
+            cx,
+            y,
+            cw,
+            26.0,
+            label,
+            st.questions_admin.edit_difficulty == key,
+            reduce,
+        ) {
+            st.questions_admin.edit_difficulty = key.to_owned();
+        }
+        cx += cw + 5.0;
+    }
+    y += 40.0;
+    text(
+        &p,
+        c.pt(x, y),
+        Align2::LEFT_CENTER,
+        "知识点（逗号 / 顿号分隔）",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_field(
+        ui,
+        c,
+        x,
+        y + 12.0,
+        w,
+        32.0,
+        &mut st.questions_admin.edit_knowledge,
+        "如：动量守恒、机械能守恒",
+        11.5,
+        true,
+    );
+    y += 62.0;
+    if kit::btn(
+        ui,
+        c,
+        x,
+        y,
+        120.0,
+        32.0,
+        "保存修改",
+        ButtonKind::Primary,
+        reduce,
+        !st.questions_admin.list.busy,
+    ) {
+        st.save_question_edit();
+    }
+    if kit::btn(
+        ui,
+        c,
+        x + 130.0,
+        y,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.cancel_question_edit();
+    }
+    text(
+        &p,
+        c.pt(x, y + 52.0),
+        Align2::LEFT_CENTER,
+        "保存修改走 PATCH /questions/{id}：只提交可编辑字段；状态与 content_hash 由服务端维护（不可提交）。",
+        c.px(9.0),
+        DIM,
+    );
+}
+
+fn draw_new_question_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        740.0,
+        740.0,
+        "新建题目",
+        "POST /questions · 新题目为草稿（v1，content_hash 由服务端计算）；创建后可继续提交把关台",
+    );
+    let p = ui.painter().clone();
+    let ix = x + 22.0;
+    let iw = 740.0 - 44.0;
+    let mut yy = y + 74.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "学科",
+        &[("physics", "物理"), ("math", "数学")],
+        &st.questions_admin.new_subject,
+        reduce,
+    ) {
+        st.questions_admin.new_subject = v;
+    }
+    yy += 34.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "题型",
+        &[
+            ("choice", "选择"),
+            ("fill_blank", "填空"),
+            ("solution", "解答"),
+            ("experiment", "实验"),
+        ],
+        &st.questions_admin.new_form,
+        reduce,
+    ) {
+        st.questions_admin.new_form = v;
+    }
+    yy += 34.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "难度",
+        &[
+            ("basic", "基础"),
+            ("medium", "中档"),
+            ("gaokao_final", "高考压轴"),
+            ("qiangji_reference", "强基参考"),
+            ("extension", "拓展"),
+        ],
+        &st.questions_admin.new_difficulty,
+        reduce,
+    ) {
+        st.questions_admin.new_difficulty = v;
+    }
+    yy += 36.0;
+    text(
+        &p,
+        c.pt(ix, yy),
+        Align2::LEFT_CENTER,
+        "题干 stem.text *",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_area(
+        ui,
+        c,
+        ix,
+        yy + 12.0,
+        iw,
+        110.0,
+        &mut st.questions_admin.new_stem,
+        "题干（必填）",
+        11.5,
+        true,
+        4000,
+    );
+    yy += 134.0;
+    text(
+        &p,
+        c.pt(ix, yy),
+        Align2::LEFT_CENTER,
+        "答案 answer *",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_field(
+        ui,
+        c,
+        ix,
+        yy + 12.0,
+        iw,
+        32.0,
+        &mut st.questions_admin.new_answer,
+        "答案（必填）",
+        11.5,
+        true,
+    );
+    yy += 56.0;
+    text(
+        &p,
+        c.pt(ix, yy),
+        Align2::LEFT_CENTER,
+        "解析（每行一步，可空）",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_area(
+        ui,
+        c,
+        ix,
+        yy + 12.0,
+        iw,
+        100.0,
+        &mut st.questions_admin.new_analysis,
+        "每行一步解析",
+        11.0,
+        true,
+        4000,
+    );
+    yy += 124.0;
+    text(
+        &p,
+        c.pt(ix, yy),
+        Align2::LEFT_CENTER,
+        "知识点（逗号 / 顿号分隔，可空）",
+        c.px(9.5),
+        DIM,
+    );
+    let _ = kit::text_field(
+        ui,
+        c,
+        ix,
+        yy + 12.0,
+        iw,
+        32.0,
+        &mut st.questions_admin.new_knowledge,
+        "如：动量守恒、机械能守恒",
+        11.5,
+        true,
+    );
+    yy += 58.0;
+    text(
+        &p,
+        c.pt(ix, yy + 4.0),
+        Align2::LEFT_CENTER,
+        "题干 / 答案与已有题目内容重复时服务端返回 409 QUESTION_DUPLICATE；草稿不会进入总库。",
+        c.px(9.0),
+        DIM,
+    );
+    let by = y + 740.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        120.0,
+        32.0,
+        "创建题目",
+        ButtonKind::Primary,
+        reduce,
+        !st.questions_admin.list.busy,
+    ) {
+        st.create_question();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 130.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.questions_admin.new_open = false;
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 730.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 890.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn panels_extend_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((list_h(&base) - 480.0).abs() < 1e-3);
+        assert!((content_bottom(&base) - 806.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((list_h(&tall) - 660.0).abs() < 1e-3);
+        assert!((content_bottom(&tall) - 986.0).abs() < 1e-3);
     }
 }

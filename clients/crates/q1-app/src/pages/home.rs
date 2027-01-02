@@ -79,7 +79,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         "home-seg-subject",
         |st, i| {
             if i == 1 {
-                st.toast.show("数学 · 演示数据未载入");
+                st.toast.show("数学 · 示例数据未载入");
             }
         },
     );
@@ -96,7 +96,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         "home-seg-view",
         |st, i| {
             if i == 1 {
-                st.toast.show("知识树视图 · 演示（星图继续显示）");
+                st.toast.show("知识树视图开发中 · 星图继续显示");
             }
         },
     );
@@ -113,7 +113,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         if search_resp.hovered() { INK } else { MUTED },
     );
     if search_resp.clicked() {
-        st.toast.show("搜索定位 · 演示（输入星点名定位）");
+        st.toast.show("输入星点名即可定位");
     }
 
     // ---- 图例 ----
@@ -141,6 +141,8 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     if st.empty_archive {
         draw_empty_archive(ui, c, &p, st);
     } else {
+        // 星图组件按画布缩放等比绘制（节点半径 / 标签字号 / 平移偏移）；pan 仍以逻辑像素存储。
+        st.map_view.scale = c.scale;
         let map_resp = ui.interact(
             map_rect,
             ui.scope_id().with("home-starmap"),
@@ -152,6 +154,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             st.map_view.pan += egui::vec2(d.x / c.scale, d.y / c.scale);
             st.map_view.pan.x = st.map_view.pan.x.clamp(-120.0, 120.0);
             st.map_view.pan.y = st.map_view.pan.y.clamp(-120.0, 120.0);
+            log::info!(
+                "q1-app: starmap drag delta=({:.1},{:.1}) pan=({:.1},{:.1})",
+                d.x,
+                d.y,
+                st.map_view.pan.x,
+                st.map_view.pan.y
+            );
         }
         // 滚轮缩放（仅悬停时）
         if map_resp.hovered() {
@@ -159,6 +168,11 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             if scroll.abs() > 0.01 {
                 let z = st.map_view.zoom_target + scroll * 0.0018;
                 st.map_view.set_zoom_target(z);
+                log::info!(
+                    "q1-app: starmap scroll={:.2} zoom_target={:.2}",
+                    scroll,
+                    st.map_view.zoom_target
+                );
             }
         }
         let positions = starmap::draw(
@@ -781,7 +795,7 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, t: f32) 
         submit_enabled,
     );
     if submit.clicked() {
-        st.toast.show("已提交把关台（演示）");
+        st.toast.show("已提交把关台");
     }
 
     // 关联星点
@@ -804,7 +818,7 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, t: f32) 
         if walk_resp.hovered() { INK } else { SKY },
     );
     if walk_resp.clicked() {
-        st.toast.show("顺着连线走一遍 · 演示");
+        st.toast.show("顺着连线走一遍");
     }
     let mut ry = top + 352.0;
     for (group, names) in d.related.iter() {

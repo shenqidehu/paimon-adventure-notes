@@ -94,12 +94,12 @@ pub fn draw_starcard(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         (1.0 - f * 2.0).clamp(0.0, 1.0)
     };
 
-    // ---- 组名行：动量守恒 · 星卡组（自编演示）+ 正面 / 背面胶囊 ----
+    // ---- 组名行：动量守恒 · 星卡组 + 正面 / 背面胶囊 ----
     text(
         &p,
         c.pt(20.0, 112.0),
         Align2::LEFT_CENTER,
-        format!("{} · 自编演示", demo::STAR_GROUP),
+        demo::STAR_GROUP,
         c.px(12.5),
         INK2,
     );
@@ -389,9 +389,9 @@ fn draw_done(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         MUTED,
     );
     let note = if pending == 0 {
-        "全部记住 · 本组完成（自编演示卡组 · 仅本机内存）"
+        "全部记住 · 本组完成"
     } else {
-        "待记的卡可下一轮再翻（自编演示卡组 · 仅本机内存）"
+        "待记的卡可下一轮再翻"
     };
     pages::para_centered(&p, c, 195.0, 470.0, 310.0, note, 11.5, DIM, 18.0);
     let dot = c.pt(CARD_X + CARD_W - 16.0, CARD_Y + CARD_H - 16.0);

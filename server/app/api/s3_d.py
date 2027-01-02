@@ -1121,8 +1121,13 @@ def update_new_question_type(
 ) -> NewQuestionTypeOut:
     """部分更新新题型（200）：需 Bearer 登录；只有显式提供的字段被替换。
 
-    错误顺序：先查存在性（404 ``NEW_QUESTION_TYPE_NOT_FOUND``）→ 空更新（400
-    ``EMPTY_UPDATE``）→ 在单个写事务内重新读取当前行并检查状态（仅 ``draft``/``rejected``
+    仅创建者本人（``created_by``）或管理员可改：其他已登录用户 → 403 ``FORBIDDEN``
+    （不泄露草稿/驳回条目的存在性细节以外的信息；与详情可见性口径一致：创建者与管理员
+    可见非公开状态，其他登录用户仅见公开状态——对公开状态条目同样不可改）。
+
+    错误顺序：先查存在性（404 ``NEW_QUESTION_TYPE_NOT_FOUND``）→ 所有权（403
+    ``FORBIDDEN``）→ 空更新（400 ``EMPTY_UPDATE``）→ 在单个写事务内重新读取当前行并
+    检查状态（仅 ``draft``/``rejected``
     可改；其余 → 409 ``CONTENT_NOT_EDITABLE``，``details={"target_type":
     "new_question_type", "status": status}``）→ 合并 patch、校验引用 → ``version+1``、
     刷新 ``updated_at``、写审计 ``action="update_new_question_type"`` 并回读。显式 null 仅
@@ -1132,10 +1137,13 @@ def update_new_question_type(
     existing = repo.get_new_question_type(db, nqt_id)
     if existing is None:
         raise NotFoundError("NEW_QUESTION_TYPE_NOT_FOUND", _NEW_QUESTION_TYPE_NOT_FOUND_MESSAGE)
+    actor_id = _uid(user)
+    if str(existing.get("created_by")) != actor_id and user.get("role") != "admin":
+        raise ForbiddenError("FORBIDDEN", "Only the creator or an administrator can modify it")
     if not body.model_fields_set:
         raise _empty_update()
     patch: dict[str, object] = body.model_dump(mode="json", exclude_unset=True)
-    updated = repo.update_new_question_type(db, nqt_id, patch, _uid(user))
+    updated = repo.update_new_question_type(db, nqt_id, patch, actor_id)
     if updated is None:  # pragma: no cover - 事务内再次确认存在性；并发删除兜底
         raise NotFoundError("NEW_QUESTION_TYPE_NOT_FOUND", _NEW_QUESTION_TYPE_NOT_FOUND_MESSAGE)
     return _nqt_out(updated)

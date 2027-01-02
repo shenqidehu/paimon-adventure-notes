@@ -173,7 +173,7 @@ fn list_footer(
     total: usize,
 ) {
     let left = if demo_mode {
-        format!("共 {total} 张 · 演示数据（自编）")
+        format!("共 {total} 张")
     } else {
         format!("共 {total} 张 · 总库只读 · 新建/编辑在电脑端")
     };
@@ -891,8 +891,7 @@ fn draw_featured(
         st.library_open(qt.id.clone());
     }
     if add.clicked() {
-        st.toast
-            .show("加入选题单 · 概念扩展（选题单编辑在电脑端卷轴工坊）");
+        st.library_add_to_sheet(&qt.typical_question_ids, &qt.name);
     }
     h + 10.0
 }
@@ -1100,8 +1099,7 @@ fn draw_detail(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         true,
     );
     if add.clicked() {
-        st.toast
-            .show("加入选题单 · 概念扩展（选题单编辑在电脑端卷轴工坊）");
+        st.library_add_to_sheet(&qt.typical_question_ids, &qt.name);
     }
     if notes.clicked() {
         st.goto(Screen::Notes);
@@ -1114,7 +1112,7 @@ fn draw_detail(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         &p,
         c.pt(374.0, 811.0),
         Align2::RIGHT_CENTER,
-        "组卷 · 概念扩展 ｜ 关联展示为本地概念扩展",
+        "典型题可直接加入选题单",
         c.px(8.8),
         DIM,
     );
@@ -1484,7 +1482,7 @@ fn draw_detail_content(
     // ---- ⑦ 我的关联（本地概念扩展） ----
     let echo_n = related_echo_count(st, qt);
     let rel_line = format!("回响中 {echo_n} 题 · 掌握度 — · 我的笔记 —");
-    let rel_note = "本地关联 · 概念扩展：服务端未提供题型卡与个人回响 / 笔记 / 掌握度的关联；掌握度与笔记数暂无数据。";
+    let rel_note = "个人关联：按回响条目与题型卡典型题匹配统计；掌握度与笔记数暂无数据。";
     let bh = 17.0 + 3.0 + text_h(p, c, rel_note, 9.5, 15.0, iw) + 18.0;
     let ch = 24.0 + bh + 8.0;
     widgets::card(
@@ -1510,7 +1508,7 @@ fn draw_detail_content(
         c.px(11.0),
         INK2,
     );
-    let lab = "个人数据 · 概念扩展";
+    let lab = "个人数据";
     let lw = crate::pages::pill_w(lab, 8.5, 14.0);
     widgets::pill(
         p,

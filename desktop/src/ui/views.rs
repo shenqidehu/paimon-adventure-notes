@@ -601,6 +601,8 @@ pub struct QuestionView {
     pub stem_text: String,
     /// 题干 LaTeX。
     pub stem_latex: Vec<String>,
+    /// 题干图形引用（`stem.figure_refs`）。
+    pub stem_figure_refs: Vec<String>,
     /// 选项。
     pub options: Vec<(String, String)>,
     /// 答案。
@@ -703,6 +705,14 @@ pub fn parse_question(v: &Value) -> Option<QuestionView> {
         ownership: s_of(v, "ownership"),
         stem_text: sub_str(v, &["stem", "text"]),
         stem_latex: get(v, &["stem", "latex"])
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|x| x.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        stem_figure_refs: get(v, &["stem", "figure_refs"])
             .and_then(Value::as_array)
             .map(|arr| {
                 arr.iter()
@@ -1290,6 +1300,147 @@ pub fn mmss(sec: f32) -> String {
     format!("{:02}:{:02}", s / 60, s % 60)
 }
 
+// ---------------------------------------------------------------------------
+// D-14 账号管理（admin users）
+// ---------------------------------------------------------------------------
+
+/// 账号列表里的一行（`GET /api/v1/admin/users` 的 item）。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AdminUserView {
+    /// 用户 ID。
+    pub id: String,
+    /// 登录名。
+    pub username: String,
+    /// 显示名（可空）。
+    pub display_name: String,
+    /// 角色（admin / member）。
+    pub role: String,
+    /// 创建时间。
+    pub created_at: String,
+    /// 更新时间。
+    pub updated_at: String,
+}
+
+impl AdminUserView {
+    /// 列表里展示的名字：优先显示名，其次登录名。
+    pub fn label(&self) -> String {
+        if self.display_name.trim().is_empty() {
+            self.username.clone()
+        } else {
+            self.display_name.clone()
+        }
+    }
+}
+
+/// 解析一个账号；缺 `id` 返回 None（`username` 缺失时回退到 `id`）。
+pub fn parse_admin_user(v: &Value) -> Option<AdminUserView> {
+    let id = s_of(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    let username = s_of(v, "username");
+    Some(AdminUserView {
+        username: if username.is_empty() {
+            id.clone()
+        } else {
+            username
+        },
+        id,
+        display_name: s_of(v, "display_name"),
+        role: s_of(v, "role"),
+        created_at: s_of(v, "created_at"),
+        updated_at: s_of(v, "updated_at"),
+    })
+}
+
+/// 解析 `{"items": [...], "total": N}`；缺 `total` 时取 `items.len()`。
+#[allow(dead_code)]
+pub fn parse_admin_users(v: &Value) -> (Vec<AdminUserView>, u32) {
+    let items: Vec<AdminUserView> = v
+        .get("items")
+        .and_then(Value::as_array)
+        .map(|arr| arr.iter().filter_map(parse_admin_user).collect())
+        .unwrap_or_default();
+    let total = v
+        .get("total")
+        .and_then(Value::as_u64)
+        .map(|n| n.min(u32::MAX as u64) as u32)
+        .unwrap_or(items.len().min(u32::MAX as usize) as u32);
+    (items, total)
+}
+
+// ---------------------------------------------------------------------------
+// D-17 打印预览（POST /print/preview 响应）
+// ---------------------------------------------------------------------------
+
+/// A4 预览结果视图（`PrintPreviewOut` 中客户端展示所需字段）。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PrintPreviewView {
+    /// 模板 ID。
+    pub template_id: String,
+    /// 目标（a4 / thermal_58）。
+    pub target: String,
+    /// 内容类型。
+    pub content_type: String,
+    /// 字节数。
+    pub byte_size: u64,
+    /// SHA-256。
+    pub sha256: String,
+    /// 渲染出的 HTML 原文（可能为空）。
+    pub html: String,
+    /// 从 HTML 提取的纯文本摘要（最多 160 字）。
+    pub text_preview: String,
+}
+
+/// 把 HTML 粗提取为纯文本摘要（去标签、压缩空白、截断）。
+pub fn html_to_text(html: &str, max_chars: usize) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                if !out.ends_with(' ') && !out.is_empty() {
+                    out.push(' ');
+                }
+            }
+            _ if !in_tag => {
+                if ch.is_whitespace() {
+                    if !out.ends_with(' ') && !out.is_empty() {
+                        out.push(' ');
+                    }
+                } else {
+                    out.push(ch);
+                }
+            }
+            _ => {}
+        }
+    }
+    let compact: String = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    let n = compact.chars().count();
+    if n <= max_chars {
+        return compact;
+    }
+    let mut clipped: String = compact.chars().take(max_chars).collect();
+    clipped.push('…');
+    clipped
+}
+
+/// 解析 `POST /print/preview` 响应（缺 `byte_size` 等字段容忍为空）。
+pub fn parse_print_preview(v: &Value) -> PrintPreviewView {
+    let html = s_of(v, "html");
+    PrintPreviewView {
+        template_id: s_of(v, "template_id"),
+        target: s_of(v, "target"),
+        content_type: s_of(v, "content_type"),
+        byte_size: num_of(v, "byte_size"),
+        sha256: s_of(v, "sha256"),
+        text_preview: html_to_text(&html, 160),
+        html,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1451,5 +1602,53 @@ mod tests {
         assert_eq!(answer_text(&json!([1, 2])), "[1,2]");
         assert_eq!(mmss(522.0), "08:42");
         assert_eq!(mmss(-3.0), "00:00");
+    }
+
+    #[test]
+    fn parse_admin_users_and_print_preview() {
+        let (users, total) = parse_admin_users(&json!({
+            "items": [
+                {"id": "u_1", "username": "demo_admin", "display_name": "阿星", "role": "admin",
+                 "created_at": "2027-01-01T00:00:00Z", "updated_at": "2027-01-01T00:00:00Z"},
+                {"id": "u_2", "username": "demo_member", "display_name": null, "role": "member"},
+                {"username": "no_id", "role": "member"}
+            ],
+            "total": 5
+        }));
+        assert_eq!(users.len(), 2, "缺 id 的项被跳过");
+        assert_eq!(total, 5);
+        assert_eq!(users[0].label(), "阿星");
+        assert_eq!(users[0].role, "admin");
+        assert_eq!(users[1].display_name, "");
+        assert_eq!(users[1].label(), "demo_member");
+        // 缺 total 回退到 items 数
+        let (items, total) = parse_admin_users(&json!({"items": [{"id": "u_9", "username": "x"}]}));
+        assert_eq!(items.len(), 1);
+        assert_eq!(total, 1);
+        let (empty, total0) = parse_admin_users(&json!({"items": []}));
+        assert!(empty.is_empty());
+        assert_eq!(total0, 0);
+        // A4 预览解析与 HTML 文本摘要
+        let pv = parse_print_preview(&json!({
+            "template_id": "a4_sheet", "target": "a4", "content_type": "text/html; charset=utf-8",
+            "byte_size": 2048, "sha256": "abcdef0123456789",
+            "html": "<html><body><h1>动量守恒 · 周末小卷</h1><p>1. 滑块 A 与弹簧相连</p></body></html>"
+        }));
+        assert_eq!(pv.template_id, "a4_sheet");
+        assert_eq!(pv.byte_size, 2048);
+        assert!(pv.text_preview.contains("动量守恒 · 周末小卷"));
+        assert!(pv.text_preview.contains("滑块 A"));
+        assert!(!pv.text_preview.contains('<'));
+        assert_eq!(html_to_text("<b>a</b>  <i>b</i>", 10), "a b");
+        assert_eq!(html_to_text("<p>1234567890</p>", 4), "1234…");
+        // 题目解析带 figure_refs，供 PATCH stem 原样带回
+        let q = parse_question(&json!({
+            "id": "q_1", "stem": {"text": "题干", "latex": ["v=at"], "figure_refs": ["fig_1", "fig_2"]}
+        }))
+        .unwrap();
+        assert_eq!(
+            q.stem_figure_refs,
+            vec!["fig_1".to_owned(), "fig_2".to_owned()]
+        );
     }
 }

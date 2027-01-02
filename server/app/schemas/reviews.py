@@ -138,20 +138,22 @@ class ReviewActionOut(_StrictModel):
 
 
 class AuditLogListOut(_StrictModel):
-    """审计记录列表（``id`` 升序游标分页）。"""
+    """审计记录列表（``id`` 升序游标分页）；``total`` 为过滤后的总条数。"""
 
     items: list[AuditLogOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 class PendingItemOut(_StrictModel):
     """待审列表中的一项（各可审核实体的精简视图）。
 
-    默认响应只含 5 个既有字段：``target_type``/``target_id``/``status``/``version``/
-    ``updated_at``。只有请求 ``GET /reviews/pending?include_meta=true`` 时才附带 S3 新增的
-    可选摘要字段 ``title``/``summary``（可能为 null，取决于实体内容是否可提取）；未请求时
-    这两个键不出现在 JSON 中（路由使用 ``response_model_exclude_unset=True``），因此既有
-    客户端与既有测试看到的响应结构完全不变。
+    始终返回 ``target_type``/``target_id``/``status``/``version``/``updated_at`` 与
+    ``submitted_by``（最近一次提交审核的用户 ID，无提交记录时为 null）/
+    ``submitted_by_name``（该用户的 ``display_name``，用户不存在或未设置时为 null）。
+    只有请求 ``GET /reviews/pending?include_meta=true`` 时才附带摘要字段
+    ``title``/``summary``（可能为 null，取决于实体内容是否可提取）；未请求时这两个键不出
+    现在 JSON 中（路由使用 ``response_model_exclude_unset=True``）。
     """
 
     target_type: ReviewTargetType
@@ -159,15 +161,21 @@ class PendingItemOut(_StrictModel):
     status: ReviewStatus
     version: int
     updated_at: DateTimeUTC
+    submitted_by: str | None = None
+    submitted_by_name: str | None = None
     title: str | None = None
     summary: str | None = None
 
 
 class PendingListOut(_StrictModel):
-    """待审列表（游标分页；合并查询时按 ``(target_type, target_id)`` 升序）。"""
+    """待审列表（游标分页；合并查询时按 ``(target_type, target_id)`` 升序）。
+
+    ``total`` 为满足条件（可选 ``target_type`` 过滤）的待审条目总数，不受分页影响。
+    """
 
     items: list[PendingItemOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 __all__ = [

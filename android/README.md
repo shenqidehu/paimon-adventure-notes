@@ -162,3 +162,55 @@ adb shell pidof com.q1.app                               # 进程存活检查
 
 - 写范围仅 `android/**`；不改根 `Cargo.toml`、`clients/**`、`desktop/**`、`docs/**`、`server/**`、`shared/**`；不 commit / 不 push；APK 与 `.so` 不入库（gitignore）；APK 内无真实教辅数据/密钥/私有素材（当前只有占位窗口）。
 - 相关：[AGENTS.md](../AGENTS.md)、[TASK-S3-01](../docs/plans/TASK-S3-01.md)（S3-01-B）、[STATUS](../docs/plans/STATUS.md)、[规范 07 品牌与发布](../docs/standards/07-brand-and-release.md)、[技术路线图 v1.2](../docs/architecture/tech-roadmap-v1.2.md)。
+
+## 8. 2027-01-01 自检自修：系统返回键 / 中文输入桥 / 本机数据目录
+
+> 以下为 v0.1 预览版实测问题（系统返回无效、无法输入中文）的修复记录；仍**无真机**（`adb devices` 空），真机步骤见 8.4。
+
+### 8.1 系统返回键（q1-app 状态机 + egui 键）
+
+- 根因：winit 0.30.13 `platform_impl/android/keycodes.rs` 把 `Keycode::Back` 映射为 `NamedKey::BrowserBack`；egui-winit 转成 `egui::Key::BrowserBack` 的 `Event::Key`，而 `q1-app` 未处理。
+- 修复：`clients/crates/q1-app/src/state.rs`
+  - `AppState::system_back() -> BackAction { Overlay, Page, Exit }`：先按顺序关闭浮层/面板/页内子视图（确认弹窗 → 首页星点抽屉 → 待审「看详情」浮层 → 行囊「更多入口」面板 → 题型卡详情 → 切题落图第 2 步 → 题型卡搜索栏），再按 `history: Vec<Screen>`（`goto` 入栈，上限 32）返回上一页；无历史时退回静态上级；首页时返回 `Exit`。
+  - `AppState::back()`（页面顶栏「‹」按钮）保持静态层级并同步裁剪历史栈。
+  - `clients/crates/q1-app/src/lib.rs` 的 `Q1App::ui`：`ctx.input(|i| i.key_pressed(Key::BrowserBack))` → 若 `ctx.egui_wants_keyboard_input()` 先 `surrender_focus` 收输入焦点（收键盘）；否则 `system_back()`，`Exit` 时 `ctx.send_viewport_cmd(egui::ViewportCommand::Close)`（egui-winit → `ViewportEvent::Close` → eframe 结束事件循环）。
+  - logcat（`log` facade 写入 `q1-android`）：`q1-app: back key → Page (screen=Library, history=1)`、`q1-app: back key → Exit (...)`。
+- 单测：`state::tests::system_back_closes_overlay_then_walks_history_then_exits`（浮层优先 / 历史栈 / 确认弹窗 / 抽屉 / 子视图 / 静态兜底 / Exit / 按钮与历史同步）。
+
+### 8.2 中文输入（JNI `EditText` 输入代理）
+
+- 根因：winit 0.30.13 Android 后端无 `WindowEvent::Ime`；NativeActivity 下输入法 `InputConnection.commitText` 没有进入 Rust/egui 的链路（android-activity 0.6.2 的 `text_input_state`/`set_text_input_state` 在 NativeActivity 是空实现，只有 GameActivity 才有）。
+- 修复：新增 `android/src/ime_bridge.rs`（Android 目标用 `jni` 0.22，与 android-activity 0.6.2 同一版本）：
+  - `install(app)`：`OnceLock<AndroidApp>`；`q1_app::platform::set_ime_pump(pump)`；`app.run_on_java_main_thread` 内 `attach_current_thread` 创建 `android.widget.EditText`（`setAlpha(0.0)`、`setBackgroundColor(0)`、`setFocusable(true)`、`setFocusableInTouchMode(true)`），`ViewGroup.LayoutParams(1, 1)` + `activity.addContentView(...)`，`new_global_ref(...).into_raw()` 保存全局引用。
+  - `pump(ctx)`（`Q1App::ui` 开头经 `q1_app::platform::pump_ime(ctx)` 每帧调用）：
+    - `ctx.output(|o| o.ime.is_some())` 为真（TextEdit 聚焦）时：首次聚焦或本帧有 `PointerButton(pressed)/Touch(Start)` → `run_on_java_main_thread` 里 `edit.requestFocus()` + `activity.getSystemService("input_method")` → `InputMethodManager.showSoftInput(edit, 0)`；
+    - 每帧 `attach_current_thread` 读 `edit.getText().toString()`，与上次文本比较（`q1_app::platform::text_delta_events`：公共前缀 → 旧后缀逐字 `Key::Backspace`、新后缀 `Event::Text`，`\n` → `Key::Enter`），`ctx.input_mut(|i| i.events.extend(events))` 注入本帧；
+    - 失焦（`ime` 变 None）：`run_on_java_main_thread` 里 `edit.setText("")` + `app.hide_soft_input(false)`，清空基线。
+  - 输入期间 `Q1App::ui` 末尾 `ctx.request_repaint_after(50ms)`（系统 IME 提交不会触发 winit 重绘，需要轮询）。
+  - 单测（host）：`q1_app::platform::tests`（追加 / 退格 / 输入法组词 "ni'hao"→"你好" / 换行→Enter / 前缀替换），以及 `delta_events_actually_edit_an_egui_text_edit`（用 `egui::Context::run_ui` 两帧：第一帧 `request_focus`，第二帧注入 `text_delta_events("", "动量守恒")`，断言 `TextEdit` 文本变为「动量守恒」；再追加 / 退格）。
+- 已知边界：输入法组词中的拼音串会先以普通文本注入 egui（无预编辑下划线），选词后以退格 + 新文本替换；不做 egui 字段 → EditText 的全文回写（纯增量）；退格按 Unicode 标量计（emoji 组合序列可能有偏差）；单行输入框回车以 `Key::Enter` 提交 / 失焦，多行输入框插入换行。
+- logcat：`q1-android: IME bridge ready (JNI EditText proxy created)`；失败：`q1-android: IME bridge init failed: ...` / `q1-android: showSoftInput failed: ...`。
+
+### 8.3 本机数据目录（星卡进度 / 行囊状态）
+
+- `android_main`：`app.internal_data_path().map(|p| p.join("q1"))` → `std::env::set_var("Q1_DATA_DIR", dir)`（eframe 启动前，启动期单线程）；logcat `q1-android: data dir = /data/user/0/com.q1.app/files/q1`。
+- `q1-app`：`AppState::new()` 从 `Q1_DATA_DIR`（其次 `Q1_HOME`）读写 `starcard_progress.json`（`index`/`marks[8]`/`done`/`elapsed`）与 `bag_state.json`（`retest`/`entries_open`）；原子写（临时文件 + rename），任何 IO / 解析失败静默降级为内存态；`goto(StarCard)` 不再重置进度（「再来一组」才重置并写盘）；`bag_take_retest` / `bag_toggle_entries` 写盘。单测：`starcard_progress_persists_and_restores_from_data_dir`、`bag_state_persists_retest_and_entries_panel`。
+
+### 8.4 真机验证步骤（待有设备时执行；本轮 `adb devices` 为空，未实测）
+
+```bash
+adb install -r android/build/q1-android-0.1.0-preview.20270101-release.apk
+adb logcat -c
+adb logcat -s q1-android
+adb shell am start -n com.q1.app/android.app.NativeActivity
+```
+
+1. 启动后 logcat 应出现 `q1-android: data dir = .../files/q1` 与 `q1-android: IME bridge ready (JNI EditText proxy created)`；无 `IME bridge init failed`。
+2. 返回键（手势返回 / 三键导航返回）：
+   - 首页点星点打开抽屉 → 返回：先关抽屉；再返回：退出应用（`q1-app: back key → Exit`）。
+   - 底部导航进「万卷库」→ 打开一张题型卡详情 → 返回：回列表（`Overlay`）；再返回：回首页（`Page`）；再返回：退出（`Exit`）。
+   - 在输入框正在输入时按返回：先收键盘（`q1-app: back key → 收起输入焦点`），页面不跳转。
+3. 中文输入：设置 → 「服务端连接」→ 点「服务端地址」输入框 → 系统软键盘弹出 → 切换到系统中文输入法输入「动量守恒」→ egui 输入框应实时显示「动量守恒」；退格删除；换行 / 完成键；点其它区域：键盘收起、EditText 清空。同样验证「用户名」「密码」（密码框输入为掩码）与问派蒙输入条。
+4. 星卡进度：行囊 → 星卡翻卡 → 记住 / 跳过几张 → 系统杀掉进程重开 → 再进星卡翻卡：停在上次那张，已记住 / 待记计数一致；「再来一组」清空。
+5. 行囊：取出一行复测、展开「更多入口」→ 杀进程重开 → 状态保持。
+6. 若软键盘不弹：先看 `showSoftInput failed` 日志；确认系统输入法已启用；记录机型 / Android 版本 / 输入法；必要时把 `ime_bridge.rs` 的 `showSoftInput(edit, 0)` 改为 `showSoftInput(edit, SHOW_IMPLICIT=1)` 或先 `edit.requestFocus()` 后再延迟 100ms 调用（`Handler.postDelayed`）。

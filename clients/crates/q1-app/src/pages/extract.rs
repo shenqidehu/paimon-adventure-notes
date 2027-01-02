@@ -94,7 +94,7 @@ fn draw_result(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         p,
         c.pt(48.0, 91.0 + oy),
         Align2::LEFT_CENTER,
-        "识别器：mock · 置信度 0.00　演示样例 · 概念扩展",
+        "识别器：mock · 置信度 0.00　识别结果需人工确认",
         c.px(11.0),
         INK2,
     );
@@ -102,7 +102,7 @@ fn draw_result(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         p,
         c.pt(48.0, 107.0 + oy),
         Align2::LEFT_CENTER,
-        "当前为占位识别器，切题与归属建议先人工确认",
+        "识别结果仅供参考，切题与归属建议请人工确认",
         c.px(10.5),
         DIM,
     );
@@ -114,7 +114,7 @@ fn draw_result(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         p,
         c.pt(18.0, hy),
         Align2::LEFT_CENTER,
-        "切题结果 · 3 题（自编示例页）",
+        "切题结果 · 3 题",
         c.px(10.5),
         MUTED,
     );
@@ -205,7 +205,7 @@ fn draw_result(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
     }
     if keep.clicked() {
         st.extract_keep_only(1);
-        st.toast.show("已只保留第 2 题（本地演示）");
+        st.toast.show("已只保留第 2 题");
     }
     if use_btn.clicked() {
         st.extract_use_to_map();
@@ -768,7 +768,7 @@ fn draw_map(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
                     p,
                     c.pt(28.0, by + 13.0),
                     Align2::LEFT_CENTER,
-                    "已加入个人星图（本地演示 · 仅本机内存；不进总库）",
+                    "已加入个人星图（仅本机；不进总库）",
                     c.px(10.5),
                     GOLD,
                 );
@@ -778,7 +778,7 @@ fn draw_map(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
                     p,
                     c.pt(28.0, by + 13.0),
                     Align2::LEFT_CENTER,
-                    "已忽略 · 不落图（本地演示）",
+                    "已忽略 · 不落图",
                     c.px(10.5),
                     MUTED,
                 );

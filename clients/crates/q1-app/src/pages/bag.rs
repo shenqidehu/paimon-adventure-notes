@@ -199,7 +199,7 @@ pub fn draw_bag(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         };
         format!("真实统计 · {who}")
     } else {
-        "自编示例 · 阿星".to_owned()
+        "阿星".to_owned()
     };
     let pw = pages::pill_w(&pill_label, 10.0, 22.0);
     widgets::pill(
@@ -510,7 +510,7 @@ pub fn draw_bag(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         MUTED,
     );
     let milestone_right = if view.is_real {
-        format!("本地演示 · {} 条", demo::BAG_DEMO_MILESTONES.len())
+        format!("本机 · {} 条", demo::BAG_DEMO_MILESTONES.len())
     } else {
         format!("近 30 天 · {} 条", demo::BAG_DEMO_MILESTONES.len())
     };
@@ -574,7 +574,7 @@ pub fn draw_bag(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         c,
         &p,
         entries_rect,
-        "更多入口 · 星卡翻卡 / 热身小练 / 刷题模式 / P2 页面 ›",
+        "更多入口 · 星卡翻卡 / 热身小练 / 刷题模式 / 更多 ›",
         10.5,
         SKY,
         1,
@@ -685,21 +685,17 @@ fn draw_entries_panel(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         return;
     }
     let items: [(&str, &str, Screen); 7] = [
-        ("星卡翻卡", "自编演示 8 张 · 焦点态", Screen::StarCard),
-        ("热身小练", "在线走真实练习 / 离线演示", Screen::Warmup),
-        ("刷题模式", "M-08 保留入口", Screen::Focus),
-        ("卷轴工坊 · 选题单", "M-13 · 只读清单 / 空态", Screen::Sheet),
+        ("星卡翻卡", "示例 8 张 · 专注", Screen::StarCard),
+        ("热身小练", "在线真实练习 / 离线示例", Screen::Warmup),
+        ("刷题模式", "计时刷题 · 专注", Screen::Focus),
+        ("卷轴工坊 · 选题单", "只读清单 / 空态", Screen::Sheet),
         (
             "拍试卷 → 新星点候选",
-            "M-16 · 演示样例 · 概念扩展",
+            "拍试卷 → 新星点候选",
             Screen::Extract,
         ),
-        ("拍照录入", "M-17 · 弱化入口 · 演示样例", Screen::Ingest),
-        (
-            "待审 · 精简决定",
-            "M-18 · 弱化入口 · 在线 / 演示",
-            Screen::Review,
-        ),
+        ("拍照录入", "拍照录入 · 最近批次", Screen::Ingest),
+        ("待审 · 精简决定", "待审 · 精简决定卡", Screen::Review),
     ];
     let mut y = 364.0;
     for (i, (label, sub, target)) in items.iter().enumerate() {

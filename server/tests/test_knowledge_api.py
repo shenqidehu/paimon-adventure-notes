@@ -305,7 +305,7 @@ def _list_nodes(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/knowledge-nodes", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted(ids)
     for item in payload["items"]:
@@ -318,7 +318,7 @@ def _list_edges(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/knowledge-edges", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted(ids)
     for item in payload["items"]:
@@ -462,15 +462,15 @@ def test_repo_create_get_list_node_roundtrip(tmp_path: Path) -> None:
         assert node_exists(conn, "kn_' OR '1'='1") is False
         assert knowledge_repo.count_children(conn, str(created["id"])) == 0
 
-        items, next_cursor = list_nodes(conn, limit=10)
+        items, next_cursor, _total = list_nodes(conn, limit=10)
         assert items == [created]
         assert next_cursor is None
-        root_items, root_cursor = list_nodes(conn, root_only=True, limit=10)
+        root_items, root_cursor, _total = list_nodes(conn, root_only=True, limit=10)
         assert root_items == [created]
         assert root_cursor is None
-        assert list_nodes(conn, parent_id=str(created["id"]), limit=10) == ([], None)
-        assert list_nodes(conn, subject="physics", limit=10) == ([], None)
-        filtered, _ = list_nodes(
+        assert list_nodes(conn, parent_id=str(created["id"]), limit=10) == ([], None, 0)
+        assert list_nodes(conn, subject="physics", limit=10) == ([], None, 0)
+        filtered, _, _total = list_nodes(
             conn,
             subject="math",
             stage="senior",
@@ -604,7 +604,7 @@ def test_repo_create_node_checked_rolls_back_when_check_raises(tmp_path: Path) -
                 {"name": "不应落库", "subject": "math", "node_type": "chapter"},
                 _reject,
             )
-        assert list_nodes(conn, limit=10) == ([], None)
+        assert list_nodes(conn, limit=10) == ([], None, 0)
         assert conn.in_transaction is False
 
         created = create_node_checked(
@@ -613,7 +613,7 @@ def test_repo_create_node_checked_rolls_back_when_check_raises(tmp_path: Path) -
             lambda _conn, _data: None,
         )
         assert created["name"] == "校验后落库"
-        items, _ = list_nodes(conn, limit=10)
+        items, _, _total = list_nodes(conn, limit=10)
         assert [item["id"] for item in items] == [created["id"]]
     finally:
         conn.close()
@@ -683,7 +683,7 @@ def test_repo_edge_roundtrip_checked_rollback_and_constraints(tmp_path: Path) ->
         }
         with pytest.raises(ConflictError):
             create_edge_checked(conn, data, _reject)
-        assert list_edges(conn, limit=10) == ([], None)
+        assert list_edges(conn, limit=10) == ([], None, 0)
         assert conn.in_transaction is False
 
         created = create_edge(conn, data)
@@ -699,10 +699,10 @@ def test_repo_edge_roundtrip_checked_rollback_and_constraints(tmp_path: Path) ->
         assert edge_exists(conn, a_id, b_id, "successor") is False
         assert edge_exists(conn, a_id, b_id, "prerequisite", exclude_edge_id=edge_id) is False
         assert edge_exists(conn, b_id, a_id, "prerequisite") is False
-        items, next_cursor = list_edges(conn, from_node_id=a_id, to_node_id=b_id, limit=10)
+        items, next_cursor, _total = list_edges(conn, from_node_id=a_id, to_node_id=b_id, limit=10)
         assert items == [created]
         assert next_cursor is None
-        assert list_edges(conn, relation_type="successor", limit=10) == ([], None)
+        assert list_edges(conn, relation_type="successor", limit=10) == ([], None, 0)
 
         with pytest.raises(sqlite3.IntegrityError, match="UNIQUE constraint failed"):
             create_edge(conn, data)
@@ -761,7 +761,7 @@ def test_repo_edge_roundtrip_checked_rollback_and_constraints(tmp_path: Path) ->
         assert delete_edge(conn, edge_id) is True
         assert delete_edge(conn, edge_id) is False
         assert get_edge(conn, edge_id) is None
-        assert list_edges(conn, limit=10) == ([], None)
+        assert list_edges(conn, limit=10) == ([], None, 0)
     finally:
         conn.close()
 
@@ -1322,7 +1322,7 @@ def test_create_node_rejects_invalid_payload_with_unified_422(
     assert error["details"] == {}
     listed = api_client.get("/api/v1/knowledge-nodes")
     assert listed.status_code == 200
-    assert listed.json() == {"items": [], "next_cursor": None}
+    assert listed.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -1337,13 +1337,21 @@ def test_create_node_rejects_invalid_payload_with_unified_422(
 def test_create_node_rejects_non_object_body(api_client: TestClient, body: Any) -> None:
     response = api_client.post("/api/v1/knowledge-nodes", json=body)
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_create_node_rejects_empty_body(api_client: TestClient) -> None:
     response = api_client.post("/api/v1/knowledge-nodes")
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1419,7 +1427,11 @@ def test_create_node_with_missing_parent_returns_404(api_client: TestClient) -> 
     error = _assert_error(response, 404, "KNOWLEDGE_NODE_NOT_FOUND")
     assert error["details"] == {"field": "parent_id"}
     assert missing not in response.text
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_create_node_with_hostile_parent_id_returns_404_without_echo(
@@ -1990,9 +2002,17 @@ def test_list_nodes_filters_single_and_combined(
 
 
 def test_list_nodes_empty_returns_empty_items_and_null_cursor(api_client: TestClient) -> None:
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
-    assert _list_nodes(api_client, root_only=True) == {"items": [], "next_cursor": None}
-    assert _list_nodes(api_client, subject="physics") == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
+    assert _list_nodes(api_client, root_only=True) == {"items": [], "next_cursor": None, "total": 0}
+    assert _list_nodes(api_client, subject="physics") == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_list_nodes_default_returns_all_sorted_by_id(api_client: TestClient) -> None:
@@ -2093,14 +2113,18 @@ def test_list_nodes_pagination_with_filters(api_client: TestClient) -> None:
 def test_list_nodes_cursor_beyond_all_ids_returns_empty_page(api_client: TestClient) -> None:
     for index in range(3):
         make_node(api_client, name=f"游标节点-{index}（测试数据）")
-    assert _list_nodes(api_client, cursor="zzzz") == {"items": [], "next_cursor": None}
-    assert _list_nodes(api_client, cursor="kn_" + "f" * 32) == {"items": [], "next_cursor": None}
+    assert _list_nodes(api_client, cursor="zzzz") == {"items": [], "next_cursor": None, "total": 3}
+    assert _list_nodes(api_client, cursor="kn_" + "f" * 32) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 3,
+    }
 
 
 def test_list_nodes_cursor_equal_to_last_id_returns_empty_page(api_client: TestClient) -> None:
     created = [make_node(api_client, name=f"末页节点-{index}（测试数据）") for index in range(3)]
     last_id = max(node["id"] for node in created)
-    assert _list_nodes(api_client, cursor=last_id) == {"items": [], "next_cursor": None}
+    assert _list_nodes(api_client, cursor=last_id) == {"items": [], "next_cursor": None, "total": 3}
     first_id = min(node["id"] for node in created)
     remaining = _list_nodes(api_client, cursor=first_id)
     assert _ids(remaining["items"]) == sorted(node["id"] for node in created)[1:]
@@ -2114,6 +2138,7 @@ def test_list_nodes_cursor_with_sql_injection_is_treated_as_literal(
     assert _list_nodes(api_client, cursor="kn_zzz' OR '1'='1") == {
         "items": [],
         "next_cursor": None,
+        "total": 2,
     }
     injected_prefix = _list_nodes(api_client, cursor="' OR '1'='1")
     assert _ids(injected_prefix["items"]) == all_ids
@@ -2121,7 +2146,7 @@ def test_list_nodes_cursor_with_sql_injection_is_treated_as_literal(
     assert special_prefix["next_cursor"] is None
     assert _ids(special_prefix["items"]) == all_ids
     beyond = _list_nodes(api_client, cursor="kn_中文😀' OR 1=1 --")
-    assert beyond == {"items": [], "next_cursor": None}
+    assert beyond == {"items": [], "next_cursor": None, "total": 2}
     assert api_client.get(f"/api/v1/knowledge-nodes/{created[0]['id']}").json() == created[0]
 
 
@@ -2424,7 +2449,11 @@ def test_patch_missing_node_returns_404_before_route_level_checks(
         rejected = api_client.patch(f"/api/v1/knowledge-nodes/{missing}", json=status_patch)
         error = _assert_error(rejected, 422, "VALIDATION_ERROR")
         assert error["details"] == {}
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 _INVALID_NODE_PATCHES: list[tuple[str, dict[str, Any]]] = [
@@ -2613,7 +2642,11 @@ def test_delete_node_returns_204_without_body_and_removes_record(api_client: Tes
     again = api_client.delete(f"/api/v1/knowledge-nodes/{node['id']}")
     error = _assert_error(again, 404, "KNOWLEDGE_NODE_NOT_FOUND")
     assert error["details"] == {}
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_delete_missing_or_hostile_node_id_returns_404(api_client: TestClient) -> None:
@@ -2655,7 +2688,11 @@ def test_delete_node_with_children_returns_409_and_keeps_subtree(api_client: Tes
     assert api_client.get(f"/api/v1/knowledge-nodes/{root['id']}").status_code == 200
 
     assert api_client.delete(f"/api/v1/knowledge-nodes/{root['id']}").status_code == 204
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_delete_node_with_children_409_keeps_related_edges(api_client: TestClient) -> None:
@@ -3112,7 +3149,7 @@ def test_create_edge_rejects_invalid_payload_with_unified_422(
     response = api_client.post("/api/v1/knowledge-edges", json=payload)
     error = _assert_error(response, 422, "VALIDATION_ERROR")
     assert error["details"] == {}
-    assert _list_edges(api_client) == {"items": [], "next_cursor": None}
+    assert _list_edges(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -3127,13 +3164,13 @@ def test_create_edge_rejects_invalid_payload_with_unified_422(
 def test_create_edge_rejects_non_object_body(api_client: TestClient, body: Any) -> None:
     response = api_client.post("/api/v1/knowledge-edges", json=body)
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert _list_edges(api_client) == {"items": [], "next_cursor": None}
+    assert _list_edges(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_create_edge_rejects_empty_body(api_client: TestClient) -> None:
     response = api_client.post("/api/v1/knowledge-edges")
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert _list_edges(api_client) == {"items": [], "next_cursor": None}
+    assert _list_edges(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_create_edge_unique_integrity_error_fallback(
@@ -3256,10 +3293,15 @@ def test_get_edge_returns_created_record_and_404(api_client: TestClient) -> None
 
 
 def test_list_edges_empty_returns_empty_items_and_null_cursor(api_client: TestClient) -> None:
-    assert api_client.get("/api/v1/knowledge-edges").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-edges").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
     assert _list_edges(api_client, relation_type="prerequisite") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3466,10 +3508,11 @@ def test_list_edges_cursor_beyond_all_ids_returns_empty_page(api_client: TestCli
     node_a = make_node(api_client, name="边游标 A（测试数据）")
     node_b = make_node(api_client, name="边游标 B（测试数据）")
     make_edge(api_client, node_a["id"], node_b["id"], "contains")
-    assert _list_edges(api_client, cursor="zzzz") == {"items": [], "next_cursor": None}
+    assert _list_edges(api_client, cursor="zzzz") == {"items": [], "next_cursor": None, "total": 1}
     assert _list_edges(api_client, cursor="ke_" + "f" * 32) == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
 
 
@@ -3482,6 +3525,7 @@ def test_list_edges_cursor_with_sql_injection_is_treated_as_literal(
     assert _list_edges(api_client, cursor="ke_zzz' OR '1'='1") == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
     injected_prefix = _list_edges(api_client, cursor="' OR '1'='1")
     assert _ids(injected_prefix["items"]) == [edge["id"]]
@@ -3738,7 +3782,11 @@ def test_patch_missing_edge_returns_404_before_route_level_checks(
         f"/api/v1/knowledge-edges/{missing}", json={"relation_type": None}
     )
     _assert_error(invalid_body, 422, "VALIDATION_ERROR")
-    assert api_client.get("/api/v1/knowledge-edges").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-edges").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_patch_edge_version_and_updated_at_refresh(api_client: TestClient) -> None:
@@ -4148,7 +4196,11 @@ def test_sources_field_does_not_require_existence(api_client: TestClient) -> Non
         api_client, node["id"], other["id"], "contains", sources=["src_missing", "src_other"]
     )
     assert edge["sources"] == ["src_missing", "src_other"]
-    assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/sources").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
     assert api_client.get("/api/v1/sources/src_missing").status_code == 404
     assert api_client.get(f"/api/v1/knowledge-nodes/{node['id']}").json() == node
 
@@ -4181,7 +4233,7 @@ def test_health_and_capabilities_never_create_database_with_knowledge_router(
         assert not db_path.exists()
         listed = client.get("/api/v1/knowledge-nodes")
         assert listed.status_code == 200
-        assert listed.json() == {"items": [], "next_cursor": None}
+        assert listed.json() == {"items": [], "next_cursor": None, "total": 0}
     assert db_path.exists()
 
 
@@ -4313,6 +4365,7 @@ def test_sql_injection_in_node_patch_and_queries_stays_inert(api_client: TestCli
     assert _list_nodes(api_client, cursor="kn_zzz' OR '1'='1") == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
     hostile_delete = api_client.delete(_encoded_node_path("kn_'; DROP TABLE knowledge_nodes; --"))
     _assert_error(hostile_delete, 404, "KNOWLEDGE_NODE_NOT_FOUND")
@@ -4378,7 +4431,11 @@ def test_hostile_node_id_is_404_for_every_node_route(api_client: TestClient, bad
     invalid_body = api_client.patch(path, json={"name": None})
     _assert_error(invalid_body, 422, "VALIDATION_ERROR")
     assert api_client.get("/api/v1/knowledge-nodes").status_code == 200
-    assert api_client.get("/api/v1/knowledge-nodes").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-nodes").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 @pytest.mark.parametrize(
@@ -4400,7 +4457,11 @@ def test_hostile_edge_id_is_404_for_every_edge_route(api_client: TestClient, bad
     invalid_body = api_client.patch(path, json={"relation_type": None})
     _assert_error(invalid_body, 422, "VALIDATION_ERROR")
     assert api_client.get("/api/v1/knowledge-edges").status_code == 200
-    assert api_client.get("/api/v1/knowledge-edges").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/knowledge-edges").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_oversized_node_id_returns_404_not_500(api_client: TestClient) -> None:

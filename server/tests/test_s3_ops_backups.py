@@ -210,7 +210,7 @@ def test_list_empty_missing_ids_validation_and_pagination(
     admin = tokens["admin"]
     empty = client.get(BACKUPS, headers=admin)
     assert empty.status_code == 200
-    assert empty.json() == {"items": [], "next_cursor": None}
+    assert empty.json() == {"items": [], "next_cursor": None, "total": 0}
 
     for bad_id in ("../evil", "q1-backup-../../x", "", "other.zip", "q1-backup-2026"):
         response = client.post(f"{BACKUPS}/verify", headers=admin, json={"id": bad_id})

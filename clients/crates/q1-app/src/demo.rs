@@ -48,7 +48,7 @@ pub const MOMENTUM_DETAIL: StarDetail = StarDetail {
     formula: "m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′（ΣF外 = 0）",
     conditions: "内力远大于外力时近似成立；碰撞、爆炸、反冲。",
     mistakes: "碰撞过程中动能一定守恒（错误：碰后粘在一起时动能转成内能，机械能不守恒）。",
-    source_tag: "A 级 · 已核验 · 自编示例",
+    source_tag: "A 级 · 已核验",
     related: [
         ("前置", &["牛顿运动定律", "动能定理"]),
         ("后继", &["碰撞", "反冲"]),
@@ -200,7 +200,7 @@ pub const NOTE_1_ATTACH: &str = "手写附件 · 1 页";
 pub const NOTE_2_TIME: &str = "昨天 21:05 · 拍错题 · 回响 · 原题";
 /// 错题记录正文。
 pub const NOTE_2_BODY: &str =
-    "自编示例：光滑水平面上，A 以 3 m/s 撞上静止的 B，碰后两物共速。求 B 的质量范围。";
+    "光滑水平面上，A 以 3 m/s 撞上静止的 B，碰后两物共速。求 B 的质量范围。";
 
 /// AI 增补草稿正文。
 pub const AI_DRAFT_BODY: &str = "系统动量守恒只说明「总动量不变」。碰撞中若两物粘在一起，动能会转成内能，这时机械能不守恒，不能直接套机械能守恒式。";
@@ -209,7 +209,7 @@ pub const AI_DIFF_MINUS: &str = "碰撞过程中动能一定守恒。";
 /// diff 新增行（＋）。
 pub const AI_DIFF_PLUS: &str = "碰后粘在一起时，动能转成内能，机械能不守恒。";
 /// AI 草稿依据行。
-pub const AI_DRAFT_BASIS: &str = "依据：星点「动量守恒」知识总结 · 适用条件；出处签 自编示例。";
+pub const AI_DRAFT_BASIS: &str = "依据：星点「动量守恒」知识总结 · 适用条件；出处签 示例。";
 
 /// 问派蒙：上下文 chip。
 pub const PAIMON_CHIPS: [&str; 2] = ["动量守恒 · 知识总结第 2 段", "我的笔记 · 手写一条"];
@@ -218,7 +218,7 @@ pub const PAIMON_QUESTION: &str = "就这个问：这里为什么不能直接用
 /// 问派蒙：AI 回答。
 pub const PAIMON_ANSWER: &str = "动能定理的量是单个物体的动能变化；动量守恒看的是系统总动量，内力在系统里互相抵消。连接体里内力做功不为零，所以两条式子不能互换。";
 /// 问派蒙：依据行。
-pub const PAIMON_BASIS: &str = "依据：星点「动量守恒」知识总结 · 适用条件一条；出处签 自编示例";
+pub const PAIMON_BASIS: &str = "依据：星点「动量守恒」知识总结 · 适用条件一条；出处签 示例";
 /// 问派蒙：建议动作。
 pub const PAIMON_ACTIONS: [&str; 4] = ["＋ 增补知识", "拆题", "改笔记", "出变式"];
 
@@ -349,56 +349,56 @@ pub const STAR_CARDS: [StarCardDemo; 8] = [
         question: "“碰撞”类题目，\n第一步该先看什么？",
         answer: "先看动量：选系统 → 判外力 → 定正方向。",
         pitfall: "把「内力远大于外力」当成「合外力为零」；漏判地面摩擦；不先规定正方向。",
-        basis: "题型卡 v2 · 自编示例 · 归纳依据 3 题",
+        basis: "题型卡 v2 · 归纳依据 3 题",
     },
     StarCardDemo {
         source: "动量定理的矢量性",
         question: "冲量的方向一定和\n动量变化的方向相同吗？",
         answer: "相同。由 Δp = FΔt，冲量方向与动量变化量方向一致，与动量本身的方向不一定相同。",
         pitfall: "把冲量方向当成末动量方向；忽略矢量的正负号。",
-        basis: "题型卡 v1 · 自编示例 · 归纳依据 2 题",
+        basis: "题型卡 v1 · 归纳依据 2 题",
     },
     StarCardDemo {
         source: "爆炸与反冲",
         question: "原来静止的物体爆炸成两块，\n为什么两块一定反向运动？",
         answer: "初动量为零，爆炸时内力远大于外力，动量守恒：0 = m₁v₁ + m₂v₂，所以两块速度反向、大小与质量成反比。",
         pitfall: "漏掉「原来静止」的条件；忘记速度要带方向。",
-        basis: "题型卡 v1 · 自编示例 · 归纳依据 2 题",
+        basis: "题型卡 v1 · 归纳依据 2 题",
     },
     StarCardDemo {
         source: "碰撞中的动能损失",
         question: "两物体碰后粘在一起，\n为什么机械能不守恒？",
         answer: "完全非弹性碰撞中系统动量守恒，但部分动能转化为内能，机械能减少，不能再用机械能守恒。",
         pitfall: "以为动量守恒就一定有机械能守恒；忘记碰后共速这个条件。",
-        basis: "题型卡 v2 · 自编示例 · 归纳依据 3 题",
+        basis: "题型卡 v2 · 归纳依据 3 题",
     },
     StarCardDemo {
         source: "简谐运动的回复力",
         question: "简谐运动中，物体在平衡位置时\n合力为零吗？",
         answer: "为零。平衡位置处位移为零、回复力为零、加速度为零，速度达到最大。",
         pitfall: "把「位移为零」和「速度为零」搞混：速度为零是在最大位移处。",
-        basis: "题型卡 v1 · 自编示例 · 归纳依据 2 题",
+        basis: "题型卡 v1 · 归纳依据 2 题",
     },
     StarCardDemo {
         source: "单摆的周期",
         question: "单摆的周期与摆球质量、\n振幅有关吗？",
         answer: "无关。T = 2π√(L/g)，在小角度条件下只与摆长和重力加速度有关。",
         pitfall: "把摆长当成绳长，漏加摆球半径；忽视小角度（约 5° 以内）条件。",
-        basis: "题型卡 v1 · 自编示例 · 归纳依据 2 题",
+        basis: "题型卡 v1 · 归纳依据 2 题",
     },
     StarCardDemo {
         source: "弹簧振子的能量",
         question: "弹簧振子经过平衡位置时，\n弹性势能最大吗？",
         answer: "不是。平衡位置处形变量为零，弹性势能最小，动能最大；最大位移处势能最大、动能为零。",
         pitfall: "把平衡位置当成势能最大处；忽略动能与势能的相互转化。",
-        basis: "题型卡 v1 · 自编示例 · 归纳依据 2 题",
+        basis: "题型卡 v1 · 归纳依据 2 题",
     },
     StarCardDemo {
         source: "动量守恒的条件",
         question: "系统动量守恒的条件\n是什么？",
         answer: "系统所受合外力为零；或内力远大于外力时近似守恒；或某一方向合外力为零，则该方向动量守恒。",
         pitfall: "只看单个物体受力，不判断系统；漏掉分方向守恒的情形。",
-        basis: "题型卡 v2 · 自编示例 · 归纳依据 3 题",
+        basis: "题型卡 v2 · 归纳依据 3 题",
     },
 ];
 
@@ -547,12 +547,12 @@ pub fn question_types() -> Vec<RemoteQuestionType> {
             typical_question_ids: sv(&["q_demo01", "q_demo03", "q_demo05"]),
             status: "approved".to_owned(),
             version: 2,
-            sources: sv(&["自编示例 · A 级 · 已核验"]),
+            sources: sv(&["A 级 · 已核验"]),
             ai_generated: true,
             ai_model: String::new(),
             ai_prompt_version: "demo-v1".to_owned(),
             ai_validated: Some(true),
-            ai_notes: "演示样例：内容自编，非真实 AI 生成".to_owned(),
+            ai_notes: "示例内容，非真实 AI 生成".to_owned(),
             created_at: "2027-01-01T00:00:00Z".to_owned(),
             updated_at: "2027-01-01T00:00:00Z".to_owned(),
         },
@@ -601,7 +601,7 @@ pub fn question_types() -> Vec<RemoteQuestionType> {
             typical_question_ids: sv(&["q_demo11", "q_demo12"]),
             status: "approved".to_owned(),
             version: 1,
-            sources: sv(&["自编示例 · B 级 · 已核验"]),
+            sources: sv(&["B 级 · 已核验"]),
             ai_generated: false,
             ai_model: String::new(),
             ai_prompt_version: String::new(),
@@ -650,7 +650,7 @@ pub fn question_types() -> Vec<RemoteQuestionType> {
             typical_question_ids: sv(&["q_demo21"]),
             status: "draft".to_owned(),
             version: 1,
-            sources: sv(&["自编示例 · C 级 · 待核验"]),
+            sources: sv(&["C 级 · 待核验"]),
             ai_generated: false,
             ai_model: String::new(),
             ai_prompt_version: String::new(),
@@ -820,11 +820,7 @@ pub const EXTRACT_CANDIDATES: [ExtractCandidateDemo; 2] = [
     },
 ];
 
-/// M-18 离线演示待审卡（1 张；对应效果图 `q_2b7e…c09f` · question · v2 · 12-31 22:10）。
-///
-/// `GET /reviews/pending` 只回 `target_type` / `target_id` / `status` / `version` /
-/// `updated_at`（`include_meta=true` 时可选 `title` / `summary`，可为 null），不回提交人；
-/// 因此演示卡 `title`/`summary`/`submitter` 均为 None，界面显示「摘要待补」。
+/// M-18 离线示例待审卡（1 张；`q_2b7e…c09f` · question · v2 · 12-31 22:10）。
 pub fn review_pending() -> Vec<RemotePendingReview> {
     vec![RemotePendingReview {
         target_type: "question".to_owned(),
@@ -832,8 +828,12 @@ pub fn review_pending() -> Vec<RemotePendingReview> {
         status: "pending_review".to_owned(),
         version: 2,
         updated_at: "2026-12-31T22:10:00Z".to_owned(),
-        title: None,
-        summary: None,
+        title: Some("碰撞中的动量守恒 · 例题".to_owned()),
+        summary: Some(
+            "光滑水平面上，A 以 3 m/s 撞上静止的 B，碰后两物共速。求碰后速度与系统动能损失。"
+                .to_owned(),
+        ),
         submitter: None,
+        submitter_name: None,
     }]
 }

@@ -211,9 +211,15 @@ def test_nqt_review_lifecycle_approve(
     assert body["status"] == "approved"
     assert body["version"] == 3
 
-    # 已通过 → 不可再 PATCH（状态只经把关台流转）。
+    # 所有权收紧（S3-V S1）：非创建者且非管理员（bob）→ 403 FORBIDDEN。
     response = client.patch(
         f"{API}/new-question-types/{nqt_id}", headers=bob["headers"], json={"title": "改标题"}
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+    # 创建者/管理员可改，但已通过 → 状态机拒绝 409 CONTENT_NOT_EDITABLE（状态只经把关台流转）。
+    response = client.patch(
+        f"{API}/new-question-types/{nqt_id}", headers=alice["headers"], json={"title": "改标题"}
     )
     assert response.status_code == 409, response.text
     assert response.json()["error"]["code"] == "CONTENT_NOT_EDITABLE"

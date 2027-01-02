@@ -74,10 +74,11 @@ class BackupListItem(_StrictModel):
 
 
 class BackupListOut(_StrictModel):
-    """备份列表（按 ID 升序、游标分页）。"""
+    """备份列表（按 ID 升序、游标分页）；``total`` 为合法备份总数（不受分页影响）。"""
 
     items: list[BackupListItem]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 class BackupVerifyRequest(_StrictModel):
@@ -223,10 +224,11 @@ class PrintJobListItem(_StrictModel):
 
 
 class PrintJobListOut(_StrictModel):
-    """打印任务列表（id 升序、游标分页）。"""
+    """打印任务列表（id 升序、游标分页）；``total`` 为当前身份可见且满足过滤条件的任务总数。"""
 
     items: list[PrintJobListItem]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 __all__ = [

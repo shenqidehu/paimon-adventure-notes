@@ -7,9 +7,9 @@ use q1_ui::widgets::{self, ButtonKind, with_alpha};
 use crate::ui::Canvas;
 use crate::ui::state::{stagger_alpha, stagger_dy};
 
-/// 粗体字体（与常规字体同族，避免自定义字体族在部分环境缺字）。
+/// 粗体字体：`q1-ui` 的粗体族（有系统粗体中文字体时为真粗体，否则回退常规中文字体）。
 pub fn bold(size: f32) -> egui::FontId {
-    theme::font(size)
+    theme::bold(size)
 }
 
 /// 粗体单行文字。
@@ -603,5 +603,137 @@ pub fn select_breath(time: f32, reduce: bool) -> f32 {
         0.5
     } else {
         0.5 + 0.5 * widgets::breath_alpha(time, 7.0, reduce)
+    }
+}
+
+#[cfg(test)]
+mod ime_tests {
+    use super::*;
+    use egui::{Event, ImeEvent, Modifiers, PointerButton, RawInput, vec2};
+
+    // 1280×800 窗口：Canvas::new 把 full 作为整窗，根 Ui（与 eframe `App::ui` → `DesktopUi::frame` 同一环境）。
+    const TEST_W: f32 = 1280.0;
+    const TEST_H: f32 = 800.0;
+    const FIELD_X: f32 = 236.0;
+    const FIELD_Y: f32 = 120.0;
+    const FIELD_W: f32 = 360.0;
+    const FIELD_H: f32 = 34.0;
+
+    /// 跑一帧：铺 `Canvas` 并放一个 `kit::text_field`（与页面输入框同一条路径），返回帧输出与该输入框的屏幕矩形。
+    fn step(
+        ctx: &egui::Context,
+        events: Vec<Event>,
+        text: &mut String,
+    ) -> (egui::FullOutput, Rect) {
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(TEST_W, TEST_H))),
+            events,
+            ..Default::default()
+        };
+        let mut field = Rect::NOTHING;
+        let mut out = ctx.run_ui(raw, |ui| {
+            let c = Canvas::new(ui.max_rect());
+            field = c.rect(FIELD_X, FIELD_Y, FIELD_W, FIELD_H);
+            let _ = text_field(
+                ui,
+                &c,
+                FIELD_X,
+                FIELD_Y,
+                FIELD_W,
+                FIELD_H,
+                text,
+                "输入中文",
+                13.0,
+                true,
+            );
+        });
+        // 无头测试没有渲染后端：纹理增量必须显式清掉，否则 epaint 在 Drop 时 panic。
+        out.textures_delta.clear();
+        (out, field)
+    }
+
+    fn pointer(center: egui::Pos2, pressed: bool) -> Vec<Event> {
+        vec![
+            Event::PointerMoved(center),
+            Event::PointerButton {
+                pos: center,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            },
+        ]
+    }
+
+    /// 桌面中文输入（v0.1 反馈）的代码级验证：`kit::text_field`（全部页面输入框与顶栏搜索共用的
+    /// `ui.put(inner, TextEdit)`）点击后可获得焦点、输出 `PlatformOutput.ime`（egui-winit 据此
+    /// `window.set_ime_allowed(true)`），并在 `Event::Ime(ImeEvent::Commit("汉字"))` 注入时把中文写入绑定文本。
+    ///
+    /// 事件序列取自 egui-winit 0.38.1 文档对 Windows 11 微软拼音实测的记录：
+    /// `Preedit("…") → Preedit("") → Commit("…") → Disabled`；`Enabled/Disabled` 已被 egui 忽略，这里只注入前三者。
+    #[test]
+    fn kit_text_field_focuses_and_accepts_ime_commit() {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        // 1. 布局帧：没有文本框聚焦时不得请求 IME。
+        let (out, field) = step(&ctx, Vec::new(), &mut text);
+        assert!(
+            field.width() > 0.0 && field.height() > 0.0,
+            "field={field:?}"
+        );
+        assert!(
+            out.platform_output.ime.is_none(),
+            "未聚焦时不应输出 IMEOutput"
+        );
+        // 2. 指针移入 + 按下；3. 抬起 → clicked → TextEdit 获得焦点。
+        let center = field.center();
+        let _ = step(&ctx, pointer(center, true), &mut text);
+        let (out, _) = step(&ctx, pointer(center, false), &mut text);
+        let focused = ctx.memory(|m| m.focused());
+        assert!(focused.is_some(), "点击输入框后应获得焦点");
+        assert!(
+            out.platform_output.ime.is_some(),
+            "聚焦的 TextEdit 必须输出 IMEOutput（否则 egui-winit 不会启用窗口 IME）"
+        );
+        // 4. 预编辑（拼音 "han"）：egui 把预编辑串临时写入文本并高亮。
+        let _ = step(
+            &ctx,
+            vec![Event::Ime(ImeEvent::Preedit {
+                text: "han".into(),
+                active_range_chars: Some(0..3),
+            })],
+            &mut text,
+        );
+        // 5. 清空预编辑 + 提交 "汉字"：预编辑串被清掉，提交文本写入。
+        let (out, _) = step(
+            &ctx,
+            vec![
+                Event::Ime(ImeEvent::Preedit {
+                    text: String::new(),
+                    active_range_chars: None,
+                }),
+                Event::Ime(ImeEvent::Commit("汉字".into())),
+            ],
+            &mut text,
+        );
+        assert_eq!(text, "汉字", "IME Commit 文本应写入绑定的 String");
+        assert!(
+            out.platform_output.ime.is_some(),
+            "提交后焦点仍在输入框，应继续请求 IME"
+        );
+    }
+
+    /// 对照：没有焦点时 `Event::Ime(Commit)` 不得写入任何输入框（egui 只把 Ime 事件交给有焦点的 TextEdit）。
+    #[test]
+    fn ime_commit_without_focus_is_ignored() {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        let _ = step(&ctx, Vec::new(), &mut text);
+        let (out, _) = step(
+            &ctx,
+            vec![Event::Ime(ImeEvent::Commit("汉字".into()))],
+            &mut text,
+        );
+        assert!(text.is_empty());
+        assert!(out.platform_output.ime.is_none());
     }
 }

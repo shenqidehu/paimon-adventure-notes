@@ -16,13 +16,25 @@ use crate::ui::remote;
 use crate::ui::state::{DesktopState, INNER_X0, score_fraction};
 
 const BODY_Y: f32 = 142.0;
-const BODY_H: f32 = 730.0;
-const COL1_X: f32 = INNER_X0;
-const COL1_W: f32 = 326.0;
-const COL2_X: f32 = COL1_X + COL1_W + 14.0;
-const COL2_W: f32 = 474.0;
-const COL3_X: f32 = COL2_X + COL2_W + 14.0;
-const COL3_W: f32 = 356.0;
+/// 三栏（答卷照片 / 评分细则 / 批阅笺）宽度比例：1440 宽时为 326 / 474 / 356。
+const COL_RATIOS: [f32; 3] = [326.0 / 1156.0, 474.0 / 1156.0, 356.0 / 1156.0];
+
+/// 响应式三栏：按可用宽等比例分配，列间隔 14。
+fn cols(c: &Canvas) -> (f32, f32, f32, f32, f32, f32) {
+    let avail = (c.inner_w() - 28.0).max(700.0);
+    let w1 = avail * COL_RATIOS[0];
+    let w2 = avail * COL_RATIOS[1];
+    let w3 = avail - w1 - w2;
+    let x1 = INNER_X0;
+    let x2 = x1 + w1 + 14.0;
+    let x3 = x2 + w2 + 14.0;
+    (x1, w1, x2, w2, x3, w3)
+}
+
+/// 三栏面板高度：到主内容底部（1440×900 时 710）。
+fn body_h(c: &Canvas) -> f32 {
+    (c.bottom() - BODY_Y).max(360.0)
+}
 
 /// 绘制 D-08。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -33,6 +45,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let inner_x1 = c.inner_x1();
+    let (col1_x, col1_w, col2_x, col2_w, col3_x, col3_w) = cols(c);
+    let body_h = body_h(c);
 
     // ---------- 工具行 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
@@ -49,18 +64,18 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             Some(with_alpha(GOLD, 110)),
             11.0,
         );
-        // 右侧按钮：自编示例 pill + 下一题 / 生成批阅笺 / 逐点核对 / 重新切题
-        let pw = kit::pill_w("自编示例", 11.0);
+        // 右侧按钮：数据来源 pill + 下一题 / 生成批阅笺 / 逐点核对 / 重新切题
+        let pw = kit::pill_w("本地数据", 11.0);
         widgets::pill(
             &p,
-            c.rect(1420.0 - pw, y - 11.0, pw, 22.0),
-            "自编示例",
+            c.rect(inner_x1 - pw, y - 11.0, pw, 22.0),
+            "本地数据",
             MUTED,
             with_alpha(PANEL2, 200),
             Some(LINE),
             c.px(11.0),
         );
-        let mut rx = 1420.0 - pw - 8.0;
+        let mut rx = inner_x1 - pw - 8.0;
         // D-18 入口：进入全屏做题区（无侧栏 / 顶栏 / 状态行；Esc 返回批阅台）。
         rx -= 100.0;
         if kit::btn(
@@ -79,22 +94,18 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         }
         rx -= 6.0;
         let btns: [(&str, f32, &str); 4] = [
-            (
-                "下一题",
-                66.0,
-                "已切到下一题：自编第 1 章 · 第 3 题（演示）",
-            ),
+            ("下一题", 66.0, "已切到下一题：第 1 章 · 第 3 题"),
             (
                 "生成批阅笺",
                 88.0,
-                "已生成批阅笺：命中 3 · 存疑 1 · 未命中 1（演示）",
+                "已生成批阅笺：命中 3 · 存疑 1 · 未命中 1",
             ),
             (
                 "逐点核对",
                 76.0,
-                "逐点核对：采分点 3「列出动量守恒式」待人工定夺（演示）",
+                "逐点核对：采分点 3「列出动量守恒式」待人工定夺",
             ),
-            ("重新切题", 76.0, "重新切题：人工框选第 2 题区域（演示）"),
+            ("重新切题", 76.0, "重新切题：人工框选第 2 题区域"),
         ];
         for (label, w, msg) in btns {
             rx -= w;
@@ -124,7 +135,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             INNER_X0,
             120.0,
-            1184.0,
+            c.inner_w(),
             &demo::GRADING_FLOW,
             st.time,
             reduce,
@@ -134,9 +145,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 左栏：答卷照片 + 识别文本 ----------
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL1_X, BODY_Y, COL1_W, BODY_H), 15.0);
-        let ix = COL1_X + 14.0;
-        let iw = COL1_W - 28.0;
+        kit::panel_dense(&p, c.rect(col1_x, BODY_Y, col1_w, body_h), 15.0);
+        let ix = col1_x + 14.0;
+        let iw = col1_w - 28.0;
         kit::section(
             &p,
             c,
@@ -234,9 +245,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let score_anim = st.score_anim.value();
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL2_X, BODY_Y, COL2_W, BODY_H), 15.0);
-        let ix = COL2_X + 14.0;
-        let iw = COL2_W - 28.0;
+        kit::panel_dense(&p, c.rect(col2_x, BODY_Y, col2_w, body_h), 15.0);
+        let ix = col2_x + 14.0;
+        let iw = col2_w - 28.0;
         kit::section(
             &p,
             c,
@@ -253,7 +264,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             let nh = kit::note_h(&p, c, &msg, iw, 12.0).max(40.0);
             kit::note_line(&p, c, ix, y, iw, nh, &msg, NoteKind::Info, 12.0);
             y += nh + 14.0;
-            kit::klabel(&p, c, ix, y, "参考解析 · 自编示例");
+            kit::klabel(&p, c, ix, y, "参考解析 · 自建内容");
             y += 16.0;
             for step in demo::NO_RUBRIC_STEPS {
                 y += kit::para(&p, c, ix, y, iw, step, 12.5, INK2, 20.0) + 8.0;
@@ -261,7 +272,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y += 8.0;
             let why = "无评分细则的题：整栏降级为「参考解析，非高考评分口径」，不给分、不显示总分，也不生成得分回写。可点下方「新建评分细则」补齐后再按采分点批阅。";
             kit::para(&p, c, ix, y, iw, why, 11.0, DIM, 17.5);
-            let by = BODY_Y + BODY_H - 50.0;
+            let by = BODY_Y + body_h - 50.0;
             if kit::btn(
                 ui,
                 c,
@@ -314,7 +325,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             cx,
             cy,
-            "来源：推导 · 自编示例",
+            "来源：推导 · 自建内容",
             SKY,
             with_alpha(SKY, 20),
             Some(with_alpha(SKY, 100)),
@@ -592,7 +603,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             true,
         ) {
             st.toast
-                .show("已进入「改这一条」：细则 v2 第 3 点「列出动量守恒式」· 修改留痕（演示）");
+                .show("已进入「改这一条」：细则 v2 第 3 点「列出动量守恒式」· 修改留痕");
         }
         ry += 34.0;
         if st.new_rubric_form {
@@ -645,9 +656,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let echo_written = st.echo_written;
     kit::staggered(ui, c, elapsed, reduce, 4, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL3_X, BODY_Y, COL3_W, BODY_H), 15.0);
-        let ix = COL3_X + 14.0;
-        let iw = COL3_W - 28.0;
+        kit::panel_dense(&p, c.rect(col3_x, BODY_Y, col3_w, body_h), 15.0);
+        let ix = col3_x + 14.0;
+        let iw = col3_w - 28.0;
         kit::section(
             &p,
             c,
@@ -655,7 +666,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             BODY_Y + 24.0,
             iw,
             "批阅笺",
-            "可隐藏总分 · 自编示例",
+            "可隐藏总分 · 自建内容",
         );
         let mut y = BODY_Y + 46.0;
         if shows_total {
@@ -879,6 +890,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let inner_x1 = c.inner_x1();
     let (sessions, questions) = match st.remote.data.as_ref() {
         Some(d) => (d.grading_sessions.clone(), d.questions.clone()),
         None => return,
@@ -898,7 +910,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let mx = lx + lw + 14.0;
     let mw = 470.0;
     let rx = mx + mw + 14.0;
-    let rw = 1420.0 - rx;
+    let rw = inner_x1 - rx;
 
     // ---------- 顶部工具行 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
@@ -926,7 +938,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         if kit::btn(
             ui,
             c,
-            1420.0 - 96.0 - 112.0,
+            inner_x1 - 96.0 - 112.0,
             70.0,
             106.0,
             28.0,
@@ -940,7 +952,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         if kit::btn(
             ui,
             c,
-            1420.0 - 96.0,
+            inner_x1 - 96.0,
             70.0,
             96.0,
             28.0,

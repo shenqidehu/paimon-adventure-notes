@@ -213,7 +213,8 @@ pub fn button(
     let pressed = enabled && resp.is_pointer_button_down_on();
     let p = ui.painter().clone();
     let radius = (rect.height() * 0.5).min(14.0).min(rect.width() * 0.5);
-    let size = (rect.height() * 0.36).clamp(10.0, 17.0);
+    // 字号随按钮实际高度等比缩放：不设绝对下限，否则缩放画布（真机 0.4~0.8）上文字会溢出按钮。
+    let size = (rect.height() * 0.36).clamp(3.0, 17.0);
 
     if !enabled {
         p.rect(
@@ -369,7 +370,7 @@ pub fn chip(ui: &mut Ui, rect: Rect, label: &str, active: bool, reduce_motion: b
         rect.center(),
         Align2::CENTER_CENTER,
         label,
-        (rect.height() * 0.42).clamp(10.0, 15.0),
+        (rect.height() * 0.42).clamp(3.0, 15.0),
         fg,
     );
     resp
@@ -688,7 +689,7 @@ pub fn badge(p: &Painter, rect: Rect, label: &str, fg: Color32, bg: Color32) {
         Stroke::new(1.0, with_alpha(fg, 90)),
         StrokeKind::Inside,
     );
-    let size = (rect.height() * 0.42).clamp(9.0, 13.0);
+    let size = (rect.height() * 0.42).clamp(3.0, 13.0);
     p.circle_filled(pos2(rect.left() + size * 0.9, rect.center().y), 2.5, fg);
     text(
         p,

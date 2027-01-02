@@ -822,7 +822,7 @@ fn draw_focus_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     // 底部说明（真实练习降级时说明原因）
     let (foot, foot_color) = if let Some(err) = &st.practice.error {
         (
-            format!("真实练习不可用：{} · 当前为演示题", clip_chars(err, 26)),
+            format!("真实练习不可用：{} · 当前为示例题", clip_chars(err, 26)),
             WARN,
         )
     } else {

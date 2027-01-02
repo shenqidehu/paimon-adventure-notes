@@ -19,10 +19,93 @@ pub mod d17;
 pub mod d18;
 pub mod misc;
 
-use egui::Ui;
+use egui::{Align2, Color32, Response, Ui};
+use q1_ui::widgets;
 
 use crate::ui::Canvas;
+use crate::ui::kit;
 use crate::ui::state::{DesktopState, Page};
+
+/// 模态遮罩 + 面板 + 标题；返回面板内容起点 `(x, y)`（面板整体居中于当前响应式画布 `vw×vh`）。
+pub fn modal_panel(ui: &mut Ui, c: &Canvas, w: f32, h: f32, title: &str, hint: &str) -> (f32, f32) {
+    let p = ui.painter().clone();
+    p.rect_filled(
+        c.bounds(),
+        0.0,
+        Color32::from_rgba_unmultiplied(2, 6, 20, 188),
+    );
+    let x = (c.vw - w) * 0.5;
+    let y = (c.vh - h) * 0.5;
+    widgets::card(
+        &p,
+        c.rect(x, y, w, h),
+        16.0,
+        Color32::from_rgb(13, 24, 56),
+        Some(q1_ui::widgets::with_alpha(q1_ui::theme::GOLD, 110)),
+    );
+    kit::text_bold(
+        &p,
+        c.pt(x + 22.0, y + 30.0),
+        Align2::LEFT_CENTER,
+        title,
+        c.px(15.5),
+        q1_ui::theme::INK,
+    );
+    if !hint.is_empty() {
+        widgets::text(
+            &p,
+            c.pt(x + 22.0, y + 52.0),
+            Align2::LEFT_CENTER,
+            hint,
+            c.px(9.5),
+            q1_ui::theme::DIM,
+        );
+    }
+    (x, y)
+}
+
+/// 模态内一行：左侧标签 + 单行输入框（`y` 为输入框顶边）。返回输入框响应。
+#[allow(clippy::too_many_arguments)]
+pub fn modal_input(
+    ui: &mut Ui,
+    c: &Canvas,
+    x: f32,
+    y: f32,
+    w: f32,
+    label: &str,
+    text: &mut String,
+    hint: &str,
+) -> Response {
+    let p = ui.painter().clone();
+    kit::klabel(&p, c, x, y + 15.0, label);
+    kit::text_field(ui, c, x + 88.0, y, w - 88.0, 30.0, text, hint, 11.0, true)
+}
+
+/// 模态内一行：左侧标签 + 一组互斥 chip（`y` 为 chip 顶边）；返回被点选的 key。
+#[allow(clippy::too_many_arguments)]
+pub fn modal_chips(
+    ui: &mut Ui,
+    c: &Canvas,
+    x: f32,
+    y: f32,
+    label: &str,
+    items: &[(&str, &str)],
+    selected: &str,
+    reduce: bool,
+) -> Option<String> {
+    let p = ui.painter().clone();
+    kit::klabel(&p, c, x, y + 13.0, label);
+    let mut cx = x + 88.0;
+    let mut picked = None;
+    for (key, lab) in items {
+        let w = kit::pill_w(lab, 9.5).max(40.0);
+        if kit::chip_btn(ui, c, cx, y, w, 26.0, lab, selected == *key, reduce) {
+            picked = Some((*key).to_owned());
+        }
+        cx += w + 5.0;
+    }
+    picked
+}
 
 /// 顶栏显示的页面元信息（面包屑 / 标题 / 副标题）。
 #[derive(Clone, Copy, Debug)]
@@ -85,7 +168,7 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
                 "AI 修改只存本地，不自动上传".to_string(),
             ];
             if !st.server_connected {
-                v.push("未连接服务端 · 当前为本地演示数据".to_string());
+                v.push("未连接服务端 · 当前为离线示例数据".to_string());
             } else if st.todos_empty {
                 v.push("待办为空 · 没有需要决定的对象".to_string());
             } else {
@@ -97,7 +180,7 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
             let mut v = vec![conn.to_string()];
             if st.batch_mode() {
                 v.push(format!("批量框选态 · 已选 {} 个星点", st.batch.len()));
-                v.push("批量操作按「概念扩展」置灰".to_string());
+                v.push("批量操作暂不支持（按钮置灰）".to_string());
             } else {
                 let name = st
                     .star_map
@@ -106,7 +189,7 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
                     .map(|n| n.label.as_str())
                     .unwrap_or("—");
                 v.push(format!("已选 1 个星点 · {name}"));
-                v.push("空白处拖拽框选 / shift 点击为批量态（批量操作按概念扩展置灰）".to_string());
+                v.push("空白处拖拽框选 / shift 点击为批量态".to_string());
             }
             v
         }
@@ -120,7 +203,7 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
             conn.to_string(),
             ai.to_string(),
             "AI 修改只存本地，可手动上传".to_string(),
-            "未连接 AI 时入口不隐藏".to_string(),
+            "未连接 AI 时仍可查看配置入口".to_string(),
         ],
         Page::Upload => vec![
             conn.to_string(),
@@ -136,7 +219,7 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
                 st.current_item + 1,
                 st.item_state().label()
             ),
-            "流程条是位置指示，不能跳站改状态".to_string(),
+            "流程条表示当前处理阶段".to_string(),
         ],
         Page::Review => vec![
             conn.to_string(),
@@ -164,8 +247,8 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
         }
         Page::Settings => vec![
             conn.to_string(),
-            "验收用演示开关 · 不写盘、不上传".to_string(),
-            "Q1_DESKTOP_SCREEN=d01..d18 直接进入指定页".to_string(),
+            "界面偏好与诊断 · 不写盘、不上传".to_string(),
+            "当前版本 0.1 预览".to_string(),
         ],
         Page::Sources => vec![
             conn.to_string(),
@@ -188,25 +271,25 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
             conn.to_string(),
             "题库管理 · 列表 / 详情 / 删除".to_string(),
             "content_hash 由服务端计算，客户端只读".to_string(),
-            "新建 / 编辑题目表单本轮未接；有变式子题删除 409 QUESTION_HAS_VARIANTS".to_string(),
+            "支持新建 / 编辑 / 删除；有变式子题删除 409 QUESTION_HAS_VARIANTS".to_string(),
         ],
         Page::Library => vec![
             conn.to_string(),
             "万卷库 · 题型卡（七段详情）".to_string(),
             "学科 / 难度筛选与按思考方式聚类为客户端本地聚合".to_string(),
-            "新建 / 编辑题型卡本轮未接（POST / PATCH 已实现）".to_string(),
+            "支持新建草稿 / 编辑草稿 / 加入选题单".to_string(),
         ],
         Page::Accounts => vec![
             conn.to_string(),
             format!("当前登录 {}", st.account_label()),
             "首个注册账号为 admin，其余为 member".to_string(),
-            "改角色 / 删账号 / 其它会话列表：接口未开放".to_string(),
+            "仅管理员可查看与调整角色；不能移除最后一个管理员".to_string(),
         ],
         Page::Jobs => vec![
             conn.to_string(),
             "任务队列 · 5 状态 · 取消仅 queued / running，重试仅 failed".to_string(),
             "失败原因脱敏截断 500 字，不含堆栈与请求头".to_string(),
-            "进度百分比 / 并发上限：概念扩展".to_string(),
+            "支持新建任务与幂等键（POST /jobs）".to_string(),
         ],
         Page::Backups => vec![
             conn.to_string(),
@@ -217,13 +300,13 @@ pub fn status_segments(page: Page, st: &DesktopState) -> Vec<String> {
         Page::Workshop => vec![
             conn.to_string(),
             "卷轴工坊 · 选题单 + 四阶重做矩阵".to_string(),
-            "四阶生成与五项校验：概念扩展（服务端未实现）".to_string(),
-            "assemble 只读；拖拽调序概念扩展".to_string(),
+            "四阶重做矩阵与五项校验：本地预检".to_string(),
+            "assemble 只读；支持加入 / 移除条目与 A4 预览".to_string(),
         ],
         Page::Exam => vec![conn.to_string(), "全屏做题区 · 无侧栏 / 顶栏".to_string()],
         Page::Echo | Page::Bag => vec![
             conn.to_string(),
-            "手机端对应页 · 桌面端占位（尚未出图）".to_string(),
+            "桌面端暂未提供此页 · 请在手机端查看".to_string(),
         ],
     }
 }

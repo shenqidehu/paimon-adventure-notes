@@ -31,5 +31,8 @@ log = { workspace = true }
 [target.'cfg(target_os = "android")'.dependencies]
 q1-app = { workspace = true }
 eframe = { workspace = true }
+egui = { workspace = true }
 winit = { workspace = true }
 android_logger = { workspace = true }
+# JNI 输入桥（src/ime_bridge.rs）：与 android-activity 0.6.2 依赖树里的 jni 同一版本（0.22.x）。
+jni = "0.22"

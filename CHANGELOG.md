@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+### Added（2027-01-02 上午，S3 功能补齐 + 自检自修；修订候选 0.1.0-preview.20270102，未发布）
+
+- **服务端 S3-V 后置收口**（`docs/plans/S3-V-FOLLOWUP-20270101.md`）：新题型 PATCH 仅创建者/管理员（其他登录用户 403 `FORBIDDEN`）；`/ai/chat` 请求 `max_tokens` clamp 到路由上限/硬上限 4096、provider 并发上限（429 `AI_CONCURRENCY_LIMITED`，异常/超时也释放）、账号滑动窗口 30 次/60s（429 `AI_RATE_LIMITED` 带 `retry_after_s`）；出网 allowlist 空列表默认拒绝（409 `AI_EGRESS_BLOCKED`，回环/私网须显式列入）；执行器每次尝试整体读取 deadline（慢滴流 504）、3xx 不跟随（502，不向新主机发请求）、响应体 >4 MiB 中止（502）；备份 counts 按迁移版本区分新旧（≥0006 严格全表键、≤0004 仅核心 9 表）；17 个 cursor 分页列表统一返回 `total`，`/reviews/pending` 每项带 `submitted_by`/`submitted_by_name`；rubric 审核通过（approved/approved_with_changes）同事务回写引用题目内联 `rubric`（幂等、`version+1`、`link_content` 审计、`content_hash` 不变）；已发布提示词模板 + 项目级只读基线注入执行器 system（草稿不生效、发布/回滚即时生效、用户输入不进 system、usage 记 `prompt_version`/`baseline_version`）；`GET /api/v1/admin/users`、`PATCH /api/v1/admin/users/{user_id}`（仅 admin；最后 admin 不可降级 409 `LAST_ADMIN_FORBIDDEN`；写审计）。OpenAPI **109 paths / 158 ops / 143 个 422 / 20 tags**（`tools/gen_openapi.py` 描述数字更新为 158）。新增测试 `test_admin_users_api.py`、`test_rubric_writeback.py`、`test_s3_followup_ai.py`、`test_s3_followup_reviews.py`；全量 pytest **3367 passed**。
+- **桌面端 P1/P2 写接口补齐**：D-09 新建出处；D-10 路径新建/编辑/删除；D-11 新建节点/父节点编辑；D-12 新建/编辑题目（409 重复弹窗）；D-13 新建/编辑题型卡、加入选题单；D-14 真实账号列表与改角色；D-15 新建任务（`noop` 等）；D-17 加入/移除条目、A4 预览（`/print/preview`）；D-18 交卷链路与退出确认/保留恢复。无接口能力按钮禁用并写明「暂不支持」。
+- **桌面端黑边修复与响应式布局**：`Canvas` 改为铺满窗口的响应式模型（`vw/vh`，`scale=min(w/1440,h/900)`），删除画布外暗角；侧栏/顶栏/状态行/toast/弹窗/D-01～D-18 全部按 `vw/vh` 布局（`inner_x1()/inner_w()/bottom()`）；`modal_panel` 居中改 `c.vw/c.vh`。
+- **手机端**：系统返回键（`Key::BrowserBack` → 关浮层 → 历史栈回退 → 首页 `ViewportCommand::Close`）；Android 中文输入 JNI `EditText` 代理（`android/src/ime_bridge.rs`，jni 0.22；`showSoftInput` + 每帧文本 diff → `Event::Text/Backspace` 注入 egui）；M-12 加入选题单真实写；M-18 提交人提前置灰（兼容 403 后置灰）；M-10/M-15 本地持久化（`Q1_DATA_DIR`）；M-17 真实「重试识别」；文案清理。
+- **字体修复**：`q1_ui::theme::install_fonts` 对 `.ttc` 按族名选简体中文 face（NotoSansCJK-Regular.ttc index 2，原 index 0 为日文字形）；新增 `theme::bold` 真粗体族（`msyhbd.ttc` / NotoSansCJK-Bold，`desktop::kit::bold` 接入）；`widgets::button` 等字号下限 10pt 改为随高度等比（`clamp(3.0, …)`）修复缩放画布上文字溢出；`starmap` 节点半径/标签/pan 按 `Canvas::scale` 缩放（`StarMapView.scale`）。
+- **桌面端中文输入兜底**：`desktop/src/win_ime.rs`（`ImmAssociateContextEx` 按 egui `IMEOutput` 意图切换；winit Windows 在 `SM_IMMENABLED=0` 时跳过该调用）。
+- **演示库扩充**：`shared/samples/demo-pack/seed/`（教学路径 1、选题单 2/11 项、回响 12、练习 4、批阅 4、任务 5、笔记 6/7 版本、提示词 1/1、备份 1）；展示文案自然化（去「（虚构）」「自编示例」「仅用于版式演示」等）；`test_demo_pack.py` 5 passed；演示库 856,064 B。
+- **电脑端代码签名**：`tools/release/sign_windows.ps1`（自签名代码签名证书，私钥仅在本机证书存储，公钥 `tools/release/q1-preview-codesign.cer` 入库）；`tools/release/build_preview.py` 默认调用并复制 `.cer` 进便携包；`USAGE_TXT` 增加代码签名说明。
+- **验证**：`cargo test --workspace` **382 passed**（android 3、q1-app 111、q1-core 76、desktop 167、q1-ui 25）；clippy/fmt 通过；ruff check/format、`gen_openapi --check` 通过；便携包与桌面自动接入冒烟通过；MuMu 模拟器（x86_64 测试包）竖屏实测星图/万卷库按钮/返回键/软键盘请求/JNI 输入桥。详见 `docs/plans/V0.1.1-PRERELEASE-REPORT.md`。
+
 ### Added（2027-01-01 晚，P1/P2 生产 UI + PC 实测修复）
 
 - **P1/P2 生产 UI（用户批准 `docs/design/ui-p12/` 后落地，TASK-UI-P12-01 done）**：手机端 M-10 星卡翻卡、M-11 热身小练、M-12 万卷库题型卡、M-13 卷轴工坊选题单只读、M-14 回响四阶链、M-15 我的行囊、M-16 拍试卷→新星点候选、M-17 手机拍照录入、M-18 待审精简决定卡（`q1-app` 95 tests；新页面 `starcard/warmup/library/echo_chain/sheet/bag/extract/ingest/review`；`q1-core` 76 tests：`PendingQuery.include_meta`、`review_decide`；`Q1_SCREEN` 新路由与预设）。电脑端 D-09～D-18 十页（`desktop` 133 tests；`views.rs`/`demo_p12.rs`/`pages/d09..d18.rs`；导航 4 组 20 项；`Page::Exam` 全屏做题区；`Q1_DESKTOP_SCREEN=d09..d18`、`Q1_D11_MODAL`/`Q1_D12_DUP`/`Q1_D17_DRAWER`/`Q1_EXAM_CONFIRM`/`Q1_EXAM_ELAPSED` 验收变量）。未接写接口与概念扩展按效果图口径置灰/演示（RELEASE-NOTES §5.9）。

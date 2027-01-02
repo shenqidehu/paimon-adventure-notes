@@ -204,7 +204,7 @@ def list_notes(
     ``node_id``（精确）、``status``（``draft``/``confirmed``）、``source``（``manual``/``ai``）；
     非法枚举或越界 ``limit`` → 422 ``VALIDATION_ERROR``。
     """
-    rows, next_cursor = repo.list_notes(
+    rows, next_cursor, total = repo.list_notes(
         db,
         owner_id=_current_user_id(user),
         node_id=node_id,
@@ -213,7 +213,7 @@ def list_notes(
         limit=limit,
         cursor=cursor,
     )
-    return NoteListOut(items=[_note_out(row) for row in rows], next_cursor=next_cursor)
+    return NoteListOut(items=[_note_out(row) for row in rows], next_cursor=next_cursor, total=total)
 
 
 @router.get("/notes/{note_id}", response_model=NoteOut, summary="获取个人笔记")
@@ -310,8 +310,10 @@ def list_note_versions(
     （``title``/``content``/``source``/``status``/``operation``/``created_at``）。
     """
     _require_owned_note(db, note_id, _current_user_id(user))
-    rows, next_cursor = repo.list_note_versions(db, note_id, limit=limit, cursor=cursor)
-    return NoteVersionListOut(items=[_version_out(row) for row in rows], next_cursor=next_cursor)
+    rows, next_cursor, total = repo.list_note_versions(db, note_id, limit=limit, cursor=cursor)
+    return NoteVersionListOut(
+        items=[_version_out(row) for row in rows], next_cursor=next_cursor, total=total
+    )
 
 
 @router.get(

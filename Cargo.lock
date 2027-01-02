@@ -1883,6 +1883,8 @@ version = "0.1.0"
 dependencies = [
  "android_logger",
  "eframe",
+ "egui",
+ "jni",
  "log",
  "q1-app",
  "winit",
@@ -1894,6 +1896,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "egui",
+ "log",
  "q1-core",
  "q1-ui",
  "serde_json",

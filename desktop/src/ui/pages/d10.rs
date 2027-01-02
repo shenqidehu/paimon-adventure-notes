@@ -6,7 +6,7 @@
 
 use egui::{Align2, Color32, Ui};
 use q1_ui::theme::{DIM, GOLD, INK, INK2, LINE, MUTED, OK, PANEL2, SKY, WARN};
-use q1_ui::widgets::{ButtonKind, text, with_alpha};
+use q1_ui::widgets::{self, ButtonKind, text, with_alpha};
 
 use crate::ui::Canvas;
 use crate::ui::demo_p12;
@@ -16,10 +16,23 @@ use crate::ui::views;
 
 const LEFT_W: f32 = 576.0;
 const RIGHT_X: f32 = INNER_X0 + LEFT_W + 14.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const CARD_Y1: f32 = 112.0;
 const CARD_H: f32 = 330.0;
-const CARD_Y2: f32 = 454.0;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 594）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 卡片高度：随画布高延伸（1440×900 时 330）。
+fn card_h(c: &Canvas) -> f32 {
+    CARD_H + (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
+
+/// 第二排卡片起点：第一排下沿再留 12（1440×900 时 454）。
+fn card_y2(c: &Canvas) -> f32 {
+    CARD_Y1 + card_h(c) + 12.0
+}
 
 /// 绘制 D-10。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -56,6 +69,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         draw_applied(ui, c, st, cur.as_ref(), applied.as_ref(), real);
     });
+    if st.teaching.new_open {
+        draw_new_teaching_modal(ui, c, st);
+    } else if st.teaching.edit_open {
+        draw_edit_teaching_modal(ui, c, st);
+    } else if st.teaching.confirm_delete {
+        draw_delete_teaching_modal(ui, c, st);
+    }
 }
 
 fn path_pill(p: &egui::Painter, c: &Canvas, x: f32, y: f32, path: &str, active: bool) -> f32 {
@@ -109,11 +129,11 @@ fn draw_top(
     let right = if real {
         format!("真实 · 共 {} 份配置 · 刷新", items.len())
     } else {
-        format!("演示数据 · 未连接 · {} 份配置", items.len())
+        format!("离线示例 · 未连接 · {} 份配置", items.len())
     };
     text(
         &p,
-        c.pt(1420.0 - 92.0, y),
+        c.pt(c.inner_x1() - 92.0, y),
         Align2::RIGHT_CENTER,
         right,
         c.px(11.0),
@@ -122,7 +142,7 @@ fn draw_top(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0,
+        c.inner_x1() - 84.0,
         y - 14.0,
         84.0,
         28.0,
@@ -132,6 +152,48 @@ fn draw_top(
         !st.teaching.list.loading,
     ) {
         st.refresh_page(Page::TeachingPaths);
+    }
+    if kit::btn(
+        ui,
+        c,
+        c.inner_x1() - 550.0,
+        y - 14.0,
+        96.0,
+        28.0,
+        "＋ 新建配置",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.open_new_teaching();
+    }
+    if kit::btn(
+        ui,
+        c,
+        c.inner_x1() - 446.0,
+        y - 14.0,
+        64.0,
+        28.0,
+        "编辑",
+        ButtonKind::Ghost,
+        reduce,
+        !items.is_empty(),
+    ) {
+        st.start_teaching_edit();
+    }
+    if kit::btn(
+        ui,
+        c,
+        c.inner_x1() - 374.0,
+        y - 14.0,
+        64.0,
+        28.0,
+        "删除",
+        ButtonKind::Danger,
+        reduce,
+        !items.is_empty(),
+    ) {
+        st.teaching.confirm_delete = true;
     }
     text(
         &p,
@@ -152,7 +214,7 @@ fn draw_rules(
 ) {
     let p = ui.painter().clone();
     let _ = ui;
-    kit::panel_dense(&p, c.rect(INNER_X0, CARD_Y1, LEFT_W, CARD_H), 15.0);
+    kit::panel_dense(&p, c.rect(INNER_X0, CARD_Y1, LEFT_W, card_h(c)), 15.0);
     let x = INNER_X0 + 14.0;
     let w = LEFT_W - 28.0;
     kit::section(
@@ -234,14 +296,14 @@ fn draw_rules(
         &p,
         c.pt(x, y + 14.0),
         Align2::LEFT_CENTER,
-        "同 subject + stage 范围内比对；规则编辑（PATCH）本轮未接，行内只展示当前生效值。",
+        "同 subject + stage 范围内比对；规则与节点覆盖可在「编辑」中逐行修改并保存（PATCH）。",
         c.px(10.0),
         DIM,
     );
 
     // 节点覆盖卡
-    let y2 = CARD_Y2;
-    kit::panel_dense(&p, c.rect(INNER_X0, y2, LEFT_W, CARD_H), 15.0);
+    let y2 = card_y2(c);
+    kit::panel_dense(&p, c.rect(INNER_X0, y2, LEFT_W, card_h(c)), 15.0);
     kit::section(
         &p,
         c,
@@ -329,7 +391,7 @@ fn draw_rules(
             if real {
                 "GET /teaching-paths"
             } else {
-                "演示配置"
+                "离线示例配置"
             }
         ),
         c.px(10.0),
@@ -355,9 +417,9 @@ fn draw_preview(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(RIGHT_X, CARD_Y1, RIGHT_W, CARD_H), 15.0);
+    kit::panel_dense(&p, c.rect(RIGHT_X, CARD_Y1, right_w(c), card_h(c)), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     kit::section(
         &p,
         c,
@@ -467,7 +529,7 @@ fn draw_preview(
             if real {
                 "服务端返回"
             } else {
-                "自编示例"
+                "本地预览"
             }
         ),
         c.px(10.0),
@@ -549,7 +611,7 @@ fn draw_preview(
     }
     text(
         &p,
-        c.pt(x, CARD_Y1 + CARD_H - 20.0),
+        c.pt(x, CARD_Y1 + card_h(c) - 20.0),
         Align2::LEFT_CENTER,
         "● normal 在学（实线） · ● skip 跳过（断线） · ○ pending 待补（半透明）　应用后以服务端返回的 nodes[] 重画差异。",
         c.px(9.5),
@@ -575,19 +637,19 @@ fn draw_applied(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(RIGHT_X, CARD_Y2, RIGHT_W, CARD_H), 15.0);
+    kit::panel_dense(&p, c.rect(RIGHT_X, card_y2(c), right_w(c), card_h(c)), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     kit::section(
         &p,
         c,
         x,
-        CARD_Y2 + 24.0,
+        card_y2(c) + 24.0,
         w,
         "apply 结果",
         "POST /teaching-paths/{id}/apply · 单事务 · 写审计",
     );
-    let mut y = CARD_Y2 + 56.0;
+    let mut y = card_y2(c) + 56.0;
     let mut has_result = false;
     if let Some(e) = st.teaching.apply_error.clone().filter(|_| real) {
         kit::note_line(
@@ -678,7 +740,7 @@ fn draw_applied(
             if real {
                 "尚未应用：点「应用（写库）」后显示服务端返回的 applied / unchanged 与节点差异。"
             } else {
-                "演示：未连接服务端。连接后 apply 写节点并写审计。"
+                "离线示例：未连接服务端。连接后 apply 写节点并写审计。"
             },
             c.px(11.0),
             MUTED,
@@ -689,7 +751,7 @@ fn draw_applied(
         &p,
         c,
         x,
-        CARD_Y2 + CARD_H - 132.0,
+        card_y2(c) + card_h(c) - 132.0,
         w,
         40.0,
         idem,
@@ -698,13 +760,13 @@ fn draw_applied(
     );
     text(
         &p,
-        c.pt(x, CARD_Y2 + CARD_H - 74.0),
+        c.pt(x, card_y2(c) + card_h(c) - 74.0),
         Align2::LEFT_CENTER,
         "实际应用后，再用服务端返回的 nodes[] 重画一遍，让差异可见。节点覆盖优先于册次规则。",
         c.px(9.5),
         DIM,
     );
-    let by = CARD_Y2 + CARD_H - 52.0;
+    let by = card_y2(c) + card_h(c) - 52.0;
     if kit::btn(
         ui,
         c,
@@ -732,5 +794,294 @@ fn draw_applied(
         cur.is_some() && !st.teaching.apply_busy,
     ) {
         st.apply_teaching_path();
+    }
+}
+
+fn draw_new_teaching_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        620.0,
+        380.0,
+        "新建教学路径配置",
+        "POST /teaching-paths · 创建后为草稿（v1），可在「编辑」中逐行配置册次规则与节点覆盖",
+    );
+    let ix = x + 22.0;
+    let iw = 620.0 - 44.0;
+    let mut yy = y + 76.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "名称 *",
+        &mut st.teaching.new_name,
+        "如：物理 · 一阶段样板",
+    );
+    yy += 42.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "学科",
+        &[("physics", "物理"), ("math", "数学")],
+        &st.teaching.new_subject,
+        reduce,
+    ) {
+        st.teaching.new_subject = v;
+    }
+    yy += 42.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "说明",
+        &mut st.teaching.new_description,
+        "用途说明（可空）",
+    );
+    let by = y + 380.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        120.0,
+        32.0,
+        "创建配置",
+        ButtonKind::Primary,
+        reduce,
+        !st.teaching.list.busy,
+    ) {
+        st.create_teaching_path();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 130.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.teaching.new_open = false;
+    }
+}
+
+fn draw_edit_teaching_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        760.0,
+        620.0,
+        "编辑教学路径配置",
+        "PATCH /teaching-paths/{id} · 规则逐行编辑：每行「册次|路径|备注」；覆盖：每行「节点 ID|路径|备注」",
+    );
+    let p = ui.painter().clone();
+    let ix = x + 22.0;
+    let iw = 760.0 - 44.0;
+    let mut yy = y + 76.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "名称 *",
+        &mut st.teaching.edit_name,
+        "配置名称",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "说明",
+        &mut st.teaching.edit_description,
+        "用途说明（可空）",
+    );
+    yy += 42.0;
+    kit::klabel(
+        &p,
+        c,
+        ix,
+        yy,
+        "册次规则（每行：册次|normal、skip 或 pending|备注）",
+    );
+    yy += 14.0;
+    let _ = kit::text_area(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        140.0,
+        &mut st.teaching.edit_rules,
+        "选必一|normal|一阶段样板",
+        11.0,
+        true,
+        4000,
+    );
+    yy += 152.0;
+    kit::klabel(
+        &p,
+        c,
+        ix,
+        yy,
+        "节点覆盖（每行：节点 ID|normal、skip 或 pending|备注）",
+    );
+    yy += 14.0;
+    let _ = kit::text_area(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        120.0,
+        &mut st.teaching.edit_overrides,
+        "kn_xxx|skip|实验不作要求",
+        11.0,
+        true,
+        4000,
+    );
+    yy += 132.0;
+    text(
+        &p,
+        c.pt(ix, yy + 6.0),
+        Align2::LEFT_CENTER,
+        "保存后版本号 +1；同册次后出现的规则覆盖先出现的，节点覆盖优先于册次规则。",
+        c.px(9.0),
+        DIM,
+    );
+    let by = y + 620.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        120.0,
+        32.0,
+        "保存修改",
+        ButtonKind::Primary,
+        reduce,
+        !st.teaching.list.busy,
+    ) {
+        st.save_teaching_edit();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 130.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.teaching.edit_open = false;
+        st.teaching.edit_key.clear();
+    }
+}
+
+fn draw_delete_teaching_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        520.0,
+        250.0,
+        "删除教学路径配置",
+        "DELETE /teaching-paths/{id} · 仅删除配置本身，不改已应用到知识节点的教学路径",
+    );
+    let p = ui.painter().clone();
+    let name = st.teaching_selected().map(|c| c.name).unwrap_or_default();
+    widgets::paragraph(
+        &p,
+        c.rect(x + 22.0, y + 76.0, 476.0, 52.0),
+        &format!(
+            "确认删除「{}」？删除后不可恢复。",
+            crate::ui::remote::clip_chars(&name, 24)
+        ),
+        c.px(11.5),
+        INK2,
+        c.px(17.0),
+    );
+    let by = y + 250.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        x + 520.0 - 22.0 - 112.0,
+        by,
+        112.0,
+        32.0,
+        "确认删除",
+        ButtonKind::Danger,
+        reduce,
+        !st.teaching.list.busy,
+    ) {
+        st.delete_teaching_path();
+    }
+    if kit::btn(
+        ui,
+        c,
+        x + 520.0 - 22.0 - 112.0 - 8.0 - 80.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.teaching.confirm_delete = false;
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 594.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 754.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn cards_extend_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((card_h(&base) - 330.0).abs() < 1e-3);
+        assert!((card_y2(&base) - 454.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((card_h(&tall) - 510.0).abs() < 1e-3);
+        assert!((card_y2(&tall) - 634.0).abs() < 1e-3);
     }
 }

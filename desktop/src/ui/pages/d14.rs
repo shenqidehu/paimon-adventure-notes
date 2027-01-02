@@ -19,8 +19,17 @@ const LEFT_W: f32 = 392.0;
 const MID_X: f32 = LEFT_X + LEFT_W + 12.0;
 const MID_W: f32 = 300.0;
 const RIGHT_X: f32 = MID_X + MID_W + 12.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const TOP_Y: f32 = 118.0;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 468）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 高屏时的额外高度（1440×900 时 0）。
+fn extra_h(c: &Canvas) -> f32 {
+    (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
 
 /// 绘制 D-14。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -69,9 +78,9 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool) {
         INNER_X0 + 330.0,
         y,
         if real {
-            "真实 · GET /auth/me"
+            "真实 · GET /admin/users"
         } else {
-            "演示数据 · 自编账号"
+            "离线示例数据"
         },
         if real { OK } else { MUTED },
         with_alpha(PANEL2, 180),
@@ -81,7 +90,7 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool) {
     if kit::btn(
         ui,
         c,
-        1420.0 - 96.0,
+        c.inner_x1() - 96.0,
         y - 15.0,
         96.0,
         30.0,
@@ -93,13 +102,13 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool) {
         if real {
             st.disconnect_remote();
         } else {
-            st.toast.show("演示态：未连接服务端，没有可退出的会话");
+            st.toast.show("未连接服务端，没有可退出的会话");
         }
     }
     if kit::btn(
         ui,
         c,
-        1420.0 - 96.0 - 8.0 - 106.0,
+        c.inner_x1() - 96.0 - 8.0 - 106.0,
         y - 15.0,
         106.0,
         30.0,
@@ -118,7 +127,7 @@ fn draw_top(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool) {
         &p,
         c.pt(INNER_X0, 104.0),
         Align2::LEFT_CENTER,
-        "POST /auth/register · POST /auth/login · POST /auth/logout · GET /auth/me　｜　会话列表 / 改角色 / 删账号：服务端无接口",
+        "POST /auth/register · POST /auth/login · POST /auth/logout · GET /auth/me · GET/PATCH /admin/users（管理员）　｜　删除账号 / 会话列表暂不支持",
         c.px(9.5),
         DIM,
     );
@@ -152,7 +161,7 @@ fn avatar(p: &egui::Painter, c: &Canvas, cx: f32, cy: f32, glyph: &str, color: C
 
 fn draw_accounts(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, reduce: bool) {
     let p = ui.painter().clone();
-    let h = 462.0;
+    let h = 462.0 + extra_h(c);
     kit::panel_dense(&p, c.rect(LEFT_X, TOP_Y, LEFT_W, h), 15.0);
     let x = LEFT_X + 14.0;
     let w = LEFT_W - 28.0;
@@ -163,69 +172,149 @@ fn draw_accounts(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, red
         TOP_Y + 24.0,
         w,
         "账号列表",
-        "GET /auth/me · 仅当前账号；账号列表来自本地实例",
+        "GET /admin/users · 仅管理员（离线为示例账号）",
     );
     kit::hline(&p, c, x, x + w, TOP_Y + 42.0, with_alpha(LINE, 170));
     let mut y = TOP_Y + 58.0;
     if real {
-        let (username, role) = match &st.remote.status {
-            RemoteStatus::Connected { username, role } => (username.clone(), role.clone()),
-            _ => ("—".to_owned(), "—".to_owned()),
-        };
-        avatar(
-            &p,
-            c,
-            x + 18.0,
-            y + 20.0,
-            &username
-                .chars()
-                .next()
-                .unwrap_or('?')
-                .to_uppercase()
-                .to_string(),
-            GOLD,
-        );
-        text(
-            &p,
-            c.pt(x + 42.0, y + 14.0),
-            Align2::LEFT_CENTER,
-            &username,
-            c.px(12.5),
-            INK,
-        );
-        let rw = role_pill(
-            &p,
-            c,
-            x + 46.0 + kit::est_w(&username, 12.5),
-            y + 14.0,
-            &role,
-        );
-        let _ = rw;
-        widgets::dot_label(
-            &p,
-            c.pt(x + w - 86.0, y + 14.0),
-            OK,
-            "当前账号 · 在线",
-            c.px(9.5),
-            OK,
-        );
-        text(
-            &p,
-            c.pt(x + 42.0, y + 34.0),
-            Align2::LEFT_CENTER,
-            "本机已登录 · 当前账号（/auth/me）",
-            c.px(9.5),
-            DIM,
-        );
-        y += 60.0;
-        widgets::paragraph(
-            &p,
-            c.rect(x, y, w, 56.0),
-            "服务端未提供账号列表接口：此处只显示当前登录身份（用户名 · 角色）。其余账号请各自用用户名 / 口令登录。",
-            c.px(10.5),
-            INK2,
-            c.px(16.0),
-        );
+        let my_role = st.remote_role().to_owned();
+        let me = st.remote.status_username().unwrap_or_default();
+        if st.accounts.forbidden || my_role != "admin" {
+            widgets::paragraph(
+                &p,
+                c.rect(x, y, w, 60.0),
+                "仅管理员可查看账号列表与管理角色（403 FORBIDDEN）。当前账号无权限；请用管理员账号登录后重试。",
+                c.px(10.5),
+                INK2,
+                c.px(16.5),
+            );
+        } else {
+            let users = st.admin_users_view();
+            if users.is_empty() {
+                widgets::paragraph(
+                    &p,
+                    c.rect(x, y, w, 56.0),
+                    if st.accounts.list.loading {
+                        "正在读取账号列表…"
+                    } else {
+                        "暂无账号数据：点右上「刷新」重新读取。"
+                    },
+                    c.px(10.5),
+                    MUTED,
+                    c.px(16.5),
+                );
+            } else {
+                for u in users.iter().take(5) {
+                    let is_self = !me.is_empty() && u.username == me;
+                    let r = c.rect(LEFT_X + 6.0, y - 4.0, LEFT_W - 12.0, 56.0);
+                    if is_self {
+                        p.rect_filled(r, q1_ui::theme::cr(8.0), with_alpha(GOLD, 12));
+                        kit::outline(&p, r, 8.0, with_alpha(GOLD, 110));
+                    }
+                    let glyph = u
+                        .label()
+                        .chars()
+                        .next()
+                        .map(|ch| ch.to_string())
+                        .unwrap_or_default();
+                    let col = if u.role == "admin" { GOLD } else { MUTED };
+                    avatar(&p, c, x + 18.0, y + 20.0, &glyph, col);
+                    let shown = crate::ui::remote::clip_chars(&u.label(), 10);
+                    text(
+                        &p,
+                        c.pt(x + 42.0, y + 12.0),
+                        Align2::LEFT_CENTER,
+                        &shown,
+                        c.px(12.0),
+                        INK,
+                    );
+                    let pu = x + 46.0 + kit::est_w(&shown, 12.0);
+                    let nw = role_pill(&p, c, pu, y + 12.0, &u.role);
+                    if is_self {
+                        let _ = kit::pill_at(
+                            &p,
+                            c,
+                            pu + nw + 4.0,
+                            y + 12.0,
+                            "当前",
+                            GOLD,
+                            with_alpha(GOLD, 20),
+                            Some(with_alpha(GOLD, 100)),
+                            8.5,
+                        );
+                    }
+                    let created = if u.created_at.is_empty() {
+                        "—".to_owned()
+                    } else {
+                        crate::ui::remote::short_time(&u.created_at)
+                    };
+                    text(
+                        &p,
+                        c.pt(x + 42.0, y + 32.0),
+                        Align2::LEFT_CENTER,
+                        crate::ui::remote::clip_chars(
+                            &format!("@{} · 创建 {}", u.username, created),
+                            36,
+                        ),
+                        c.px(9.5),
+                        DIM,
+                    );
+                    let (label, target_role) = if u.role == "admin" {
+                        ("设为成员", "member")
+                    } else {
+                        ("设为管理员", "admin")
+                    };
+                    let can = my_role == "admin" && !is_self && !st.accounts.list.busy;
+                    if kit::btn(
+                        ui,
+                        c,
+                        x + w - 82.0,
+                        y + 8.0,
+                        82.0,
+                        24.0,
+                        label,
+                        ButtonKind::Ghost,
+                        reduce,
+                        can,
+                    ) {
+                        st.set_user_role(&u.id, target_role);
+                    }
+                    if is_self {
+                        text(
+                            &p,
+                            c.pt(x + w - 44.0, y + 34.0),
+                            Align2::RIGHT_CENTER,
+                            "当前账号不可改角色",
+                            c.px(8.5),
+                            DIM,
+                        );
+                    }
+                    y += 60.0;
+                }
+                text(
+                    &p,
+                    c.pt(x, y + 2.0),
+                    Align2::LEFT_CENTER,
+                    format!(
+                        "显示 {} 个账号 · 服务端共 {} 个",
+                        users.len().min(5),
+                        st.accounts.total
+                    ),
+                    c.px(9.0),
+                    DIM,
+                );
+            }
+        }
+        if let Some(e) = st.accounts.list.error.clone() {
+            text(
+                &p,
+                c.pt(x, TOP_Y + h - 172.0),
+                Align2::LEFT_CENTER,
+                crate::ui::remote::clip_chars(&format!("读取失败：{e}"), 48),
+                c.px(9.0),
+                DANGER,
+            );
+        }
     } else {
         for (i, (name, role, handle, meta, status, online)) in demo_p12::ACCOUNTS.iter().enumerate()
         {
@@ -286,30 +375,16 @@ fn draw_accounts(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, red
             y += 60.0;
         }
     }
-    // 置灰按钮：调整角色 / 删除账号
+    // 置灰按钮：删除账号（暂不支持）；改角色在真实账号行内操作
     let by = TOP_Y + h - 150.0;
     if kit::btn(
         ui,
         c,
         x,
         by,
-        118.0,
+        150.0,
         28.0,
-        "调整角色 · 接口未开放",
-        ButtonKind::Ghost,
-        reduce,
-        false,
-    ) {
-        // 置灰
-    }
-    if kit::btn(
-        ui,
-        c,
-        x + 126.0,
-        by,
-        128.0,
-        28.0,
-        "删除账号 · 接口未开放",
+        "删除账号 · 暂不支持",
         ButtonKind::Ghost,
         reduce,
         false,
@@ -320,7 +395,7 @@ fn draw_accounts(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, red
         &p,
         c.pt(x + w, by),
         Align2::RIGHT_CENTER,
-        "角色由注册顺序决定",
+        "角色调整在账号行内完成",
         c.px(9.0),
         DIM,
     );
@@ -331,8 +406,8 @@ fn draw_accounts(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, red
         by + 40.0,
         w,
         56.0,
-        "首个注册账号为 admin，其后均为 member；服务端未提供修改角色 / 删除账号接口 → 按钮可见但置灰并写明原因，不隐藏。",
-        NoteKind::Warn,
+        "账号列表与改角色仅管理员可用；服务端禁止移除最后一个管理员（失败时显示服务端错误码）。删除账号与其它设备会话列表暂不支持。",
+        NoteKind::Info,
         9.5,
     );
     let _ = real;
@@ -340,7 +415,7 @@ fn draw_accounts(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, red
 
 fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, reduce: bool) {
     let p = ui.painter().clone();
-    let h = 350.0;
+    let h = 350.0 + extra_h(c);
     kit::panel_dense(&p, c.rect(MID_X, TOP_Y, MID_W, h), 15.0);
     let x = MID_X + 14.0;
     let w = MID_W - 28.0;
@@ -355,7 +430,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         }
     } else {
         (
-            "阿星（虚构）".to_owned(),
+            "阿星".to_owned(),
             "admin".to_owned(),
             "@axing · usr_demo01".to_owned(),
         )
@@ -405,7 +480,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         (
             "账号 ID",
             if real {
-                "—（/auth/me 未返回用户 ID）".to_owned()
+                "—（账号列表可查看 ID）".to_owned()
             } else {
                 "usr_demo01".to_owned()
             },
@@ -414,9 +489,9 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         (
             "角色",
             if role == "admin" {
-                "admin（首个注册账号）".to_owned()
+                "admin（管理员）".to_owned()
             } else {
-                format!("{role}（注册顺序决定）")
+                format!("{role}（成员）")
             },
             INK2,
         ),
@@ -430,7 +505,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
             if real {
                 "有效 · 本机已连接".to_owned()
             } else {
-                "有效 · 本机在线（自编示例）".to_owned()
+                "有效 · 本机在线".to_owned()
             },
             OK,
         ),
@@ -439,7 +514,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
             if real {
                 "—".to_owned()
             } else {
-                "2027-01-01 22:06（示意）".to_owned()
+                "2027-01-01 22:06".to_owned()
             },
             DIM,
         ),
@@ -483,7 +558,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         if real {
             st.whoami();
         } else {
-            st.toast.show("演示：GET /auth/me（连接后可用）");
+            st.toast.show("未连接服务端：连接后可读取 /auth/me");
         }
     }
     if kit::btn(
@@ -501,7 +576,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         if real {
             st.disconnect_remote();
         } else {
-            st.toast.show("演示态：未连接服务端，没有可退出的会话");
+            st.toast.show("未连接服务端，没有可退出的会话");
         }
     }
     if kit::btn(
@@ -511,7 +586,7 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         by + 36.0,
         120.0,
         28.0,
-        "其它会话列表 · 接口未开放",
+        "其它会话列表 · 暂不支持",
         ButtonKind::Ghost,
         reduce,
         false,
@@ -523,9 +598,9 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
         &p,
         c,
         x,
-        TOP_Y + 394.0,
+        TOP_Y + h + 44.0,
         w,
-        "登录成功签发 Bearer 会话；退出登录（POST /auth/logout）撤销当前会话。未登录或会话失效 → 401 UNAUTHENTICATED；登录失败 → 401 INVALID_CREDENTIALS。现状只提供当前会话（/auth/me），没有「其它设备会话」列表接口。",
+        "登录成功签发 Bearer 会话；退出登录（POST /auth/logout）撤销当前会话。未登录或会话失效 → 401 UNAUTHENTICATED；登录失败 → 401 INVALID_CREDENTIALS。当前只提供当前会话（/auth/me），其它设备会话列表暂不支持。",
         9.0,
         DIM,
         14.5,
@@ -534,11 +609,11 @@ fn draw_current(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, real: bool, redu
 
 fn draw_perms(ui: &mut Ui, c: &Canvas, real: bool) {
     let p = ui.painter().clone();
-    let h = 462.0;
-    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, RIGHT_W, h), 15.0);
+    let h = 462.0 + extra_h(c);
+    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, right_w(c), h), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
-    kit::section(&p, c, x, TOP_Y + 24.0, w, "权限说明", "按服务端实现设计");
+    let w = right_w(c) - 28.0;
+    kit::section(&p, c, x, TOP_Y + 24.0, w, "权限说明", "管理员与成员");
     kit::hline(&p, c, x, x + w, TOP_Y + 42.0, with_alpha(LINE, 170));
     let col1 = x;
     let col2 = x + w - 300.0;
@@ -556,7 +631,7 @@ fn draw_perms(ui: &mut Ui, c: &Canvas, real: bool) {
         &p,
         c.pt(col2, hy),
         Align2::LEFT_CENTER,
-        "admin（当前）",
+        "admin",
         c.px(9.5),
         DIM,
     );
@@ -617,8 +692,8 @@ fn draw_perms(ui: &mut Ui, c: &Canvas, real: bool) {
         TOP_Y + 280.0,
         w,
         62.0,
-        "口径提示：与设计方案 v0.5「全员管理员」不一致——界面按服务端实现（首个 admin、其后 member）设计；待口径裁决（总体方案 §9 开放问题 1）。本页不画「全员管理员」。",
-        NoteKind::Warn,
+        "角色规则：首个注册账号为 admin，其余为 member；管理员可在账号列表调整角色，但不能移除最后一个管理员。",
+        NoteKind::Info,
         9.5,
     );
     let mut px = x;
@@ -653,10 +728,45 @@ fn draw_perms(ui: &mut Ui, c: &Canvas, real: bool) {
         x,
         py + 22.0,
         w,
-        "错误码先翻译成中文再展示；密码只走 HTTPS / 本机回环，不回显、不写日志、不进截图。演示账号与时间均为自编示例。",
+        "错误码先翻译成中文再展示；密码只走 HTTPS / 本机回环，不回显、不写日志、不进截图。离线示例账号与时间仅用于界面展示。",
         9.5,
         DIM,
         15.0,
     );
     let _ = real;
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 468.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 628.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn panels_extend_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((extra_h(&base) - 0.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((extra_h(&tall) - 180.0).abs() < 1e-3);
+    }
 }

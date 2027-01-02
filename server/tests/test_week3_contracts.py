@@ -29,9 +29,9 @@ SAMPLE_IMPORT_MANIFEST = ROOT / "shared" / "import-templates" / "sample-import" 
 TEACHING_PATHS_DIR = ROOT / "shared" / "samples" / "teaching-paths"
 
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-EXPECTED_OPERATION_COUNT = 156
-EXPECTED_PATH_COUNT = 107
-EXPECTED_VALIDATION_ERROR_OPERATIONS = 141
+EXPECTED_OPERATION_COUNT = 158
+EXPECTED_PATH_COUNT = 109
+EXPECTED_VALIDATION_ERROR_OPERATIONS = 143
 ERROR_RESPONSE_REF = "#/components/schemas/ErrorResponse"
 EXPECTED_GROUP_COUNTS = {
     "system": 2,
@@ -42,7 +42,7 @@ EXPECTED_GROUP_COUNTS = {
     "question-types": 4,
     "reviews": 7,
     "jobs": 5,
-    "auth": 4,
+    "auth": 6,
     "ingest": 14,
     "teaching-paths": 7,
     "notes": 8,
@@ -105,7 +105,7 @@ def _route_group(path: str) -> str:
         return "reviews"
     if path.startswith("/api/v1/jobs"):
         return "jobs"
-    if path.startswith("/api/v1/auth"):
+    if path.startswith(("/api/v1/auth", "/api/v1/admin/users")):
         return "auth"
     if path.startswith(("/api/v1/assets", "/api/v1/figures", "/api/v1/ingest")):
         return "ingest"

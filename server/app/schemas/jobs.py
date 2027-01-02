@@ -90,10 +90,12 @@ class JobOut(_StrictModel):
 
 
 class JobListOut(_StrictModel):
-    """任务列表（``id`` 升序游标分页）：``next_cursor`` 为末页时是 ``None``。"""
+    """任务列表（``id`` 升序游标分页）：``next_cursor`` 为末页时是 ``None``；
+    ``total`` 为过滤后的任务总数（不受分页影响）。"""
 
     items: list[JobOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 __all__ = [

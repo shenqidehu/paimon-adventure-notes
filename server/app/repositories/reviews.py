@@ -75,6 +75,7 @@ from app.errors import (
     UnauthorizedError,
     UnprocessableError,
 )
+from app.repositories.rubric_writeback import APPROVED_DECISIONS, sync_inline_rubric
 from app.repositories.sources import now_utc_iso
 
 #: 可审核目标类型 → 表名（硬编码白名单；SQL 表名只来自此映射）。
@@ -489,6 +490,10 @@ def apply_transition(
                     now,
                 ),
             )
+            # rubric 审核通过（approved / approved_with_changes）：同一事务内把采分点/总分
+            # 回写到引用该 rubric 的题目的内联 rubric（幂等；不触发回退/驳回；不改题干等）。
+            if target_type == "rubric" and action == "decide" and new_status in APPROVED_DECISIONS:
+                sync_inline_rubric(conn, target_id, actor_id=actor_id, now=now, decision=new_status)
             if target_type == "source":
                 updated_target = conn.execute(
                     "SELECT status, updated_at FROM sources WHERE id = ?",
@@ -534,8 +539,8 @@ def list_audit_logs(
     decision: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """按过滤条件列出审计记录（``id`` 升序，游标分页），返回 ``(items, next_cursor)``。
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """按过滤条件列出审计记录（``id`` 升序，游标分页），返回 ``(items, next_cursor, total)``。
 
     过滤列只来自固定白名单列名，值一律通过 ``?`` 绑定；``cursor`` 为上一页最后一项的
     ``id``（空串视为未提供），下一页取 ``id > cursor``；``LIMIT limit + 1`` 判断是否还有
@@ -554,6 +559,11 @@ def list_audit_logs(
         if value is not None:
             filters.append(f"{column} = ?")
             params.append(value)
+    count_where = f" WHERE {' AND '.join(filters)}" if filters else ""
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM audit_logs{count_where}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor:
         filters.append("id > ?")
         params.append(cursor)
@@ -563,9 +573,9 @@ def list_audit_logs(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_audit_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def _encode_pending_cursor(target_type: str, target_id: str) -> str:
@@ -763,6 +773,36 @@ def _attach_pending_meta(conn: sqlite3.Connection, items: list[dict[str, object]
         item["summary"] = summary
 
 
+def _attach_pending_submitters(conn: sqlite3.Connection, items: list[dict[str, object]]) -> None:
+    """为待审列表项附加最近提交人（``submitted_by``）与显示名（``submitted_by_name``）。
+
+    ``submitted_by`` 取该目标最近一次 ``action='submit_review'`` 审计的 ``submitted_by``
+    （无提交记录为 ``None``）；``submitted_by_name`` 取 ``users.display_name``（用户不存在
+    或未设置显示名时为 ``None``）。只读，不修改任何表数据。
+    """
+    if not items:
+        return
+    submitters: dict[tuple[str, str], str | None] = {}
+    for item in items:
+        key = (str(item["target_type"]), str(item["target_id"]))
+        submitters[key] = latest_submitter(conn, key[0], key[1])
+    user_ids = sorted({value for value in submitters.values() if isinstance(value, str)})
+    names: dict[str, str | None] = {}
+    if user_ids:
+        placeholders = ", ".join("?" for _ in user_ids)
+        rows = conn.execute(
+            f"SELECT id, display_name FROM users WHERE id IN ({placeholders})", user_ids
+        ).fetchall()
+        for row in rows:
+            display_name = row["display_name"]
+            names[str(row["id"])] = display_name if isinstance(display_name, str) else None
+    for item in items:
+        key = (str(item["target_type"]), str(item["target_id"]))
+        submitter = submitters.get(key)
+        item["submitted_by"] = submitter
+        item["submitted_by_name"] = names.get(submitter) if submitter is not None else None
+
+
 def list_pending(
     conn: sqlite3.Connection,
     target_type: str | None = None,
@@ -770,8 +810,9 @@ def list_pending(
     limit: int,
     cursor: str | None = None,
     include_meta: bool = False,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出待审（``status='pending_review'``）的可审核目标，返回 ``(items, next_cursor)``。
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出待审（``status='pending_review'``）的可审核目标，返回
+    ``(items, next_cursor, total)``。
 
     - 给定 ``target_type``：只查对应白名单表，按 ``target_id``（即主键 ``id``）升序；
       ``cursor`` 为上一页最后一项的 ``target_id``（空串视为未提供）；``next_cursor`` 为
@@ -783,9 +824,11 @@ def list_pending(
     - 未知 ``target_type`` 抛 422 ``INVALID_REVIEW_TARGET_TYPE``（``details={"field":
       "target_type"}``）。
 
-    每一项为 ``{"target_type", "target_id", "status", "version", "updated_at"}``；
-    ``include_meta=True`` 时每项额外带 ``title`` 与 ``summary``（S3 待审摘要，可为 None，
-    从对应实体的标题/题干/描述等字段只读提取并按字符数截断；不改变原表数据）。
+    每一项为 ``{"target_type", "target_id", "status", "version", "updated_at",
+    "submitted_by", "submitted_by_name"}``；``include_meta=True`` 时每项额外带 ``title``
+    与 ``summary``（S3 待审摘要，可为 None，从对应实体的标题/题干/描述等字段只读提取并
+    按字符数截断；不改变原表数据）。``total`` 为满足条件（可选 ``target_type`` 过滤）的
+    待审条目总数（``COUNT(*)``，不受 ``cursor``/``limit`` 分页影响）。
     """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
@@ -797,6 +840,10 @@ def list_pending(
     if target_type is not None:
         table = _table_for(target_type)
         params: list[object] = []
+        count_row = conn.execute(
+            f"SELECT COUNT(*) AS n FROM {table} WHERE status = 'pending_review'"
+        ).fetchone()
+        total = int(count_row["n"]) if count_row is not None else 0
         if target_type == "source":
             cursor_clause = ""
             if cursor:
@@ -834,9 +881,10 @@ def list_pending(
         else:
             page = items[:limit]
             next_cursor = str(page[-1]["target_id"])
+        _attach_pending_submitters(conn, page)
         if include_meta:
             _attach_pending_meta(conn, page)
-        return page, next_cursor
+        return page, next_cursor, total
 
     branches: list[str] = []
     params = []
@@ -854,6 +902,14 @@ def list_pending(
             )
         params.extend([type_value, "pending_review"])
     merged_sql = " UNION ALL ".join(branches)
+    count_branches = [
+        f"SELECT 1 AS one FROM {table_name} WHERE status = 'pending_review'"
+        for table_name in REVIEW_TARGETS.values()
+    ]
+    total_row = conn.execute(
+        "SELECT COUNT(*) AS n FROM (" + " UNION ALL ".join(count_branches) + ")"
+    ).fetchone()
+    total = int(total_row["n"]) if total_row is not None else 0
     after: tuple[str, str] | None = None
     if cursor:
         after = _decode_pending_cursor(cursor)
@@ -883,9 +939,10 @@ def list_pending(
         page = items[:limit]
         last = page[-1]
         next_cursor = _encode_pending_cursor(str(last["target_type"]), str(last["target_id"]))
+    _attach_pending_submitters(conn, page)
     if include_meta:
         _attach_pending_meta(conn, page)
-    return page, next_cursor
+    return page, next_cursor, total
 
 
 __all__ = [

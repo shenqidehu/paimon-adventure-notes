@@ -1,4 +1,4 @@
-//! 设置页（验收用演示开关，不写盘）与 P1/P2 占位页。
+//! 设置页（连接与 AI、外观与状态）与手机端对应页的桌面摘要。
 
 use egui::{Align2, Color32, Painter, Ui};
 use q1_ui::theme::{self, DANGER, DIM, GOLD, INK, INK2, LINE, MUTED, OK, PANEL2, SKY, WARN};
@@ -9,20 +9,26 @@ use crate::ui::demo;
 use crate::ui::kit::{self, NoteKind};
 use crate::ui::remote::{self, RemoteStatus};
 use crate::ui::state::{
-    DesktopState, DiffState, INNER_W, INNER_X0, ItemState, LOGICAL_H, LOGICAL_W, PAD, Page,
-    Perspective, StarView, TOPBAR_H,
+    DesktopState, DiffState, INNER_X0, ItemState, Page, Perspective, StarView, TOPBAR_H,
 };
 
-/// 左列顶部「连接与 AI」面板高度（真实连接区 + 两个演示开关）。
+/// 左列顶部「连接与 AI」面板高度（真实连接区 + 状态开关）。
 const CONNECT_H: f32 = 408.0;
 
-/// 设置页：验收时切换连接 / 降级 / 空态 / 未出图状态（全部为本地演示开关，不写盘、不上传）。
+/// 设置页左列宽度：按可用宽比例分配（1440 宽时 580）。
+fn settings_left_w(c: &Canvas) -> f32 {
+    (c.inner_w() * (580.0 / 1184.0)).clamp(480.0, 660.0)
+}
+
+/// 设置页：连接与 AI 配置 + 外观与显示状态（全部本地生效，不写盘、不上传）。
 pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let x0 = INNER_X0;
     let y0 = TOPBAR_H + 14.0;
-    let left_w = 580.0;
+    let left_w = settings_left_w(c);
     let right_x = x0 + left_w + 20.0;
-    let right_w = INNER_W - left_w - 20.0;
+    let right_w = c.inner_w() - left_w - 20.0;
+    // 内容底部：状态行上沿再留 PAD（1440×900 时 852）。
+    let bottom = c.bottom();
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
 
@@ -31,11 +37,11 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         draw_connection(ui, c, st);
     });
 
-    // ---------- 左列 · 动效与未出图状态（两列 × 6 行，全部 11 个验收开关仍可见） ----------
+    // ---------- 左列 · 动效与显示状态（两列 × 6 行，全部 11 个验收开关仍可见） ----------
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
         let top = y0 + CONNECT_H + 14.0;
-        let (x, y, w, h) = (x0, top, left_w, LOGICAL_H - 28.0 - PAD - top - 8.0);
+        let (x, y, w, h) = (x0, top, left_w, bottom - top - 8.0);
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         kit::section(
             &p,
@@ -43,8 +49,8 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             x + 16.0,
             y + 22.0,
             w - 32.0,
-            "动效与未出图状态",
-            "Q6 状态补全",
+            "动效与显示状态",
+            "外观与交互反馈",
         );
         let rows: [(&str, &str, bool); 11] = [
             (
@@ -52,52 +58,40 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 "关闭全部装饰动画；交互反馈仍即时",
                 st.reduce_motion,
             ),
+            ("待办为空", "待审 0 · 失败任务 0 · 摘要空态", st.todos_empty),
             (
-                "待办为空（D-01 空态）",
-                "待审 0 · 失败任务 0 · 摘要空态",
-                st.todos_empty,
-            ),
-            (
-                "无评分细则（D-08 降级）",
+                "无评分细则",
                 "整栏参考解析，不给分、不显总分",
                 !st.has_rubric,
             ),
+            ("批量框选", "已选 3 个星点，批量按钮置灰", st.batch_mode()),
             (
-                "批量框选态（D-02）",
-                "已选 3 个星点，批量按钮置灰",
-                st.batch_mode(),
-            ),
-            (
-                "知识树视图（D-02）",
+                "知识树视图",
                 "缩进列表替代星图画布",
                 st.star_view == StarView::Tree,
             ),
             (
-                "问派蒙侧栏收起（D-04）",
+                "问派蒙侧栏收起",
                 "收成 44px 窄条，可点 › 展开",
                 st.paimon_collapsed,
             ),
-            ("拖拽悬停（D-05）", "上传区显示悬停态", st.drag_hover),
+            ("拖拽悬停", "上传区显示悬停态", st.drag_hover),
             (
-                "导入失败回滚（D-05）",
+                "导入失败回滚",
                 "错误条 + 回滚说明，不产生数据",
                 st.import_rollback,
             ),
             (
-                "批阅存疑已定（D-08）",
+                "批阅存疑已定",
                 "「列出动量守恒式」给 2 分 → 6/8",
                 st.point_scores[2] == Some(2),
             ),
             (
-                "笔记 diff 已应用（D-03）",
+                "笔记 diff 已应用",
                 "笔记 1 显示「已应用 · 可撤销」",
                 st.diff_state == DiffState::Applied,
             ),
-            (
-                "已回写回响（D-08）",
-                "回写区显示已回写 · 可改判",
-                st.echo_written,
-            ),
+            ("已回写回响", "回写区显示已回写 · 可改判", st.echo_written),
         ];
         let row_h = 47.0;
         let col_gap = 14.0;
@@ -153,7 +147,7 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             x + 16.0,
             y + 22.0,
             w - 32.0,
-            "录入校对 · 条目状态（D-06）",
+            "录入校对 · 条目状态",
             "顶栏 / 字段 / 按钮联动",
         );
         text(
@@ -223,8 +217,8 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             x + 16.0,
             y + 22.0,
             w - 32.0,
-            "把关台 · 演示视角（D-07）",
-            "非 admin / 自审 / 非法流转",
+            "把关台 · 视角预览",
+            "非管理员 / 自审 / 非法流转",
         );
         let mut cx = x + 18.0;
         for persp in Perspective::ALL.iter() {
@@ -237,9 +231,9 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             }
             cx += cw + 8.0;
         }
-        let reason = st.decide_disabled_reason().unwrap_or(
-            "当前视角：admin 阿星，不是提交人，状态 = 待审 → 通过 / 修改后通过 / 驳回可用",
-        );
+        let reason = st
+            .decide_disabled_reason()
+            .unwrap_or("当前视角：管理员，不是提交人，状态 = 待审 → 通过 / 修改后通过 / 驳回可用");
         let hh = kit::note_h(&p, c, reason, w - 36.0, 11.0);
         kit::note_line(
             &p,
@@ -258,15 +252,10 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         );
     });
 
-    // ---------- 右列 · 验收环境变量 ----------
+    // ---------- 右列 · 启动参数（环境变量） ----------
     kit::staggered(ui, c, elapsed, reduce, 4, |ui, c| {
         let p = ui.painter().clone();
-        let (x, y, w, h) = (
-            right_x,
-            y0 + 328.0,
-            right_w,
-            LOGICAL_H - 28.0 - PAD - (y0 + 328.0) - 8.0,
-        );
+        let (x, y, w, h) = (right_x, y0 + 328.0, right_w, bottom - (y0 + 328.0) - 8.0);
         kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
         kit::section(
             &p,
@@ -274,7 +263,7 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             x + 16.0,
             y + 22.0,
             w - 32.0,
-            "验收环境变量",
+            "启动参数（环境变量）",
             "启动前设置即可直接进入状态",
         );
         let lines: [(&str, &str); 16] = [
@@ -285,26 +274,26 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             ("Q1_REDUCE_MOTION=1", "关闭全部装饰动效"),
             (
                 "Q1_OFFLINE=1",
-                "未连接服务端（D-01 未连接态 / D-03·D-04 提交置灰）",
+                "未连接服务端（控制中心为未连接态 / 笔记与问派蒙提交置灰）",
             ),
-            ("Q1_AI_OFF=1", "D-04 未连接 AI 降级态"),
-            ("Q1_EMPTY=1", "D-01 待办为空"),
-            ("Q1_NO_RUBRIC=1", "D-08 无评分细则降级"),
-            ("Q1_DIFF_APPLIED=1", "D-03「已应用 · 可撤销」"),
-            ("Q1_BATCH=1", "D-02 批量框选态"),
-            ("Q1_TREE=1", "D-02 知识树视图"),
-            ("Q1_COLLAPSED=1", "D-04 收成 44px 窄条"),
-            ("Q1_DRAG=1", "D-05 拖拽悬停态"),
-            ("Q1_IMPORT_FAIL=1", "D-05 导入失败回滚态"),
-            ("Q1_ITEM=pending|edited|locked|discarded", "D-06 条目状态"),
+            ("Q1_AI_OFF=1", "问派蒙未连接 AI 降级态"),
+            ("Q1_EMPTY=1", "控制中心待办为空"),
+            ("Q1_NO_RUBRIC=1", "批阅台无评分细则降级"),
+            ("Q1_DIFF_APPLIED=1", "笔记「已应用 · 可撤销」"),
+            ("Q1_BATCH=1", "知识星图批量框选态"),
+            ("Q1_TREE=1", "知识星图知识树视图"),
+            ("Q1_COLLAPSED=1", "问派蒙侧栏收成 44px 窄条"),
+            ("Q1_DRAG=1", "上传区拖拽悬停态"),
+            ("Q1_IMPORT_FAIL=1", "上传区导入失败回滚态"),
             (
-                "Q1_PERSPECTIVE=admin|nonadmin|self|illegal",
-                "D-07 演示视角",
+                "Q1_ITEM=pending|edited|locked|discarded",
+                "录入校对条目状态",
             ),
-            ("Q1_MODAL=1", "D-07 决定确认弹窗（遮罩淡入）"),
+            ("Q1_PERSPECTIVE=admin|nonadmin|self|illegal", "把关台视角"),
+            ("Q1_MODAL=1", "把关台决定确认弹窗（遮罩淡入）"),
             (
                 "Q1_SCORE=resolved|partial",
-                "D-08 存疑已定 2 分 / 部分分 1 分",
+                "批阅台存疑已定 2 分 / 部分分 1 分",
             ),
         ];
         let mut ly = y + 52.0;
@@ -334,8 +323,6 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     });
 
     let _ = (
-        LOGICAL_W,
-        PAD,
         WARN,
         with_alpha(Color32::BLACK, 0),
         demo::ACCOUNT,
@@ -349,7 +336,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let x = INNER_X0;
     let y = TOPBAR_H + 14.0;
-    let w = 580.0;
+    let w = settings_left_w(c);
     let h = CONNECT_H;
     let p = ui.painter().clone();
     kit::panel_dense(&p, c.rect(x, y, w, h), 15.0);
@@ -360,7 +347,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             st.diag_size.0, st.diag_size.1, st.diag_ppp
         )
     } else {
-        "真实服务端 · 离线保持演示".to_owned()
+        "真实服务端 · 未连接时为离线模式".to_owned()
     };
     kit::section(
         &p,
@@ -414,10 +401,10 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         ),
         None => match st.auto_local_note.as_deref() {
             Some(note) => format!(
-                "{} · 等待接入（演示库自动登录；真实本地库请登录/注册）",
+                "{} · 等待接入（本地数据自动登录；自有本地库请登录或注册）",
                 remote::clip_chars(note, 30)
             ),
-            None => "连接后星图 / 知识总结卡 / 笔记 / 回响与万卷库列表使用真实数据；离线保持演示"
+            None => "连接后星图 / 知识总结卡 / 笔记 / 回响与万卷库列表使用服务端数据；未连接时为本地离线数据"
                 .to_owned(),
         },
     };
@@ -433,13 +420,13 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 两个演示开关（保留既有验收能力；与真实连接分开：真实连接由 remote.status 驱动）。
     let rows: [(&str, &str, bool); 2] = [
         (
-            "服务端连接（演示开关）",
-            "顶栏与各页按钮联动；默认演示代表态「已连接」",
+            "服务端连接",
+            "顶栏与各页按钮联动；关闭后按未连接处理",
             st.server_connected,
         ),
         (
             "AI 已配置（本地 API）",
-            "关闭后 D-04 显示「未连接 AI」降级条，入口不隐藏",
+            "关闭后问派蒙页显示「未连接 AI」降级条，入口不隐藏",
             st.ai_connected,
         ),
     ];
@@ -475,14 +462,14 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             if i == 0 {
                 st.server_connected = !st.server_connected;
                 st.toast.show(if st.server_connected {
-                    "已切为：已连接服务端（演示）"
+                    "已切为：已连接服务端"
                 } else {
-                    "已切为：未连接服务端（演示）"
+                    "已切为：未连接服务端"
                 });
             } else {
                 st.ai_connected = !st.ai_connected;
                 st.toast.show(if st.ai_connected {
-                    "已连接 AI（本地 API · 演示）"
+                    "已连接 AI（本地 API）"
                 } else {
                     "已切换为未连接 AI · 降级条生效"
                 });
@@ -503,7 +490,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         c,
         x + 18.0,
         y + 208.0,
-        "服务端地址（默认 http://127.0.0.1:8000，可用 Q1_REMOTE_URL）",
+        "服务端地址（默认 http://127.0.0.1:8000）",
     );
     kit::text_field(
         ui,
@@ -603,7 +590,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         by,
         128.0,
         32.0,
-        "断开（回到演示）",
+        "断开连接",
         ButtonKind::Danger,
         reduce,
         connected || connecting,
@@ -656,7 +643,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         &p,
         c.pt(x + 18.0, y + 396.0),
         Align2::LEFT_CENTER,
-        "本地数据自动接入：便携包=demo-data（演示库）· 仓库=server/data/q1.db（本地库）；Q1_AUTO_LOCAL_OFF=1 关闭。",
+        "本地数据自动接入：便携包使用内置本地库，源码仓库使用 server/data/q1.db；设置 Q1_AUTO_LOCAL_OFF=1 可关闭。",
         c.px(9.5),
         DIM,
     );
@@ -721,9 +708,9 @@ fn toggle_setting(st: &mut DesktopState, i: usize) {
         1 => {
             st.todos_empty = !st.todos_empty;
             st.toast.show(if st.todos_empty {
-                "待办为空（演示）"
+                "待办为空"
             } else {
-                "有待办（演示）"
+                "有待办"
             });
         }
         2 => {
@@ -750,7 +737,7 @@ fn toggle_setting(st: &mut DesktopState, i: usize) {
                 StarView::Tree
             };
             st.toast.show(if st.star_view == StarView::Tree {
-                "知识树视图（演示）"
+                "知识树视图"
             } else {
                 "星图视图"
             });
@@ -770,7 +757,7 @@ fn toggle_setting(st: &mut DesktopState, i: usize) {
         6 => {
             st.drag_hover = !st.drag_hover;
             st.toast.show(if st.drag_hover {
-                "拖拽悬停态（演示）"
+                "拖拽悬停态"
             } else {
                 "拖拽空闲态"
             });
@@ -778,7 +765,7 @@ fn toggle_setting(st: &mut DesktopState, i: usize) {
         7 => {
             st.import_rollback = !st.import_rollback;
             st.toast.show(if st.import_rollback {
-                "导入失败回滚态（演示）"
+                "导入失败回滚态"
             } else {
                 "导入正常态"
             });
@@ -797,7 +784,7 @@ fn toggle_setting(st: &mut DesktopState, i: usize) {
         10 => {
             st.echo_written = !st.echo_written;
             st.toast.show(if st.echo_written {
-                "已回写回响（演示）"
+                "已回写回响"
             } else {
                 "未回写回响"
             });
@@ -868,8 +855,8 @@ pub fn draw_placeholder(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, page: Pa
 
     let w = 480.0;
     let h = 286.0;
-    let x = INNER_X0 + (INNER_W - w) * 0.5;
-    let y = 70.0 + (802.0 - h) * 0.5 - 16.0;
+    let x = INNER_X0 + (c.inner_w() - w) * 0.5;
+    let y = 70.0 + ((c.bottom() - 70.0) - h) * 0.5 - 16.0;
     let shown_subtitle = real_subtitle.unwrap_or_else(|| subtitle.to_owned());
     // 列表卡最多显示 5 行，长文本按字符截断。
     let lines: Vec<String> = real_lines
@@ -908,7 +895,7 @@ pub fn draw_placeholder(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, page: Pa
             c.px(12.5),
             INK2,
         );
-        let note = "P1/P2 页面 · 待出图审批后实现";
+        let note = "完整视图在手机端";
         let pw = kit::pill_w(note, 11.5);
         widgets::pill(
             &p,
@@ -923,7 +910,7 @@ pub fn draw_placeholder(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, page: Pa
             &p,
             c.pt(x + w * 0.5, y + 200.0),
             Align2::CENTER_CENTER,
-            "P0 已落地：控制中心 · 知识星图 · 笔记 · 问派蒙 · 数据上传 · 录入校对 · 把关台 · 批阅台",
+            "桌面端提供数据摘要；完整功能请在手机端查看",
             c.px(10.5),
             DIM,
         );
@@ -956,7 +943,7 @@ pub fn draw_placeholder(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, page: Pa
                 &p,
                 c.pt(x + 18.0, ly + 22.0),
                 Align2::LEFT_CENTER,
-                "来自所连服务端的真实数据",
+                "来自所连服务端的数据",
                 c.px(11.5),
                 SKY,
             );

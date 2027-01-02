@@ -250,7 +250,7 @@ def _list(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/sources", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted(ids)
     for item in payload["items"]:
@@ -638,7 +638,7 @@ def test_create_rejects_invalid_payload_with_unified_422(
     assert error["details"] == {}
     listed = api_client.get("/api/v1/sources")
     assert listed.status_code == 200
-    assert listed.json() == {"items": [], "next_cursor": None}
+    assert listed.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -661,7 +661,11 @@ def test_create_rejects_non_object_body(api_client: TestClient) -> None:
     for body in ([], "text", 123):
         response = api_client.post("/api/v1/sources", json=body)
         _assert_error(response, 422, "VALIDATION_ERROR")
-    assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/sources").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -673,7 +677,11 @@ def test_create_global_scope_on_draft_is_rejected(api_client: TestClient) -> Non
     response = api_client.post("/api/v1/sources", json=_create_payload(usage_scope="global"))
     error = _assert_error(response, 422, "USAGE_SCOPE_NOT_ALLOWED")
     assert error["details"] == {"field": "usage_scope"}
-    assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/sources").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_create_global_scope_rejected_even_for_level_a(api_client: TestClient) -> None:
@@ -906,7 +914,11 @@ def test_get_source_with_unknown_or_hostile_id_returns_404(
     error = _assert_error(response, 404, "SOURCE_NOT_FOUND")
     assert error["details"] == {}
     assert bad_id not in response.text
-    assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/sources").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -917,7 +929,7 @@ def test_get_source_with_unknown_or_hostile_id_returns_404(
 def test_list_sources_empty_returns_empty_items_and_null_cursor(api_client: TestClient) -> None:
     response = api_client.get("/api/v1/sources")
     assert response.status_code == 200
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_list_sources_default_returns_all_sorted_by_id(api_client: TestClient) -> None:
@@ -1074,10 +1086,12 @@ def test_list_cursor_beyond_all_ids_returns_empty_page(api_client: TestClient) -
     assert _list(api_client, cursor="zzzz-大于所有-id-的游标") == {
         "items": [],
         "next_cursor": None,
+        "total": 6,
     }
     assert _list(api_client, cursor="src_ffffffffffffffffffffffffffffffff") == {
         "items": [],
         "next_cursor": None,
+        "total": 6,
     }
 
 
@@ -1085,10 +1099,15 @@ def test_list_cursor_with_sql_injection_is_treated_as_literal(api_client: TestCl
     created = make_source(api_client)
     # ``~``（0x7E）大于 ``s``（0x73）：作为字面量游标比所有 ``src_...`` ID 都大，故无结果；
     # 若游标被拼进 SQL 导致注入生效，则应返回已有记录。
-    assert _list(api_client, cursor="~~~' OR '1'='1") == {"items": [], "next_cursor": None}
+    assert _list(api_client, cursor="~~~' OR '1'='1") == {
+        "items": [],
+        "next_cursor": None,
+        "total": 1,
+    }
     assert _list(api_client, cursor="~~~'; DROP TABLE sources; --") == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
     remaining = _list(api_client)
     assert [item["id"] for item in remaining["items"]] == [created["id"]]
@@ -1432,7 +1451,11 @@ def test_patch_missing_source_returns_404_before_route_level_checks(
         response = api_client.patch(f"/api/v1/sources/{missing}", json=invalid_patch)
         error = _assert_error(response, 422, "VALIDATION_ERROR")
         assert error["details"] == {}
-    assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/sources").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 INVALID_PATCHES: list[tuple[str, dict[str, Any]]] = [
@@ -1653,7 +1676,11 @@ def test_append_verification_to_missing_source_returns_404(api_client: TestClien
     error = _assert_error(response, 404, "SOURCE_NOT_FOUND")
     assert error["details"] == {}
     assert missing not in response.text
-    assert api_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/sources").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1787,7 +1814,7 @@ def test_health_and_capabilities_never_create_database(
         assert not lazy_db.parent.exists()
         listed = lazy_client.get("/api/v1/sources")
         assert listed.status_code == 200
-        assert listed.json() == {"items": [], "next_cursor": None}
+        assert listed.json() == {"items": [], "next_cursor": None, "total": 0}
     assert lazy_db.exists()
     assert lazy_db.stat().st_size > 0
     assert default_db.exists() == existed_before
@@ -2262,7 +2289,11 @@ def test_patch_after_concurrent_delete_returns_404_without_dirty_state(
 
     with TestClient(create_app()) as client:
         assert client.get(f"/api/v1/sources/{source_id}").status_code == 404
-        assert client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+        assert client.get("/api/v1/sources").json() == {
+            "items": [],
+            "next_cursor": None,
+            "total": 0,
+        }
         # 连接与数据库处于干净、未残留事务的状态：同一应用可继续写入、许可校验与删除
         other = make_source(client, name="删除交错后新建（测试数据）")
         _set_source_status(client, other["id"], "approved")
@@ -2273,7 +2304,11 @@ def test_patch_after_concurrent_delete_returns_404_without_dirty_state(
         assert promoted.status_code == 200, promoted.text
         assert promoted.json()["usage_scope"] == "global"
         assert client.delete(f"/api/v1/sources/{other['id']}").status_code == 204
-        assert client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+        assert client.get("/api/v1/sources").json() == {
+            "items": [],
+            "next_cursor": None,
+            "total": 0,
+        }
 
 
 def test_concurrent_patch_and_delete_race_only_yields_allowed_outcomes(
@@ -2341,7 +2376,11 @@ def test_concurrent_patch_and_delete_race_only_yields_allowed_outcomes(
         assert patch_status in (200, 404), patch_statuses
 
     with TestClient(create_app()) as verify_client:
-        assert verify_client.get("/api/v1/sources").json() == {"items": [], "next_cursor": None}
+        assert verify_client.get("/api/v1/sources").json() == {
+            "items": [],
+            "next_cursor": None,
+            "total": 0,
+        }
         for source_id in source_ids:
             assert verify_client.get(f"/api/v1/sources/{source_id}").status_code == 404
         probe = make_source(verify_client, name="竞速后探针（测试数据）")

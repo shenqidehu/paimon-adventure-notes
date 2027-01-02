@@ -318,7 +318,7 @@ def _list_questions(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/questions", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted(ids)
     for item in payload["items"]:
@@ -1628,7 +1628,7 @@ def test_repo_list_questions_requires_positive_limit(tmp_path: Path) -> None:
             list_questions(conn, limit=0)
         with pytest.raises(ValueError):
             list_questions(conn, limit=-5)
-        assert list_questions(conn, limit=1) == ([], None)
+        assert list_questions(conn, limit=1) == ([], None, 0)
     finally:
         conn.close()
 
@@ -1657,25 +1657,25 @@ def test_repo_list_questions_filters_and_cursor(tmp_path: Path) -> None:
             _repo_noop_check,
         )
         third = create_question_checked(conn, _repo_question_data(2), _repo_noop_check)
-        rows, next_cursor = list_questions(conn, limit=2)
+        rows, next_cursor, _total = list_questions(conn, limit=2)
         assert [row["id"] for row in rows] == sorted([first["id"], second["id"], third["id"]])[:2]
         assert next_cursor == rows[-1]["id"]
-        rows2, next_cursor2 = list_questions(conn, limit=2, cursor=str(next_cursor))
+        rows2, next_cursor2, _total = list_questions(conn, limit=2, cursor=str(next_cursor))
         assert [row["id"] for row in rows2] == [sorted([first["id"], second["id"], third["id"]])[2]]
         assert next_cursor2 is None
-        rows, _ = list_questions(conn, knowledge_point="kp_1", limit=10)
+        rows, _, _total = list_questions(conn, knowledge_point="kp_1", limit=10)
         assert [row["id"] for row in rows] == [first["id"]]
-        rows, _ = list_questions(conn, knowledge_point="kp_10", limit=10)
+        rows, _, _total = list_questions(conn, knowledge_point="kp_10", limit=10)
         assert [row["id"] for row in rows] == [second["id"]]
-        rows, _ = list_questions(conn, parent_id=first["id"], limit=10)
+        rows, _, _total = list_questions(conn, parent_id=first["id"], limit=10)
         assert [row["id"] for row in rows] == [second["id"]]
-        rows, _ = list_questions(conn, variation_type="variant_a", limit=10)
+        rows, _, _total = list_questions(conn, variation_type="variant_a", limit=10)
         assert [row["id"] for row in rows] == [second["id"]]
-        rows, _ = list_questions(
+        rows, _, _total = list_questions(
             conn, subject="physics", parent_id=first["id"], variation_type="variant_a", limit=10
         )
         assert [row["id"] for row in rows] == [second["id"]]
-        rows, _ = list_questions(conn, content_hash=str(third["content_hash"]), limit=10)
+        rows, _, _total = list_questions(conn, content_hash=str(third["content_hash"]), limit=10)
         assert [row["id"] for row in rows] == [third["id"]]
     finally:
         conn.close()
@@ -2047,7 +2047,11 @@ def test_create_rejects_invalid_payload_with_422(
     error = _assert_error(response, 422, "VALIDATION_ERROR")
     assert error["message"] == "Validation error"
     assert error["details"] == {}
-    assert api_client.get("/api/v1/questions").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/questions").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 @pytest.mark.parametrize("body", [[], "text", 123], ids=["list", "string", "number"])
@@ -2056,7 +2060,11 @@ def test_create_rejects_non_object_json_body(api_client: TestClient, body: Any) 
     response = api_client.post("/api/v1/questions", json=body)
     error = _assert_error(response, 422, "VALIDATION_ERROR")
     assert error["details"] == {}
-    assert api_client.get("/api/v1/questions").json() == {"items": [], "next_cursor": None}
+    assert api_client.get("/api/v1/questions").json() == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -2233,7 +2241,7 @@ def test_filter_by_unknown_content_hash_returns_empty(api_client: TestClient) ->
     """随机 64 位小写 hex 无匹配 → 空列表。"""
     make_question(api_client)
     payload = _list_questions(api_client, content_hash="0" * 64)
-    assert payload == {"items": [], "next_cursor": None}
+    assert payload == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -2275,7 +2283,7 @@ def test_filter_by_content_hash_combined_with_other_filters(api_client: TestClie
     hit = _list_questions(api_client, content_hash=first["content_hash"], subject="math")
     assert _ids(hit) == [first["id"]]
     miss = _list_questions(api_client, content_hash=first["content_hash"], subject="physics")
-    assert miss == {"items": [], "next_cursor": None}
+    assert miss == {"items": [], "next_cursor": None, "total": 0}
     hit_kp = _list_questions(
         api_client, content_hash=physics["content_hash"], subject="physics", knowledge_point="kp_1"
     )
@@ -2283,7 +2291,7 @@ def test_filter_by_content_hash_combined_with_other_filters(api_client: TestClie
     miss_kp = _list_questions(
         api_client, content_hash=physics["content_hash"], knowledge_point="kp_missing"
     )
-    assert miss_kp == {"items": [], "next_cursor": None}
+    assert miss_kp == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_patch_hash_input_recomputes_hash_and_updates_filter(api_client: TestClient) -> None:
@@ -2301,6 +2309,7 @@ def test_patch_hash_input_recomputes_hash_and_updates_filter(api_client: TestCli
     assert _list_questions(api_client, content_hash=old_hash) == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     assert _ids(_list_questions(api_client, content_hash=updated["content_hash"])) == [
         question["id"]
@@ -2337,6 +2346,7 @@ def test_patch_each_hash_input_field_recomputes_hash(
     assert _list_questions(api_client, content_hash=question["content_hash"]) == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -2711,7 +2721,7 @@ def test_create_variation_missing_required_subfield_returns_422(
     response = api_client.post("/api/v1/questions", json=_payload(0, variation=partial))
     error = _assert_error(response, 422, "VALIDATION_ERROR")
     assert error["details"] == {}
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize("variation_type", ["same_type", "same_method_hard", "variant_a"])
@@ -2759,7 +2769,7 @@ def test_create_original_with_empty_string_parent_returns_422_invalid_variation(
     )
     error = _assert_error(response, 422, "INVALID_VARIATION")
     assert error["details"] == {"field": "variation.parent_id"}
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -2783,7 +2793,7 @@ def test_create_variant_with_missing_parent_returns_404(
     error = _assert_error(response, 404, "QUESTION_NOT_FOUND")
     assert error["details"] == {"field": "variation.parent_id"}
     assert error["message"] == "Question not found"
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_create_variant_with_empty_string_parent_returns_404(api_client: TestClient) -> None:
@@ -2797,7 +2807,7 @@ def test_create_variant_with_empty_string_parent_returns_404(api_client: TestCli
     )
     error = _assert_error(response, 404, "QUESTION_NOT_FOUND")
     assert error["details"] == {"field": "variation.parent_id"}
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_create_variant_with_sql_injection_parent_returns_404(api_client: TestClient) -> None:
@@ -2815,7 +2825,7 @@ def test_create_variant_with_sql_injection_parent_returns_404(api_client: TestCl
     )
     error = _assert_error(response, 404, "QUESTION_NOT_FOUND")
     assert error["details"] == {"field": "variation.parent_id"}
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
     healthy = make_question(api_client, index=1)
     assert _ids(_list_questions(api_client)) == [healthy["id"]]
 
@@ -2886,7 +2896,11 @@ def test_patch_two_question_cycle_returns_422_variation_cycle(api_client: TestCl
     assert error["message"] == "Parent assignment would create a cycle"
     assert api_client.get(f"/api/v1/questions/{first['id']}").json() == first
     assert api_client.get(f"/api/v1/questions/{second['id']}").json() == second
-    assert _list_questions(api_client, parent_id=second["id"]) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client, parent_id=second["id"]) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
     assert _ids(_list_questions(api_client, parent_id=first["id"])) == [second["id"]]
 
 
@@ -2981,7 +2995,11 @@ def test_patch_parent_to_grandparent_is_allowed(api_client: TestClient) -> None:
     }
     assert updated["version"] == 2
     assert _ids(_list_questions(api_client, parent_id=a["id"])) == sorted([b["id"], c["id"]])
-    assert _list_questions(api_client, parent_id=b["id"]) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client, parent_id=b["id"]) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_patch_variant_to_another_parent(api_client: TestClient) -> None:
@@ -3017,6 +3035,7 @@ def test_patch_variant_to_another_parent(api_client: TestClient) -> None:
     assert _list_questions(api_client, parent_id=parent_one["id"]) == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     assert _ids(_list_questions(api_client, parent_id=parent_two["id"])) == [child["id"]]
     assert api_client.delete(f"/api/v1/questions/{parent_one['id']}").status_code == 204
@@ -3038,10 +3057,15 @@ def test_patch_variation_null_clears_relation(api_client: TestClient) -> None:
     assert cleared["content_hash"] == child["content_hash"]
     assert cleared["version"] == 2
     assert cleared["updated_at"] >= child["updated_at"]
-    assert _list_questions(api_client, parent_id=parent["id"]) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client, parent_id=parent["id"]) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
     assert _list_questions(api_client, variation_type="variant_a") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     assert api_client.delete(f"/api/v1/questions/{parent['id']}").status_code == 204
     assert api_client.get(f"/api/v1/questions/{child['id']}").json() == cleared
@@ -3078,6 +3102,7 @@ def test_list_by_parent_id_returns_direct_children_only(api_client: TestClient) 
     assert _list_questions(api_client, parent_id="q_" + "0" * 32) == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3104,6 +3129,7 @@ def test_list_by_variation_type_and_combined_parent_filter(api_client: TestClien
     assert _list_questions(api_client, variation_type="same_method_hard") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     combo = _list_questions(api_client, parent_id=root["id"], variation_type="variant_b")
     assert _ids(combo) == [variant_b["id"]]
@@ -3117,6 +3143,7 @@ def test_list_by_variation_type_and_combined_parent_filter(api_client: TestClien
     assert _list_questions(api_client, parent_id=root["id"], variation_type="original") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3169,8 +3196,12 @@ def test_delete_parent_after_children_removed_returns_204(api_client: TestClient
     assert removed_parent.status_code == 204
     assert removed_parent.content == b""
     _assert_error(api_client.get(f"/api/v1/questions/{parent['id']}"), 404, "QUESTION_NOT_FOUND")
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
-    assert _list_questions(api_client, parent_id=parent["id"]) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
+    assert _list_questions(api_client, parent_id=parent["id"]) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_delete_grandchild_keeps_parent_protection_intact(api_client: TestClient) -> None:
@@ -3192,7 +3223,7 @@ def test_delete_grandchild_keeps_parent_protection_intact(api_client: TestClient
     )
     assert api_client.delete(f"/api/v1/questions/{mid['id']}").status_code == 204
     assert api_client.delete(f"/api/v1/questions/{root['id']}").status_code == 204
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_delete_unrelated_question_does_not_affect_parent_or_children(
@@ -3278,6 +3309,7 @@ def test_patch_variation_type_change_with_same_parent_allowed(api_client: TestCl
     assert _list_questions(api_client, variation_type="variant_a") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3847,7 +3879,7 @@ def test_list_empty_returns_empty_items_and_null_cursor(api_client: TestClient) 
     """空库列表 → {"items": [], "next_cursor": null}。"""
     response = api_client.get("/api/v1/questions")
     assert response.status_code == 200
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_list_default_limit_is_50(api_client: TestClient) -> None:
@@ -3876,7 +3908,11 @@ def test_list_filters_by_subject(api_client: TestClient) -> None:
     assert _ids(_list_questions(api_client, subject="math")) == [math_q["id"]]
     assert _ids(_list_questions(api_client, subject="physics")) == [physics_q["id"]]
     assert _ids(_list_questions(api_client, subject="other")) == [other_q["id"]]
-    assert _list_questions(api_client, subject="chemistry") == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client, subject="chemistry") == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
 
 def test_list_filters_by_question_form(api_client: TestClient) -> None:
@@ -3890,6 +3926,7 @@ def test_list_filters_by_question_form(api_client: TestClient) -> None:
     assert _list_questions(api_client, question_form="solution") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3904,6 +3941,7 @@ def test_list_filters_by_difficulty(api_client: TestClient) -> None:
     assert _list_questions(api_client, difficulty="gaokao_final") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3923,7 +3961,11 @@ def test_list_filters_by_status_and_ownership(api_client: TestClient) -> None:
     assert _ids(_list_questions(api_client, status="draft")) == [draft_q["id"]]
     assert _ids(_list_questions(api_client, status="approved")) == [approved_q["id"]]
     assert _ids(_list_questions(api_client, status="archived")) == [archived_q["id"]]
-    assert _list_questions(api_client, status="rejected") == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client, status="rejected") == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
     assert _ids(_list_questions(api_client, ownership="local")) == [draft_q["id"]]
     assert _ids(_list_questions(api_client, ownership="global")) == [approved_q["id"]]
     assert _ids(_list_questions(api_client, ownership="personal")) == [archived_q["id"]]
@@ -3936,6 +3978,7 @@ def test_list_filters_by_status_and_ownership(api_client: TestClient) -> None:
     assert _list_questions(api_client, status="approved", ownership="personal") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
 
@@ -3953,6 +3996,7 @@ def test_list_filters_by_knowledge_point_with_exact_array_match(api_client: Test
         assert _list_questions(api_client, knowledge_point=non_match) == {
             "items": [],
             "next_cursor": None,
+            "total": 0,
         }, non_match
     assert third["id"] not in _ids(_list_questions(api_client, knowledge_point="kp_1"))
     assert first["id"] not in _ids(_list_questions(api_client, knowledge_point="kp_10"))
@@ -4011,6 +4055,7 @@ def test_list_combined_filters(api_client: TestClient) -> None:
     assert _list_questions(api_client, subject="physics", ownership="personal") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     assert _list_questions(
         api_client,
@@ -4018,7 +4063,7 @@ def test_list_combined_filters(api_client: TestClient) -> None:
         question_form="choice",
         difficulty="basic",
         knowledge_point="kp_2",
-    ) == {"items": [], "next_cursor": None}
+    ) == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -4127,10 +4172,12 @@ def test_list_cursor_beyond_last_returns_empty(api_client: TestClient) -> None:
     assert _list_questions(api_client, cursor="q_" + "z" * 32) == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
     assert _list_questions(api_client, cursor="zzzz-not-a-question-id") == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
 
 
@@ -4140,6 +4187,7 @@ def test_list_cursor_equal_to_last_id_returns_empty(api_client: TestClient) -> N
     assert _list_questions(api_client, cursor=question["id"]) == {
         "items": [],
         "next_cursor": None,
+        "total": 1,
     }
 
 
@@ -4259,7 +4307,7 @@ def test_health_and_capabilities_never_create_database_with_questions_router(
         assert not db_path.exists()
         listed = client.get("/api/v1/questions")
         assert listed.status_code == 200
-        assert listed.json() == {"items": [], "next_cursor": None}
+        assert listed.json() == {"items": [], "next_cursor": None, "total": 0}
     assert db_path.exists()
 
 
@@ -4363,10 +4411,12 @@ def test_injection_strings_as_filter_params_are_bound_as_values(api_client: Test
         assert _list_questions(api_client, knowledge_point=injection) == {
             "items": [],
             "next_cursor": None,
+            "total": 0,
         }
         assert _list_questions(api_client, parent_id=injection) == {
             "items": [],
             "next_cursor": None,
+            "total": 0,
         }
         _list_questions(api_client, cursor=injection)
     assert api_client.get(f"/api/v1/questions/{question['id']}").json() == question
@@ -4404,7 +4454,7 @@ def test_special_and_overlong_ids_return_404_not_500(api_client: TestClient, bad
     assert patch_error["details"] == {}
     delete_error = _assert_error(api_client.delete(path), 404, "QUESTION_NOT_FOUND")
     assert delete_error["details"] == {}
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_encoded_slash_in_id_returns_unified_404(api_client: TestClient) -> None:
@@ -4412,7 +4462,7 @@ def test_encoded_slash_in_id_returns_unified_404(api_client: TestClient) -> None
     response = api_client.get("/api/v1/questions/q_a%2Fb")
     error = _assert_error(response, 404, "NOT_FOUND")
     assert error["details"] == {}
-    assert _list_questions(api_client) == {"items": [], "next_cursor": None}
+    assert _list_questions(api_client) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_error_responses_never_leak_internal_details(
@@ -4488,4 +4538,4 @@ def test_questions_persist_across_testclient_restart(
         assert second_client.get(f"/api/v1/questions/{parent['id']}").json() == third
         assert second_client.delete(f"/api/v1/questions/{child['id']}").status_code == 204
         assert second_client.delete(f"/api/v1/questions/{parent['id']}").status_code == 204
-        assert _list_questions(second_client) == {"items": [], "next_cursor": None}
+        assert _list_questions(second_client) == {"items": [], "next_cursor": None, "total": 0}

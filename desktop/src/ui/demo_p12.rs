@@ -10,29 +10,29 @@ pub fn sources() -> Vec<SourceView> {
     vec![
         SourceView {
             id: "src_demo01".into(),
-            name: "自编课程标准摘录（虚构）".into(),
+            name: "普通高中物理课程标准摘录".into(),
             level: "A".into(),
             source_type: "curriculum_standard".into(),
             status: "approved".into(),
             usage_scope: "personal".into(),
-            version: "自编示例 · 2026".into(),
+            version: "2026 版".into(),
             loc_page: "18".into(),
             loc_chapter: "课标 · 页码 18".into(),
-            entered_by: "阿星（虚构）".into(),
-            reviewed_by: "老周（虚构）".into(),
-            license_note: "自编示例，仅用于版式演示".into(),
+            entered_by: "阿星".into(),
+            reviewed_by: "老周".into(),
+            license_note: "仅供个人学习与教学参考".into(),
             verifications: vec![
                 VerificationView {
                     method: "cross_source_agreement".into(),
                     result: "通过".into(),
-                    verified_by: "老周（虚构）".into(),
+                    verified_by: "老周".into(),
                     verified_at: "2026-12-29 21:10".into(),
                     note: "与教材目录一致".into(),
                 },
                 VerificationView {
                     method: "manual_review".into(),
                     result: "通过".into(),
-                    verified_by: "小光（虚构）".into(),
+                    verified_by: "小光".into(),
                     verified_at: "2026-12-29 21:40".into(),
                     note: String::new(),
                 },
@@ -42,34 +42,34 @@ pub fn sources() -> Vec<SourceView> {
         },
         SourceView {
             id: "src_demo02".into(),
-            name: "自编教材 · 物理 选择性必修第一册（虚构）".into(),
+            name: "物理 · 选择性必修第一册".into(),
             level: "B".into(),
             source_type: "textbook".into(),
             status: "pending_review".into(),
             usage_scope: "personal".into(),
-            version: "自编示例 · 2026 版".into(),
+            version: "2026 版".into(),
             loc_page: "42".into(),
             loc_question_no: String::new(),
             loc_chapter: "第一章 动量".into(),
             loc_section: "第 3 节".into(),
             loc_clause: String::new(),
-            loc_note: "自编示例".into(),
-            entered_by: "阿星（虚构）".into(),
-            license_note: "自编示例，仅用于版式演示".into(),
+            loc_note: "第 3 节 动量守恒".into(),
+            entered_by: "阿星".into(),
+            license_note: "仅供个人学习与教学参考".into(),
             verifications: vec![
                 VerificationView {
                     method: "independent_recalculation".into(),
                     result: "通过".into(),
-                    verified_by: "小光（虚构）".into(),
+                    verified_by: "小光".into(),
                     verified_at: "2026-12-30 21:14".into(),
                     note: "独立推导 m₁v₁+m₂v₂=m₁v₁′+m₂v₂′，与摘录一致".into(),
                 },
                 VerificationView {
                     method: "textbook_cross_check".into(),
                     result: "通过".into(),
-                    verified_by: "阿星（虚构）".into(),
+                    verified_by: "阿星".into(),
                     verified_at: "2026-12-30 21:20".into(),
-                    note: "章节 / 小节定位与摘录一致（自编示例）".into(),
+                    note: "章节 / 小节定位与摘录一致".into(),
                 },
             ],
             updated_at: "2026-12-30T13:20:00Z".into(),
@@ -77,60 +77,60 @@ pub fn sources() -> Vec<SourceView> {
         },
         SourceView {
             id: "src_demo03".into(),
-            name: "自编教辅 · 动量专题（虚构）".into(),
+            name: "动量专题教辅".into(),
             level: "B".into(),
             source_type: "study_guide".into(),
             status: "approved".into(),
             usage_scope: "global".into(),
-            version: "自编示例".into(),
+            version: "2026 版".into(),
             loc_page: "36".into(),
             loc_question_no: "题号 4".into(),
             loc_chapter: "动量专题".into(),
-            entered_by: "小光（虚构）".into(),
-            reviewed_by: "阿星（虚构）".into(),
-            license_note: "自建示例内容，可公开".into(),
+            entered_by: "小光".into(),
+            reviewed_by: "阿星".into(),
+            license_note: "原创内容，可公开分享".into(),
             updated_at: "2026-12-30T02:00:00Z".into(),
             ..Default::default()
         },
         SourceView {
             id: "src_demo04".into(),
-            name: "自编科普「动量守恒」（虚构）".into(),
+            name: "科普文章「动量守恒」".into(),
             level: "C".into(),
             source_type: "web".into(),
             status: "draft".into(),
             usage_scope: "local_only".into(),
             loc_chapter: "第三章 · 碰撞".into(),
             loc_note: "仅作线索".into(),
-            entered_by: "阿澈（虚构）".into(),
+            entered_by: "阿澈".into(),
             license_note: "网络来源仅线索，不作依据".into(),
             updated_at: "2026-12-29T08:00:00Z".into(),
             ..Default::default()
         },
         SourceView {
             id: "src_demo05".into(),
-            name: "自编模拟卷 · 第 4 题（虚构）".into(),
+            name: "模拟卷 · 第 4 题".into(),
             level: "A".into(),
             source_type: "gaokao_real".into(),
             status: "approved".into(),
             usage_scope: "global".into(),
-            version: "自编示例".into(),
+            version: "2026 模拟卷".into(),
             loc_question_no: "题号 4".into(),
-            entered_by: "老周（虚构）".into(),
-            reviewed_by: "阿星（虚构）".into(),
-            license_note: "自编模拟题，可公开".into(),
+            entered_by: "老周".into(),
+            reviewed_by: "阿星".into(),
+            license_note: "原创模拟题，可公开".into(),
             updated_at: "2026-12-28T10:00:00Z".into(),
             ..Default::default()
         },
         SourceView {
             id: "src_demo06".into(),
-            name: "自编手记 · 动量守恒怎么用（虚构）".into(),
+            name: "学习手记 · 动量守恒怎么用".into(),
             level: "B".into(),
             source_type: "self_authored".into(),
             status: "approved".into(),
             usage_scope: "personal".into(),
             loc_note: "个人推导手记".into(),
-            entered_by: "阿星（虚构）".into(),
-            license_note: "个人自编笔记".into(),
+            entered_by: "阿星".into(),
+            license_note: "个人学习笔记".into(),
             updated_at: "2026-12-27T12:00:00Z".into(),
             ..Default::default()
         },
@@ -198,7 +198,7 @@ pub fn teaching_paths() -> Vec<TeachingPathView> {
             name: "数学 · 平面向量".into(),
             subject: "math".into(),
             stage: "senior".into(),
-            description: "数学平面向量（自编示例）".into(),
+            description: "数学平面向量".into(),
             volume_rules: vec![VolumeRuleView {
                 volume: "必修二".into(),
                 path: "normal".into(),
@@ -437,8 +437,8 @@ pub fn questions() -> Vec<QuestionView> {
     };
     vec![
         QuestionView {
-            stem_text: "光滑水平面上，A 球以 4 m/s 与静止 B 球正碰后共速。求 B 的质量范围。（自编示例）".into(),
-            answer: "m_B ≥ 1 kg（自编示例答案）".into(),
+            stem_text: "光滑水平面上，A 球以 4 m/s 与静止 B 球正碰后共速。求 B 的质量范围。".into(),
+            answer: "m_B ≥ 1 kg".into(),
             knowledge_points: vec!["动量守恒".into()],
             analysis_steps: vec!["碰撞过程动量守恒：m_A v_0 = (m_A + m_B) v".into()],
             content_hash: "sha256:7f3a…c12e".into(),
@@ -446,7 +446,7 @@ pub fn questions() -> Vec<QuestionView> {
             ..base("q_demo01", "choice", "basic", "approved", "")
         },
         QuestionView {
-            stem_text: "质量 1 kg 的小球以 4 m/s 撞墙、反弹 3 m/s，求动量变化量。（自编示例）".into(),
+            stem_text: "质量 1 kg 的小球以 4 m/s 撞墙、反弹 3 m/s，求动量变化量。".into(),
             answer: "−7 kg·m/s（取初速度方向为正）".into(),
             knowledge_points: vec!["动量定理".into()],
             analysis_steps: vec!["取向右为正：p₀ = +4 kg·m/s，p = −3 kg·m/s，Δp = p − p₀ = −7 kg·m/s".into()],
@@ -455,7 +455,7 @@ pub fn questions() -> Vec<QuestionView> {
             ..base("q_demo02", "choice", "basic", "approved", "")
         },
         QuestionView {
-            stem_text: "滑块 A 与弹簧相连，B 静止。求共同速度与最大弹性势能。（自编示例，父题）".into(),
+            stem_text: "滑块 A 与弹簧相连，B 静止。求共同速度与最大弹性势能。（父题）".into(),
             answer: "v = 1.5 m/s；E_p = 4.5 J（m₁ = m₂ = 2 kg，v₀ = 3 m/s）".into(),
             knowledge_points: vec!["动量守恒".into(), "机械能守恒".into()],
             analysis_steps: vec![
@@ -468,7 +468,7 @@ pub fn questions() -> Vec<QuestionView> {
             ..base("q_demo03", "solution", "medium", "approved", "")
         },
         QuestionView {
-            stem_text: "两滑块夹弹簧，求弹簧最短时的共同速度与最大弹性势能。（自编示例，同类型题）".into(),
+            stem_text: "两滑块夹弹簧，求弹簧最短时的共同速度与最大弹性势能。（同类型题）".into(),
             answer: "v = 1.5 m/s；E_p = 4.5 J".into(),
             knowledge_points: vec!["动量守恒".into(), "机械能守恒".into()],
             parent_id: "q_demo03".into(),
@@ -479,7 +479,7 @@ pub fn questions() -> Vec<QuestionView> {
             ..base("q_demo04", "solution", "medium", "approved", "")
         },
         QuestionView {
-            stem_text: "滑块 A（m₁=2 kg）以 v₀=3 m/s 向右运动，与静止的滑块 B（m₂=2 kg）通过轻弹簧相连。求弹簧压缩到最短时两滑块的共同速度大小与弹簧的最大弹性势能。（自编示例）".into(),
+            stem_text: "滑块 A（m₁=2 kg）以 v₀=3 m/s 向右运动，与静止的滑块 B（m₂=2 kg）通过轻弹簧相连。求弹簧压缩到最短时两滑块的共同速度大小与弹簧的最大弹性势能。".into(),
             answer: "(1) v = 1.5 m/s   (2) E_p = 4.5 J".into(),
             knowledge_points: vec!["动量守恒".into(), "机械能守恒".into()],
             thinking_methods: vec!["守恒思想".into()],
@@ -501,7 +501,7 @@ pub fn questions() -> Vec<QuestionView> {
             variation_type: "same_type".into(),
             change_note: "m₂ 由 1 kg 改为 2 kg，设问改为求最大弹性势能".into(),
             ai_generated: true,
-            ai_model: "本地规则引擎（演示）".into(),
+            ai_model: "本地规则引擎".into(),
             ai_prompt: "variant-v1".into(),
             ai_validated: Some(true),
             content_hash: "sha256:9f3a…c21e".into(),
@@ -509,15 +509,15 @@ pub fn questions() -> Vec<QuestionView> {
             ..base("q_demo05", "solution", "medium", "approved", "")
         },
         QuestionView {
-            stem_text: "反冲：火箭喷气后箭体速度。（自编示例，草稿）".into(),
-            answer: "v = 8 m/s（自编示例）".into(),
+            stem_text: "反冲：火箭喷气后箭体速度。（草稿）".into(),
+            answer: "v = 8 m/s".into(),
             knowledge_points: vec!["反冲".into()],
             content_hash: "sha256:5566…7788".into(),
             version: 1,
             ..base("q_demo06", "fill_blank", "basic", "draft", "")
         },
         QuestionView {
-            stem_text: "变式：弹簧最大弹性势能（拓展设问）。（自编示例，待审）".into(),
+            stem_text: "变式：弹簧最大弹性势能（拓展设问）。（待审）".into(),
             answer: "E_p = 4.5 J".into(),
             knowledge_points: vec!["动量守恒".into(), "机械能守恒".into()],
             question_types: vec!["qt_demo01".into()],
@@ -546,7 +546,7 @@ pub fn question_types() -> Vec<QuestionTypeView> {
             difficulty_max: "medium".into(),
             exam_frequency: "medium".into(),
             ai_generated: true,
-            ai_model: "AI 归纳（演示）".into(),
+            ai_model: "AI 归纳".into(),
             ai_prompt: "qt-v2".into(),
             ..Default::default()
         };
@@ -887,17 +887,17 @@ pub const MATRIX: [[MatrixCell; 4]; 3] = [
         MatrixCell { status: "沿用原题", passed: 5, checks: ALL_PASS, selectable: true, selected: true, note: "一阶原题，不改数据", draft: "滑块 A 与弹簧相连，B 静止。求共同速度与最大弹性势能。" },
         MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: true, note: "m₂ 1→2 kg；设问改求 E_p,max", draft: "滑块 A（m₁ = 2 kg）以 v₀ = 3 m/s 向右运动，与静止的滑块 B（m₂ = 2 kg）通过轻弹簧相连。求弹簧压缩到最短时两滑块的共同速度大小与弹簧的最大弹性势能。\n答案：v = 1.5 m/s；E_p = 4.5 J · 来源：q_demo03 · variation_type = same_type" },
         MatrixCell { status: "校验未过", passed: 4, checks: FOUR_PASS, selectable: false, selected: false, note: "唯一性：选项 B 与 C 等价", draft: "（校验未过，不可勾选）" },
-        MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: true, note: "AI 生成 · 强基难度参考；不冒充实题", draft: "（强基参考题草案，自编示例）" },
+        MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: true, note: "AI 生成 · 强基难度参考；不冒充实题", draft: "（强基参考题草案）" },
     ],
     [
         MatrixCell { status: "沿用原题", passed: 5, checks: ALL_PASS, selectable: true, selected: true, note: "一阶原题，不改数据", draft: "碰撞后共速的动能损失（原题）" },
         MatrixCell { status: "生成失败", passed: 0, checks: [false; 5], selectable: false, selected: false, note: "本地生成超时；可单格重试", draft: "（生成失败，可单格重试）" },
-        MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: false, note: "设问改为求动能损失；数据不变", draft: "（同类挑战题草案，自编示例）" },
+        MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: false, note: "设问改为求动能损失；数据不变", draft: "（同类挑战题草案）" },
         MatrixCell { status: "未生成", passed: 0, checks: [false; 5], selectable: false, selected: false, note: "四阶难题需先通过三阶", draft: "（未生成）" },
     ],
     [
         MatrixCell { status: "沿用原题", passed: 5, checks: ALL_PASS, selectable: true, selected: true, note: "一阶原题，不改数据", draft: "板块模型中的相对位移（原题）" },
-        MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: false, note: "设问改为求相对位移 x_rel", draft: "（改题试炼题草案，自编示例）" },
+        MatrixCell { status: "已生成", passed: 5, checks: ALL_PASS, selectable: true, selected: false, note: "设问改为求相对位移 x_rel", draft: "（改题试炼题草案）" },
         MatrixCell { status: "生成中", passed: 0, checks: [false; 5], selectable: false, selected: false, note: "本地生成中（不画百分比）", draft: "（生成中）" },
         MatrixCell { status: "校验未过", passed: 3, checks: THREE_PASS, selectable: false, selected: false, note: "LaTeX 编译 ×；超纲 ×（不在本章路径）", draft: "（校验未过，不可勾选）" },
     ],
@@ -906,7 +906,7 @@ pub const MATRIX: [[MatrixCell; 4]; 3] = [
 /// D-14 演示账号（自编虚构）。
 pub const ACCOUNTS: [(&str, &str, &str, &str, &str, bool); 4] = [
     (
-        "阿星（虚构）",
+        "阿星",
         "admin",
         "@axing",
         "上次活动 12-31 23:18",
@@ -914,7 +914,7 @@ pub const ACCOUNTS: [(&str, &str, &str, &str, &str, bool); 4] = [
         true,
     ),
     (
-        "小光（虚构）",
+        "小光",
         "member",
         "@xiaoguang",
         "上次活动 12-31 21:40 · 提交了审核",
@@ -922,7 +922,7 @@ pub const ACCOUNTS: [(&str, &str, &str, &str, &str, bool); 4] = [
         false,
     ),
     (
-        "阿澈（虚构）",
+        "阿澈",
         "member",
         "@ache",
         "上次活动 12-30 20:02",
@@ -930,7 +930,7 @@ pub const ACCOUNTS: [(&str, &str, &str, &str, &str, bool); 4] = [
         false,
     ),
     (
-        "老周（虚构）",
+        "老周",
         "member",
         "@laozhou",
         "上次活动 12-29 19:26",

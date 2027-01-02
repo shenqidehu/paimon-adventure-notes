@@ -25,6 +25,7 @@ from app.api import (
     sources_router,
     teaching_paths_router,
 )
+from app.api.admin_users import router as admin_users_router
 from app.api.s3_ai import router as s3_ai_router
 from app.api.s3_content import router as s3_content_router
 from app.api.s3_d import router as s3_d_router
@@ -32,6 +33,7 @@ from app.api.s3_notes import router as s3_notes_router
 from app.api.s3_ops import router as s3_ops_router
 from app.config import Settings, load_settings
 from app.errors import AppError
+from app.s3_ai.limits import AiLimiters
 
 API_V1_PREFIX = "/api/v1"
 
@@ -217,6 +219,8 @@ def create_app() -> FastAPI:
         version=__version__,
     )
     application.state.settings = settings
+    # 进程内 AI 限流与 provider 并发计数（按应用实例隔离；见 app/s3_ai/limits.py）。
+    application.state.ai_limiters = AiLimiters()
     application.include_router(health_router, prefix=API_V1_PREFIX)
     application.include_router(sources_router, prefix=API_V1_PREFIX)
     application.include_router(knowledge_router, prefix=API_V1_PREFIX)
@@ -226,6 +230,7 @@ def create_app() -> FastAPI:
     application.include_router(reviews_router, prefix=API_V1_PREFIX)
     application.include_router(jobs_router, prefix=API_V1_PREFIX)
     application.include_router(auth_router, prefix=API_V1_PREFIX)
+    application.include_router(admin_users_router, prefix=API_V1_PREFIX)
     application.include_router(ingest_router, prefix=API_V1_PREFIX)
     application.include_router(teaching_paths_router, prefix=API_V1_PREFIX)
     # S3（2026-12-31）：服务端补齐模块（严格导入；缺模块/导入失败直接暴露，不再容错跳过）。

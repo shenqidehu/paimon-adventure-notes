@@ -98,7 +98,7 @@ def list_teaching_paths(
     ``limit`` 范围 1..200（默认 50）；``cursor`` 为上一页返回的 ``next_cursor``
     （上一页最后一项的 ``id``），下一页取 ``id > cursor``；末页 ``next_cursor`` 为 null。
     """
-    rows, next_cursor = repo.list(
+    rows, next_cursor, total = repo.list(
         db,
         subject=subject.value if subject is not None else None,
         stage=stage.value if stage is not None else None,
@@ -109,6 +109,7 @@ def list_teaching_paths(
     return TeachingPathListOut(
         items=[TeachingPathOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

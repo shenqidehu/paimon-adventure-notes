@@ -83,6 +83,12 @@ pub struct StarMapView {
     pub zoom_target: f32,
     /// 平移（逻辑像素）。
     pub pan: egui::Vec2,
+    /// 画布缩放（逻辑像素 → egui points；1.0 为基准）。
+    ///
+    /// 手机端画布在真机小屏/横屏时会等比缩小（约 0.43～0.76），此时节点半径、标签字号、
+    /// 平移偏移都要按它等比缩小，否则节点和文字相对星图会显得过大、互相挤压。
+    /// 由调用方每帧写入（`Canvas::scale`）；默认 1.0（预览窗口 / 桌面端不变）。
+    pub scale: f32,
     /// 选中节点下标。
     pub selected: Option<usize>,
     /// 选中弹出动画。
@@ -95,6 +101,7 @@ impl Default for StarMapView {
             zoom: 1.0,
             zoom_target: 1.0,
             pan: vec2(0.0, 0.0),
+            scale: 1.0,
             selected: None,
             select_anim: Animated01::new(0.0),
         }
@@ -147,6 +154,7 @@ impl StarMapView {
 /// 节点在画布中的屏幕坐标。
 pub fn node_positions(rect: Rect, map: &StarMap, view: &StarMapView) -> Vec<Pos2> {
     let zoom = view.zoom.max(0.5);
+    let s = view.scale.max(0.1);
     let center = rect.center();
     let base = rect.size().min_elem() * 0.86;
     map.nodes
@@ -154,7 +162,11 @@ pub fn node_positions(rect: Rect, map: &StarMap, view: &StarMapView) -> Vec<Pos2
         .map(|n| {
             let dx = (n.x - 0.5) * base * zoom;
             let dy = (n.y - 0.5) * base * zoom;
-            pos2(center.x + dx + view.pan.x, center.y + dy + view.pan.y)
+            // pan 以逻辑像素存储（拖拽时按画布 scale 折算），这里换回 points。
+            pos2(
+                center.x + dx + view.pan.x * s,
+                center.y + dy + view.pan.y * s,
+            )
         })
         .collect()
 }
@@ -208,13 +220,14 @@ pub fn draw(
 ) -> Vec<Pos2> {
     let positions = node_positions(rect, map, view);
     let zoom = view.zoom.max(0.5);
+    let s = view.scale.max(0.1);
     let clip = p.with_clip_rect(rect);
 
     // 迷雾区：几个大而暗的光晕（节点类型 Mist 时额外画）。
     for (i, n) in map.nodes.iter().enumerate() {
         if n.kind == NodeKind::Mist {
             let c = positions[i];
-            let r = 44.0 * zoom;
+            let r = 44.0 * zoom * s;
             clip.circle_filled(c, r, Color32::from_rgba_unmultiplied(10, 22, 52, 120));
             clip.circle_stroke(c, r, Stroke::new(1.0, with_alpha(LINE, 60)));
         }
@@ -267,7 +280,7 @@ pub fn draw(
     // 节点。
     for (i, n) in map.nodes.iter().enumerate() {
         let c = positions[i];
-        let r = node_radius(n.kind, n.major, zoom);
+        let r = node_radius(n.kind, n.major, zoom) * s;
         let color = node_color(n.kind);
         let selected = view.selected == Some(i);
 
@@ -310,20 +323,20 @@ pub fn draw(
         if selected {
             let t = view.select_anim.value();
             // 金色选中星环（1px 描边，面积小，不计入金色预算）
-            let ring_r = r + 6.0 + (1.0 - t) * 4.0;
+            let ring_r = r + (6.0 + (1.0 - t) * 4.0) * s;
             paint_star_halo(&clip, c, r * 2.2 * t.max(0.3), with_alpha(GOLD_DEEP, 40));
             clip.circle_stroke(
                 c,
                 ring_r,
                 Stroke::new(1.2, with_alpha(GOLD, (t * 230.0) as u8)),
             );
-            clip.circle_filled(c, 2.0, GOLD);
+            clip.circle_filled(c, 2.0 * s, GOLD);
         }
 
         // 标签：缩放足够大，或选中、或 major 时显示；否则只显示点。
         let show = show_all_labels || selected || n.major || zoom >= 1.05;
         if show {
-            let size = (10.5 * (0.9 + 0.1 * zoom)).clamp(9.0, 13.0);
+            let size = (10.5 * (0.9 + 0.1 * zoom)).clamp(9.0, 13.0) * s;
             let label_color = if selected {
                 GOLD
             } else if n.kind == NodeKind::Mist {
@@ -337,7 +350,7 @@ pub fn draw(
                 n.label.clone()
             };
             // 标签放在点下方；靠边的点向内侧对齐
-            let below = c.y + r + 4.0;
+            let below = c.y + r + 4.0 * s;
             let anchor_x = if c.x < rect.left() + rect.width() * 0.2 {
                 egui::Align2::LEFT_TOP
             } else if c.x > rect.right() - rect.width() * 0.2 {

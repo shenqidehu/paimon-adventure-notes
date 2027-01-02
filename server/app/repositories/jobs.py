@@ -215,8 +215,8 @@ def list_jobs(
     type: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """按可选过滤条件列出任务（``id`` 升序、游标分页），返回 ``(items, next_cursor)``。
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """按可选过滤条件列出任务（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。
 
     ``status``/``type`` 均为可选精确过滤（``None`` 表示不过滤；列名是固定白名单，值一律
     通过 ``?`` 绑定）；多个条件同时给出时取交集。``cursor`` 为上一页最后一项的 ``id``
@@ -236,6 +236,9 @@ def list_jobs(
     if type is not None:
         filters.append("type = ?")
         params.append(type)
+    count_where = f" WHERE {' AND '.join(filters)}" if filters else ""
+    count_row = conn.execute(f"SELECT COUNT(*) AS n FROM jobs{count_where}", params).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor:
         filters.append("id > ?")
         params.append(cursor)
@@ -245,9 +248,9 @@ def list_jobs(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def cancel_job(conn: sqlite3.Connection, job_id: str) -> dict[str, object] | None:

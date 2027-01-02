@@ -384,7 +384,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     // 底部说明（真实练习降级时的原因用警示色）
     let (note, note_col) = if let Some(err) = &st.practice.error {
         (
-            format!("真实练习不可用：{} · 已切到演示题", clip_chars(err, 30)),
+            format!("真实练习不可用：{} · 已切到示例题", clip_chars(err, 30)),
             WARN,
         )
     } else {
@@ -1152,12 +1152,12 @@ fn draw_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     // 底部说明
     let (note, note_col) = if let Some(err) = &st.practice.error {
         (
-            format!("真实练习不可用：{} · 当前为演示题", clip_chars(err, 28)),
+            format!("真实练习不可用：{} · 当前为示例题", clip_chars(err, 28)),
             WARN,
         )
     } else {
         (
-            "热身小练 · 从基础题里随机抽 5 题 · 交卷后给一行小结 · 自编演示".to_owned(),
+            "热身小练 · 从基础题里随机抽 5 题 · 交卷后给一行小结".to_owned(),
             with_alpha(DIM, 220),
         )
     };
@@ -1244,7 +1244,7 @@ fn draw_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             .filter(|c| c.is_some())
             .count();
         let body = format!(
-            "已答 {answered} 题 · 未答 {} 题。交卷后在本地判分并给出小结；错题可加入回响（演示分支只记本机，不写入服务端）。",
+            "已答 {answered} 题 · 未答 {} 题。交卷后在本地判分并给出小结；错题可加入回响（离线时只记本机，不写入服务端）。",
             total - answered
         );
         if let Some(ok) = confirm_dialog(
@@ -1270,7 +1270,7 @@ fn draw_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             c,
             &p,
             "退出热身小练？",
-            "当前为自编演示题：退出后本轮演示进度不保存，再进入会从第 1 题重新开始。",
+            "当前为示例题：退出后本轮进度不保存，再进入会从第 1 题重新开始。",
             "退出",
             "取消",
             st.reduce_motion,
@@ -1279,7 +1279,7 @@ fn draw_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         st.quiz_exit_confirm = false;
         if ok {
             st.warmup_demo_restart();
-            st.toast.show("已退出热身小练（演示）");
+            st.toast.show("已退出热身小练");
             st.goto(Screen::Home);
         }
     }
@@ -1333,20 +1333,10 @@ fn draw_summary_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             return;
         }
         st.warmup_demo_add_echo(row);
-        st.toast.show("演示：错题已记入本地回响（不写入服务端）");
+        st.toast.show("错题已记入本地回响（不写入服务端）");
     };
     let mut y = 232.0;
-    let h = draw_summary_rows(
-        ui,
-        c,
-        &p,
-        st,
-        y,
-        &rows,
-        &echo_done,
-        &mut on_echo,
-        "自编示例",
-    );
+    let h = draw_summary_rows(ui, c, &p, st, y, &rows, &echo_done, &mut on_echo, "示例");
     y += h + 10.0;
 
     let wrongs = st.warmup_demo_wrong_indexes();
@@ -1461,7 +1451,7 @@ fn draw_summary_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         .clicked()
         {
             st.warmup_demo_add_echo(wi);
-            st.toast.show("演示：错题已记入本地回响（不写入服务端）");
+            st.toast.show("错题已记入本地回响（不写入服务端）");
         }
         y += card_h + 6.0;
         if wrongs.len() > 1 {
@@ -1514,7 +1504,7 @@ fn draw_summary_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     );
     if again.clicked() {
         st.warmup_demo_restart();
-        st.toast.show("新的一组 · 5 题自编演示题");
+        st.toast.show("新的一组 · 5 题示例题");
     }
     if home.clicked() {
         st.goto(Screen::Home);
@@ -1536,7 +1526,7 @@ fn draw_summary_demo(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         195.0,
         by + 70.0,
         350.0,
-        "演示小结：自编示例 · 本地判分 · 未写入服务端",
+        "小结 · 本地判分 · 未写入服务端",
         9.5,
         with_alpha(DIM, 210),
         15.0,

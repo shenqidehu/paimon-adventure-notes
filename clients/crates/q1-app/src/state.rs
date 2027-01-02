@@ -4,6 +4,8 @@
 //! 保持自编演示数据或清晰降级。练习（M-08）、批阅（M-05～M-07）与问派蒙（M-04）的运行态
 //! 都在本模块，由后台线程事件驱动（`remote.rs`）。
 
+use std::path::PathBuf;
+
 use q1_core::{AiConfig, AiMessage};
 use q1_ui::motion::{Animated01, Toast};
 use q1_ui::starmap::{StarMap, StarMapView};
@@ -15,12 +17,27 @@ use crate::remote::{
     self, RemoteData, RemoteEvent, RemoteGradingPoint, RemoteGradingSession, RemotePracticeAnswer,
     RemotePracticeQuestion, RemotePracticeSummary, RemoteQuestionType, RemoteState, RemoteStatus,
 };
+use crate::storage;
 
 /// 真实刷题（热身小练）每次抽取的题数（服务端允许 5..10）。
 pub const PRACTICE_WARMUP_COUNT: u32 = 5;
 
 /// 真实批阅（文本录入）使用的自编作答文本；不含真实教辅或个人信息。
 pub const GRADING_SAMPLE_ANSWER: &str = "取 A、B 为系统，水平方向合外力为零，规定向右为正。碰后两物共速 v：2×3 + 1×0 = (2+1)v，解得 v = 2 m/s。";
+
+/// 页面历史栈上限（系统返回键；防止长时间使用无限增长）。
+const HISTORY_LIMIT: usize = 32;
+
+/// 系统返回键（Android 手势返回 / 返回键）的处理结果。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BackAction {
+    /// 关闭了一个浮层 / 面板 / 页内子视图（不切屏）。
+    Overlay,
+    /// 已返回上一页。
+    Page,
+    /// 已在顶层主页面（首页）：界面层应退出应用。
+    Exit,
+}
 
 /// 手机端屏幕（P0 九页 + P1 四页 + 占位页 + 设置）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -221,7 +238,7 @@ impl PracticeState {
     }
 }
 
-/// 星卡标记（M-10 本地进度，仅内存）。
+/// 星卡标记（M-10 本地进度；只在本机持久化，不上传）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum StarMark {
     /// 待记（初始 / 先跳过）。
@@ -231,7 +248,7 @@ pub enum StarMark {
     Remembered,
 }
 
-/// M-10 星卡翻卡的本地进度（演示卡组 8 张；不写盘、不上传）。
+/// M-10 星卡翻卡的本地进度（示例卡组 8 张；写 `starcard_progress.json`，不上传）。
 #[derive(Clone, Debug)]
 pub struct StarState {
     /// 当前卡下标（0..8）。
@@ -262,6 +279,60 @@ impl Default for StarState {
 }
 
 impl StarState {
+    /// 序列化为本机进度 JSON（`starcard_progress.json`）。
+    pub fn to_json(&self) -> Value {
+        let marks: Vec<&str> = self
+            .marks
+            .iter()
+            .map(|m| match m {
+                StarMark::Remembered => "remembered",
+                StarMark::Pending => "pending",
+            })
+            .collect();
+        json!({
+            "version": 1,
+            "index": self.index,
+            "marks": marks,
+            "done": self.done,
+            "elapsed": self.elapsed,
+        })
+    }
+
+    /// 从本机进度 JSON 恢复（字段缺失 / 非法条目不生效）；返回是否恢复成功。
+    pub fn restore_json(&mut self, v: &Value) -> bool {
+        let Some(arr) = v.get("marks").and_then(Value::as_array) else {
+            return false;
+        };
+        if arr.len() != self.marks.len() {
+            return false;
+        }
+        let mut marks = [StarMark::Pending; 8];
+        for (slot, raw) in marks.iter_mut().zip(arr.iter()) {
+            if raw.as_str() == Some("remembered") {
+                *slot = StarMark::Remembered;
+            }
+        }
+        let done = v.get("done").and_then(Value::as_bool).unwrap_or(false);
+        let index = v
+            .get("index")
+            .and_then(Value::as_u64)
+            .map(|n| n as usize)
+            .unwrap_or(0)
+            .min(self.marks.len() - 1);
+        let elapsed = v
+            .get("elapsed")
+            .and_then(Value::as_f64)
+            .filter(|e| e.is_finite() && *e >= 0.0)
+            .unwrap_or(0.0) as f32;
+        self.index = index;
+        self.marks = marks;
+        self.done = done;
+        self.elapsed = elapsed;
+        self.flipped = false;
+        self.flip_anim.snap(0.0);
+        true
+    }
+
     /// 已记住张数。
     pub fn remembered(&self) -> usize {
         self.marks
@@ -450,12 +521,36 @@ pub struct SheetState {
 pub struct BagState {
     /// 「更多入口」面板是否展开（星卡翻卡、热身小练、刷题模式、P2 各页入口）。
     pub entries_open: bool,
-    /// 已取出复测的行下标（本地动作；不写盘、不上传）。
+    /// 已取出复测的行下标（本地动作；写 `bag_state.json`，不上传）。
     pub retest: Option<usize>,
     /// 练习 / 批阅会话列表是否已请求过（在线进入行囊时只读拉一次）。
     pub activity_loaded: bool,
     /// 页面滚动偏移（逻辑像素；真实数据较长时）。
     pub scroll: f32,
+}
+
+impl BagState {
+    /// 序列化为本机状态 JSON（`bag_state.json`）。
+    pub fn to_json(&self) -> Value {
+        json!({
+            "version": 1,
+            "retest": self.retest,
+            "entries_open": self.entries_open,
+        })
+    }
+
+    /// 从本机状态 JSON 恢复；返回是否恢复成功。
+    pub fn restore_json(&mut self, v: &Value) -> bool {
+        if !v.is_object() {
+            return false;
+        }
+        self.retest = v.get("retest").and_then(Value::as_u64).map(|n| n as usize);
+        self.entries_open = v
+            .get("entries_open")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        true
+    }
 }
 
 /// M-16 拍试卷 → 切题结果的步骤。
@@ -545,6 +640,8 @@ pub struct IngestState {
     pub preset_fail: bool,
     /// 演示重试后回到正常态（本机内存）。
     pub demo_retried: bool,
+    /// 在线真实分支：正在重试识别的页面 ID（`None` = 无在途重试）。
+    pub recognizing: Option<String>,
 }
 
 impl IngestState {
@@ -640,6 +737,10 @@ impl ReviewState {
 pub struct AppState {
     /// 当前屏幕。
     pub screen: Screen,
+    /// 页面历史栈（系统返回键用；栈顶 = 上一个访问过的屏幕）。
+    history: Vec<Screen>,
+    /// 本机持久化目录（`None` = 不落盘：测试 / 未设置 `Q1_DATA_DIR`）。
+    data_dir: Option<PathBuf>,
     /// 星图数据。
     pub star_map: StarMap,
     /// 星图视图（缩放/平移/选中）。
@@ -787,12 +888,26 @@ fn grading_judge_id(pt: &RemoteGradingPoint) -> String {
 
 impl AppState {
     /// 初始状态：M-01 星图首页。
+    ///
+    /// 生产构建从 `Q1_DATA_DIR` / `Q1_HOME` 指定的目录恢复星卡进度与行囊状态；单元测试默认
+    /// 不读写磁盘（需要落盘的用例用 [`AppState::new_with_data_dir`] 指定临时目录）。
     pub fn new() -> Self {
+        #[cfg(test)]
+        let dir = None;
+        #[cfg(not(test))]
+        let dir = storage::data_dir();
+        Self::new_with_data_dir(dir)
+    }
+
+    /// 以指定本机数据目录构造（`None` = 不落盘），并尝试恢复星卡进度 / 行囊状态。
+    pub fn new_with_data_dir(dir: Option<PathBuf>) -> Self {
         let star_map = demo::star_map();
         let mut map_view = StarMapView::default();
         map_view.select(Some(0));
-        Self {
+        let mut st = Self {
             screen: Screen::Home,
+            history: Vec::new(),
+            data_dir: dir,
             star_map,
             map_view,
             selected_star: 0,
@@ -856,13 +971,50 @@ impl AppState {
             ingest: IngestState::default(),
             review: ReviewState::default(),
             ai: AiState::default(),
+        };
+        st.restore_persisted();
+        st
+    }
+
+    /// 从本机数据目录恢复星卡进度与行囊状态（缺失 / 损坏 → 保持默认，不报错）。
+    fn restore_persisted(&mut self) {
+        let Some(dir) = self.data_dir.clone() else {
+            return;
+        };
+        if let Some(v) = storage::load_json(&dir, storage::STAR_FILE) {
+            let _ = self.star.restore_json(&v);
+        }
+        if let Some(v) = storage::load_json(&dir, storage::BAG_FILE) {
+            let _ = self.bag.restore_json(&v);
+        }
+    }
+
+    /// 保存星卡进度到本机（未配置数据目录 / 写失败时静默，不 panic）。
+    fn persist_star(&self) {
+        if let Some(dir) = self.data_dir.as_ref() {
+            let _ = storage::save_json(dir, storage::STAR_FILE, &self.star.to_json());
+        }
+    }
+
+    /// 保存行囊本机状态（未配置数据目录 / 写失败时静默，不 panic）。
+    fn persist_bag(&self) {
+        if let Some(dir) = self.data_dir.as_ref() {
+            let _ = storage::save_json(dir, storage::BAG_FILE, &self.bag.to_json());
         }
     }
 
     /// 切换屏幕并重启进入动画。
     pub fn goto(&mut self, screen: Screen) {
+        self.goto_inner(screen, true);
+    }
+
+    /// 切换屏幕（`push_history=true` 时记录当前屏到历史栈）。
+    fn goto_inner(&mut self, screen: Screen, push_history: bool) {
         if self.screen == screen {
             return;
+        }
+        if push_history {
+            self.push_history(self.screen);
         }
         // 离开首页时收起抽屉
         if self.screen == Screen::Home {
@@ -903,8 +1055,7 @@ impl AppState {
                 self.enter_focus();
             }
             Screen::StarCard => {
-                // M-10：每一轮进入都从第 1 张开始（本地进度仅内存，不写盘）。
-                self.star.reset_session();
+                // M-10：保留上次进度（本地持久化 / 内存）；重新开始用「再来一组」。
             }
             Screen::Warmup => {
                 // M-11：在线走真实 practice 会话（复用 M-08 的 enter_focus）；离线 / 降级用演示题。
@@ -942,15 +1093,16 @@ impl AppState {
         }
     }
 
-    /// 返回上一屏。
-    pub fn back(&mut self) {
-        let target = match self.screen {
+    /// 当前屏的静态上级（顶栏返回按钮与系统返回键的兜底）。
+    fn parent_screen(&self) -> Screen {
+        match self.screen {
             Screen::Notes
             | Screen::Capture
             | Screen::Focus
             | Screen::Hourglass
             | Screen::Settings => Screen::Home,
-            Screen::Paimon | Screen::PointDetail => Screen::Notes,
+            Screen::Paimon => Screen::Notes,
+            Screen::PointDetail => Screen::Overview,
             Screen::Overview => Screen::Capture,
             Screen::StarCard | Screen::Warmup | Screen::Library | Screen::Echo | Screen::Bag => {
                 Screen::Home
@@ -958,14 +1110,111 @@ impl AppState {
             // P2 四页（M-13 / M-16 / M-17 / M-18）的入口宿主是「我的行囊」的更多入口面板。
             Screen::Sheet | Screen::Extract | Screen::Ingest | Screen::Review => Screen::Bag,
             Screen::Home => Screen::Home,
-        };
-        if self.screen == Screen::Paimon {
-            self.goto(Screen::Notes);
-        } else if self.screen == Screen::PointDetail {
-            self.goto(Screen::Overview);
-        } else {
-            self.goto(target);
         }
+    }
+
+    /// 记录一次页面切换（栈顶去重，超过上限丢最旧）。
+    fn push_history(&mut self, screen: Screen) {
+        if self.history.last() == Some(&screen) {
+            return;
+        }
+        if self.history.len() >= HISTORY_LIMIT {
+            self.history.remove(0);
+        }
+        self.history.push(screen);
+    }
+
+    /// 返回上一屏（页面顶栏的「‹」按钮）：按静态层级返回，并同步裁剪历史栈。
+    pub fn back(&mut self) {
+        let target = self.parent_screen();
+        if target == self.screen {
+            return;
+        }
+        // 历史栈同步：丢弃末尾直到遇到目标屏（或清空），避免系统返回键退回已离开的页面。
+        while let Some(prev) = self.history.pop() {
+            if prev == target {
+                break;
+            }
+        }
+        self.goto_inner(target, false);
+    }
+
+    /// 关闭当前最上层浮层 / 面板 / 页内子视图；返回是否消费了这次返回。
+    fn close_overlay(&mut self) -> bool {
+        // 1. 确认弹窗（交卷 / 退出刷题 / 退出热身 / 删除笔记确认）。
+        if self.quiz_confirm {
+            self.quiz_confirm = false;
+            return true;
+        }
+        if self.quiz_exit_confirm {
+            self.quiz_exit_confirm = false;
+            return true;
+        }
+        if self.note_delete_confirm.is_some() {
+            self.note_delete_confirm = None;
+            return true;
+        }
+        // 2. 首页星点详情抽屉。
+        if self.drawer_open {
+            self.close_drawer();
+            return true;
+        }
+        // 3. 只读浮层 / 面板。
+        if self.review.detail_open {
+            self.review_close_detail();
+            return true;
+        }
+        if self.bag.entries_open {
+            self.bag.entries_open = false;
+            self.persist_bag();
+            return true;
+        }
+        // 4. 页内子视图：题型卡详情 → 列表；切题落图 → 切题结果。
+        if self.screen == Screen::Library && self.library.open_id.is_some() {
+            self.library_close();
+            return true;
+        }
+        if self.screen == Screen::Extract && self.extract.step == ExtractStep::Map {
+            self.extract_back_to_result();
+            return true;
+        }
+        // 5. 题型卡搜索栏。
+        if self.screen == Screen::Library && self.library.search_open {
+            self.library.search_open = false;
+            return true;
+        }
+        false
+    }
+
+    /// 系统返回键（Android 手势返回 / 返回键；egui `Key::BrowserBack`）。
+    ///
+    /// 优先级：关闭浮层 / 面板 / 页内子视图 → 按页面历史栈返回上一页 → 顶层主页面（首页）时
+    /// 返回 [`BackAction::Exit`]（由界面层发 `ViewportCommand::Close` 关闭应用）。
+    pub fn system_back(&mut self) -> BackAction {
+        if self.close_overlay() {
+            return BackAction::Overlay;
+        }
+        while let Some(prev) = self.history.pop() {
+            if prev == self.screen {
+                continue;
+            }
+            self.goto_inner(prev, false);
+            return BackAction::Page;
+        }
+        if self.screen == Screen::Home {
+            return BackAction::Exit;
+        }
+        let target = self.parent_screen();
+        if target == self.screen {
+            return BackAction::Exit;
+        }
+        self.goto_inner(target, false);
+        BackAction::Page
+    }
+
+    /// 历史栈深度（测试 / 诊断用）。
+    pub fn history_len(&self) -> usize {
+        self.history.len()
     }
 
     /// 打开星点详情抽屉。
@@ -1223,6 +1472,7 @@ impl AppState {
             || self.sheet.loading
             || self.sheet.list_loading
             || self.ingest.loading
+            || self.ingest.recognizing.is_some()
             || self.review.loading
             || self.review.deciding
         {
@@ -1321,6 +1571,7 @@ impl AppState {
                     username: user.username.clone(),
                     role: user.role.clone(),
                 };
+                self.remote.user_id = user.id.clone();
                 self.remote.password.clear();
                 self.toast.show(format!("已连接服务端 · {}", user.username));
             }
@@ -1367,7 +1618,7 @@ impl AppState {
             }
             RemoteEvent::Disconnected => {
                 self.reset_remote_to_demo();
-                self.toast.show("已断开 · 回到演示数据");
+                self.toast.show("已断开 · 回到示例数据");
             }
             RemoteEvent::PracticeSession { detail } => {
                 if !self.remote.is_connected() {
@@ -1397,7 +1648,7 @@ impl AppState {
                         self.practice.loading = false;
                         self.practice.real = false;
                         self.practice.error = Some("练习会话响应解析失败".to_owned());
-                        self.toast.show("练习：响应解析失败 · 已用演示题");
+                        self.toast.show("练习：响应解析失败 · 已用示例题");
                     }
                 }
             }
@@ -1451,7 +1702,7 @@ impl AppState {
                     self.practice.error = Some(msg.clone());
                     // M-11 降级演示分支从第 1 题重新开始（避免残留上一轮演示进度）。
                     self.warmup.reset_demo();
-                    self.toast.show(format!("练习：{msg} · 已用演示题"));
+                    self.toast.show(format!("练习：{msg} · 已用示例题"));
                 } else {
                     self.practice.error = Some(msg.clone());
                     self.toast.show(format!("练习：{msg}"));
@@ -1709,6 +1960,7 @@ impl AppState {
                 self.ingest.loading = false;
                 self.ingest.loaded = true;
                 self.ingest.error = None;
+                self.ingest.recognizing = None;
                 // 没有批次 / 解析失败 / 批次暂无页面 → 回退演示样例（不混入真实批次）。
                 self.ingest.real = detail
                     .as_ref()
@@ -1722,8 +1974,63 @@ impl AppState {
                 self.ingest.loading = false;
                 self.ingest.loaded = true;
                 self.ingest.real = None;
+                self.ingest.recognizing = None;
                 self.ingest.error = Some(msg.clone());
                 self.toast.show(format!("录入批次：{msg}"));
+            }
+            // ---- M-17：单页重新识别（真实写入；成功后随 `IngestBatch` 刷新页面状态）----
+            RemoteEvent::PageRecognized { page_id } => {
+                if !self.remote.is_connected() {
+                    return;
+                }
+                if self.ingest.recognizing.as_deref() == Some(page_id.as_str()) {
+                    self.toast.show("已重新识别该页 · 正在刷新批次…");
+                }
+            }
+            RemoteEvent::PageRecognizeError { page_id, message } => {
+                if !self.remote.is_connected() {
+                    return;
+                }
+                if self.ingest.recognizing.as_deref() == Some(page_id.as_str()) {
+                    self.ingest.recognizing = None;
+                }
+                self.toast.show(format!("重试识别失败：{message}"));
+            }
+            // ---- M-12：题型卡加入选题单（真实写入；服务端返回最新详情）----
+            RemoteEvent::SheetItemAdded { sheet_id, detail } => {
+                if !self.remote.is_connected() {
+                    return;
+                }
+                let parsed = remote::parse_sheet_detail(&detail);
+                let item_count = detail.get("item_count").and_then(Value::as_u64);
+                if let Some(d) = self.remote.data.as_mut()
+                    && let Some(item) = d
+                        .sheets
+                        .iter_mut()
+                        .find(|s| s.get("id").and_then(Value::as_str) == Some(sheet_id.as_str()))
+                    && let Some(n) = item_count
+                {
+                    item["item_count"] = json!(n);
+                }
+                let title = parsed
+                    .as_ref()
+                    .map(|d| d.title.clone())
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| "选题单".to_owned());
+                if self.sheet.open_id.as_deref() == Some(sheet_id.as_str()) {
+                    if parsed.is_some() {
+                        self.sheet.detail = parsed;
+                    }
+                    self.sheet.loading = false;
+                    self.sheet.error = None;
+                }
+                self.toast.show(format!("已加入选题单「{title}」"));
+            }
+            RemoteEvent::SheetItemError(msg) => {
+                if !self.remote.is_connected() {
+                    return;
+                }
+                self.toast.show(format!("加入选题单失败：{msg}"));
             }
             // ---- P2：M-15 我的行囊的练习 / 批阅会话列表（只读统计）----
             RemoteEvent::BagActivity { practice, grading } => {
@@ -1817,9 +2124,10 @@ impl AppState {
                         if !self.review.self_blocked.contains(&key) {
                             self.review.self_blocked.push(key);
                         }
-                        "SELF_REVIEW_FORBIDDEN · 不能审核自己提交的条目，需另一位管理员".to_owned()
+                        "SELF_REVIEW_FORBIDDEN · 不能审核自己提交的内容，请由另一位管理员审核"
+                            .to_owned()
                     }
-                    "FORBIDDEN" => "FORBIDDEN · 只有管理员可决定（403）".to_owned(),
+                    "FORBIDDEN" => "FORBIDDEN · 只有管理员可以审核（403）".to_owned(),
                     "INVALID_STATUS_TRANSITION" => {
                         "INVALID_STATUS_TRANSITION · 条目状态已变化，已刷新待审列表（409）"
                             .to_owned()
@@ -2151,11 +2459,14 @@ impl AppState {
         } else {
             self.star.index = idx + 1;
         }
+        // 本地持久化（记住 / 待记 / 当前位置）；失败静默降级为内存态。
+        self.persist_star();
     }
 
     /// 再来一组：重置本轮进度与计时。
     pub fn star_restart(&mut self) {
         self.star.reset_session();
+        self.persist_star();
     }
 
     // ------------------------------------------------------------------
@@ -2359,6 +2670,51 @@ impl AppState {
         self.library.close_detail();
     }
 
+    /// M-12 万卷库：「加入选题单」把题型卡的典型题加入本人的选题单（优先当前打开的那张，否则取列表第一张）。
+    ///
+    /// - 在线且已就绪：发 `AddSheetItem`（`POST /selection-sheets/{sheet_id}/items`，幂等）；
+    ///   成功后由 `SheetItemAdded` 刷新详情 / 条目数并 toast，失败由 `SheetItemError` 提示。
+    /// - 离线 / 没有选题单 / 题型卡无典型题：只轻提示，不假装写入。
+    pub fn library_add_to_sheet(&mut self, typical_ids: &[String], name: &str) {
+        let Some(question_id) = typical_ids
+            .iter()
+            .find(|id| remote::safe_path_id(id))
+            .cloned()
+        else {
+            self.toast.show("这张题型卡还没有典型题，暂不能加入选题单");
+            return;
+        };
+        if !self.remote.is_ready() {
+            self.toast.show("未连接服务端 · 加入选题单需要先连接");
+            return;
+        }
+        let sheet_id = self
+            .sheet
+            .open_id
+            .clone()
+            .filter(|id| self.sheet_list_ids().iter().any(|x| x == id))
+            .or_else(|| self.sheet_list_ids().into_iter().next());
+        let Some(sheet_id) = sheet_id else {
+            self.toast.show("还没有选题单 · 请先在电脑端新建一张选题单");
+            return;
+        };
+        let sent = self.remote_handle.as_ref().is_some_and(|h| {
+            h.send(remote::RemoteCommand::AddSheetItem {
+                sheet_id,
+                question_id,
+            })
+        });
+        if sent {
+            self.toast.show(format!(
+                "正在把「{}」的典型题加入选题单…",
+                clip_chars(name, 12)
+            ));
+        } else {
+            self.remote_handle = None;
+            self.toast.show("加入选题单失败：后台连接线程不可用");
+        }
+    }
+
     // ------------------------------------------------------------------
     // M-14 回响 · 四阶链
     // ------------------------------------------------------------------
@@ -2411,10 +2767,10 @@ impl AppState {
             if self.echo.demo_stage < 4 {
                 self.echo.demo_stage += 1;
                 self.toast
-                    .show(format!("演示：已推进到第 {} 阶", self.echo.demo_stage));
+                    .show(format!("已推进到第 {} 阶", self.echo.demo_stage));
             } else {
                 self.echo.demo_mastered = true;
-                self.toast.show("演示：四阶全部通过 · 已移入我的行囊");
+                self.toast.show("四阶全部通过 · 已移入我的行囊");
             }
         }
     }
@@ -2597,16 +2953,19 @@ impl AppState {
     /// 「更多入口」面板开 / 关（保留星卡翻卡、热身小练、刷题模式与 P2 各页入口）。
     pub fn bag_toggle_entries(&mut self) {
         self.bag.entries_open = !self.bag.entries_open;
+        self.persist_bag();
     }
 
     /// 「取出复测」（本地动作，仅内存）：第一次点击取出该行，再点同一行放回。
     pub fn bag_take_retest(&mut self, idx: usize) {
         if self.bag.retest == Some(idx) {
             self.bag.retest = None;
+            self.persist_bag();
             self.toast.show("已放回行囊");
             return;
         }
         self.bag.retest = Some(idx);
+        self.persist_bag();
         self.toast.show("已取出复测 · 复测错了自动回「回响」");
     }
 
@@ -2634,7 +2993,7 @@ impl AppState {
     pub fn extract_discard(&mut self) {
         self.extract.checked = [false, false, false];
         self.extract.scroll = 0.0;
-        self.toast.show("已丢弃本页（演示样例 · 未写任何内容）");
+        self.toast.show("已丢弃本页（未写任何内容）");
         self.goto(Screen::Bag);
     }
 
@@ -2645,13 +3004,13 @@ impl AppState {
         };
         let n = card.assigns.len();
         if n == 0 {
-            self.toast.show("归属不确定 · 待人工指定（演示）");
+            self.toast.show("归属不确定 · 待人工指定");
             return;
         }
         let slot = &mut self.extract.assign_pick[idx];
         *slot = (*slot + 1) % n;
         self.toast.show(format!(
-            "演示：第 {} 题归属改为「{}」（本地演示）",
+            "第 {} 题归属改为「{}」（仅本机）",
             idx + 1,
             card.assigns[*slot].name
         ));
@@ -2700,12 +3059,12 @@ impl AppState {
         };
         self.extract.candidates[idx] = status;
         let msg = match status {
-            CandidateStatus::Ignored => format!("已忽略「{}」（本地演示 · 不落图）", cand.name),
+            CandidateStatus::Ignored => format!("已忽略「{}」（不落图）", cand.name),
             CandidateStatus::Staged => {
-                format!("已放个人库「{}」（本地演示 · 未加入星图）", cand.name)
+                format!("已放个人库「{}」（未加入星图）", cand.name)
             }
             CandidateStatus::Confirmed => {
-                format!("已加入个人星图「{}」（本地演示 · 仅本机内存）", cand.name)
+                format!("已加入个人星图「{}」（仅本机）", cand.name)
             }
             CandidateStatus::New => String::new(),
         };
@@ -2751,18 +3110,56 @@ impl AppState {
         }
     }
 
-    /// 「重试识别」（只重试失败页）：演示态 → 该页模拟变为 recognized（概念扩展，仅本机）；
-    /// 真实批次 → 手机端本轮不接真实识别，提示到电脑端操作。
+    /// 「重试识别」：对真实批次的指定页发 `POST /ingest/pages/{page_id}/recognize`（同步识别）。
+    ///
+    /// - 在线且已就绪：发 `RecognizePage`；成功由 `PageRecognized` + 刷新后的 `IngestBatch` 更新页面
+    ///   状态（recognized / failed 与条目数），失败由 `PageRecognizeError` 提示。
+    /// - 非真实批次（离线示例）：转交 [`AppState::ingest_retry_failed`]。
+    pub fn ingest_retry_page(&mut self, page_id: &str) {
+        if self.ingest.real.is_none() {
+            self.ingest_retry_failed();
+            return;
+        }
+        if self.ingest.recognizing.is_some() {
+            self.toast.show("正在识别该页…");
+            return;
+        }
+        if !self.remote.is_ready() {
+            self.toast.show("未连接服务端 · 无法重试识别");
+            return;
+        }
+        let sent = self.remote_handle.as_ref().is_some_and(|h| {
+            h.send(remote::RemoteCommand::RecognizePage {
+                page_id: page_id.to_owned(),
+            })
+        });
+        if sent {
+            self.ingest.recognizing = Some(page_id.to_owned());
+            self.toast.show("正在重新识别该页…");
+        } else {
+            self.remote_handle = None;
+            self.toast.show("重试识别失败：后台连接线程不可用");
+        }
+    }
+
+    /// 「重试识别」入口（页面按钮）：真实批次 → 对第一张失败 / 已上传待识别的页面重试识别；
+    /// 离线示例 → 第 3 页模拟变为已识别（仅本机，不写任何数据）。
     pub fn ingest_retry_failed(&mut self) {
-        if self.ingest.real.is_some() {
-            self.toast
-                .show("真实批次的重试识别请在电脑端操作 · 手机端本轮不接真实识别");
+        if let Some(batch) = self.ingest.real.as_ref() {
+            let target = batch
+                .pages
+                .iter()
+                .find(|p| p.status == "failed" || p.status == "uploaded")
+                .map(|p| p.id.clone());
+            match target {
+                Some(page_id) => self.ingest_retry_page(&page_id),
+                None => self.toast.show("本批没有需要重试识别的页面"),
+            }
             return;
         }
         if self.ingest.shows_fail() {
             self.ingest.demo_retried = true;
-            self.toast
-                .show("演示：已重试该页 → recognized · 可继续「去校对」（概念扩展）");
+            self.toast.show("已重试该页 · 识别完成");
         }
     }
 
@@ -2841,10 +3238,14 @@ impl AppState {
     /// - 离线演示：`Q1_REVIEW_PRESET`（默认 admin 阿星；`self` = 提交人小光；`member` = 普通成员）。
     pub fn review_identity(&self) -> (bool, String, String, bool) {
         if let Some((username, role)) = self.connected_identity() {
+            let uid = self.remote.user_id.clone();
             let is_self = self.review_current().is_some_and(|it| {
                 let key = Self::review_key(it);
                 self.review.self_blocked.contains(&key)
-                    || it.submitter.as_deref().is_some_and(|s| s == username)
+                    || it
+                        .submitter
+                        .as_deref()
+                        .is_some_and(|s| s == username || (!uid.is_empty() && s == uid))
             });
             return (role == "admin", role, username, is_self);
         }
@@ -2913,11 +3314,12 @@ impl AppState {
         let (is_admin, _, _, is_self) = self.review_identity();
         if is_self {
             self.toast
-                .show("审核：SELF_REVIEW_FORBIDDEN · 不能审核自己提交的条目，需另一位管理员");
+                .show("审核：SELF_REVIEW_FORBIDDEN · 不能审核自己提交的内容，请由另一位管理员审核");
             return;
         }
         if !is_admin {
-            self.toast.show("审核：FORBIDDEN · 只有管理员可决定（403）");
+            self.toast
+                .show("审核：FORBIDDEN · 只有管理员可以审核（403）");
             return;
         }
         if item.status != "pending_review" {
@@ -2942,7 +3344,7 @@ impl AppState {
             };
             self.review.detail_open = false;
             self.toast
-                .show(format!("演示：已{label}（本地演示 · 不写服务端审计）"));
+                .show(format!("已{label}（仅本机 · 不写服务端审计）"));
             return;
         }
         let sent = self.remote_handle.as_ref().is_some_and(|h| {
@@ -3055,7 +3457,7 @@ impl AppState {
         let Some(qid) = qid.or(remember_question) else {
             self.grading.creating = false;
             self.grading.error = Some("服务端暂无可批阅的题目".to_owned());
-            self.toast.show("服务端暂无可批阅的题目 · 继续演示数据");
+            self.toast.show("服务端暂无可批阅的题目 · 继续示例数据");
             return;
         };
         self.grading.create_question_id = Some(qid.clone());
@@ -3380,7 +3782,7 @@ impl AppState {
             self.practice.loading = false;
             self.practice.real = false;
             self.practice.error = Some("后台连接线程不可用".to_owned());
-            self.toast.show("练习：后台连接线程不可用 · 已用演示题");
+            self.toast.show("练习：后台连接线程不可用 · 已用示例题");
         }
     }
 
@@ -3616,7 +4018,7 @@ impl AppState {
         if let Some(h) = self.remote_handle.as_ref() {
             let _ = h.send(remote::RemoteCommand::ConfigureAi { config: None });
         }
-        self.toast.show("已清空 AI 配置 · 回到演示回答");
+        self.toast.show("已清空 AI 配置 · 回到示例回答");
     }
 
     /// 构造随问题发送的上下文：已连接时只用真实节点/真实笔记（不把演示内容发给真实 AI）。
@@ -3707,7 +4109,7 @@ impl AppState {
                 self.ai.last_reply.clear();
                 self.answer_anim.snap(0.0);
                 self.answer_anim.set_target(1.0);
-                self.toast.show("已发送（演示回答 · 未配置真实 AI 接口）");
+                self.toast.show("已发送（示例回答 · 未配置 AI 接口）");
             }
             return;
         }
@@ -3769,7 +4171,7 @@ impl AppState {
         self.ai.last_reply.clear();
         self.answer_anim.snap(0.0);
         self.answer_anim.set_target(1.0);
-        self.toast.show("已改用演示回答（演示数据）");
+        self.toast.show("已改用示例回答（示例数据）");
     }
 }
 
@@ -3910,7 +4312,7 @@ mod tests {
             grading_sessions: vec![],
             questions: vec![serde_json::json!({
                 "id": "q_1", "status": "approved",
-                "stem": {"text": "自编示例题干：光滑水平面上 A 撞 B", "latex": [], "figure_refs": []}
+                "stem": {"text": "示例题干：光滑水平面上 A 撞 B", "latex": [], "figure_refs": []}
             })],
             question_types: vec![],
             question_types_loaded: false,
@@ -4109,10 +4511,7 @@ mod tests {
         assert!(st.grading.error.is_none());
         assert!(st.grading.has_rubric && st.has_rubric);
         assert_eq!(st.grading.session_id.as_deref(), Some("gs_1"));
-        assert_eq!(
-            st.grading.question_title,
-            "自编示例题干：光滑水平面上 A 撞 B"
-        );
+        assert_eq!(st.grading.question_title, "示例题干：光滑水平面上 A 撞 B");
         assert_eq!(st.grading.points.len(), 2);
         assert_eq!(st.point_count(), 2);
         assert!(!st.all_resolved());
@@ -4321,7 +4720,7 @@ mod tests {
                 .as_deref()
                 .is_some_and(|e| e.contains("PRACTICE_INSUFFICIENT_QUESTIONS"))
         );
-        assert!(st.toast.text().contains("已用演示题"));
+        assert!(st.toast.text().contains("已用示例题"));
         // 演示题仍可用（默认题库/选择项未被清掉）。
         assert_eq!(st.quiz_index, 3);
         assert_eq!(st.point_count(), demo::GRADING_POINTS.len());
@@ -4395,7 +4794,7 @@ mod tests {
         assert_eq!(st.ai.last_question, "问题一");
         assert!(st.ai.last_reply.is_empty());
         assert!(!st.ai.busy);
-        assert!(st.toast.text().contains("演示回答"));
+        assert!(st.toast.text().contains("示例回答"));
 
         // 设置页关闭「演示回答」且未配置 → 不假装发送，直接打开配置面板并提示。
         st.ai_connected = false;
@@ -4601,7 +5000,7 @@ mod tests {
             ("GET", "/api/v1/questions") => MockReply::json(
                 200,
                 json!({"items": [{"id": "q_1", "subject": "physics", "question_form": "choice",
-                    "status": "approved", "stem": {"text": "自编示例题干：光滑水平面上 A 撞 B", "latex": [], "figure_refs": []}}],
+                    "status": "approved", "stem": {"text": "示例题干：光滑水平面上 A 撞 B", "latex": [], "figure_refs": []}}],
                     "next_cursor": null}),
             ),
             ("POST", "/api/v1/practice/sessions") => MockReply::json(
@@ -4614,7 +5013,7 @@ mod tests {
                 json!({"id": "ps_1", "mode": "warmup", "title": "热身小练", "question_ids": ["q_1"],
                     "status": "active", "created_at": "", "finished_at": null,
                     "questions": [{"id": "q_1", "subject": "physics", "question_form": "choice",
-                        "stem": {"text": "自编示例题干一", "latex": [], "figure_refs": []},
+                        "stem": {"text": "示例题干一", "latex": [], "figure_refs": []},
                         "options": [{"key": "A", "content": "选项甲"}, {"key": "B", "content": "选项乙"}],
                         "difficulty": "easy", "knowledge_points": [], "question_types": [], "status": "approved"}],
                     "answers": []}),
@@ -4788,10 +5187,7 @@ mod tests {
         assert!(st.has_rubric);
         assert_eq!(st.grading.points.len(), 2);
         assert_eq!(st.grading.question_id.as_deref(), Some("q_1"));
-        assert_eq!(
-            st.grading.question_title,
-            "自编示例题干：光滑水平面上 A 撞 B"
-        );
+        assert_eq!(st.grading.question_title, "示例题干：光滑水平面上 A 撞 B");
         assert!(!st.all_resolved());
 
         st.goto(Screen::PointDetail);
@@ -5081,7 +5477,7 @@ mod tests {
             "typical_question_ids": ["q_1"],
             "status": "approved",
             "version": 2,
-            "sources": ["自编示例 · A 级"],
+            "sources": ["A 级"],
             "ai_info": {
                 "generated": true, "model": null, "prompt_version": "demo-v1",
                 "generated_at": null, "validated": true, "notes": null
@@ -5890,7 +6286,7 @@ mod tests {
         st.ingest_retry_failed();
         assert!(st.ingest.demo_retried);
         assert!(!st.ingest.shows_fail());
-        assert!(st.toast.text().contains("演示"));
+        assert!(st.toast.text().contains("已重试该页"));
         assert!(st.remote.data.is_none());
 
         // 在线：进入即发起 LoadIngest（测试态无后台线程 → 脱敏错误，不断连接）。
@@ -5934,12 +6330,18 @@ mod tests {
         assert_eq!(real.pages[0].item_count, 1);
         assert_eq!(real.pages[1].status, "failed");
         assert_eq!(real.pages[1].error.as_deref(), Some("RECOGNITION_FAILED"));
-        // 真实批次存在时，演示失败预设不生效；重试只提示去电脑端。
+        // 真实批次存在时，示例失败预设不生效；「重试识别」对真实失败页发 RecognizePage
+        // （测试态没有后台线程 → 只提示连接线程不可用，不改页面状态、不进入识别中）。
         st.ingest.preset_fail = true;
         assert!(!st.ingest.shows_fail());
         st.ingest_retry_failed();
         assert!(!st.ingest.demo_retried);
-        assert!(st.toast.text().contains("电脑端"));
+        assert!(
+            st.toast.text().contains("后台连接线程"),
+            "{}",
+            st.toast.text()
+        );
+        assert!(st.ingest.recognizing.is_none());
 
         // 解析失败 / 空批次 / 无页面 → 回退演示样例。
         st.handle_remote_event(RemoteEvent::IngestBatch { detail: None });
@@ -6010,7 +6412,7 @@ mod tests {
         st.review_decide("approved");
         assert!(st.review_list().is_empty());
         assert!(!st.review_can_decide());
-        assert!(st.toast.text().contains("演示"));
+        assert!(st.toast.text().contains("仅本机"));
         assert!(st.toast.text().contains("通过"));
         assert!(st.remote.data.is_none());
         assert!(st.review.items.is_empty(), "演示决定不写入真实列表");
@@ -6515,6 +6917,412 @@ mod tests {
             .filter(|r| r.path == "/api/v1/practice/sessions")
             .count();
         assert_eq!(before, after, "同一连接内只读拉一次会话列表");
+        assert!(st.remote.is_ready());
+    }
+    // ---- 2027-01-01 自检自修：系统返回键 / 本机持久化 / 真实写接口（M-12 / M-17 / M-18）----
+
+    #[test]
+    fn system_back_closes_overlay_then_walks_history_then_exits() {
+        let mut st = AppState::new();
+        // 顶层首页无浮层 → Exit（界面层收到后发 ViewportCommand::Close）。
+        assert_eq!(st.screen, Screen::Home);
+        assert_eq!(st.system_back(), BackAction::Exit);
+        // 首页抽屉优先关闭（不切屏）。
+        st.open_star(0);
+        assert!(st.drawer_open);
+        assert_eq!(st.system_back(), BackAction::Overlay);
+        assert!(!st.drawer_open);
+        assert_eq!(st.screen, Screen::Home);
+        assert_eq!(st.system_back(), BackAction::Exit);
+
+        // 多级历史：Home → Notes → Paimon；返回键逐级回退。
+        st.goto(Screen::Notes);
+        st.goto(Screen::Paimon);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Notes);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Home);
+        assert_eq!(st.system_back(), BackAction::Exit);
+
+        // 页内子视图：万卷库 → 题型卡详情 → 系统返回先回列表，再回上一页。
+        st.goto(Screen::Library);
+        st.library_open("qt_x".to_owned());
+        assert_eq!(st.system_back(), BackAction::Overlay);
+        assert!(st.library.open_id.is_none());
+        assert_eq!(st.screen, Screen::Library);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Home);
+
+        // 确认弹窗优先于页面返回。
+        st.goto(Screen::Focus);
+        st.quiz_exit_confirm = true;
+        assert_eq!(st.system_back(), BackAction::Overlay);
+        assert!(!st.quiz_exit_confirm);
+        assert_eq!(st.screen, Screen::Focus);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Home);
+
+        // 离线示例的三枚浮层也优先关闭：行囊「更多入口」面板 / 待审「看详情」浮层 / 切题落图第二步。
+        st.goto(Screen::Bag);
+        st.bag.entries_open = true;
+        assert_eq!(st.system_back(), BackAction::Overlay);
+        assert!(!st.bag.entries_open);
+        st.goto(Screen::Review);
+        st.review_open_detail();
+        assert!(st.review.detail_open);
+        assert_eq!(st.system_back(), BackAction::Overlay);
+        assert!(!st.review.detail_open);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Bag);
+        st.goto(Screen::Extract);
+        st.extract.step = ExtractStep::Map;
+        assert_eq!(st.system_back(), BackAction::Overlay);
+        assert_eq!(st.extract.step, ExtractStep::Result);
+        assert_eq!(st.screen, Screen::Extract);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Bag);
+
+        // 兜底：没有历史时按静态层级返回（直接进 P2 页 → 回行囊）。
+        let mut bare = AppState::new();
+        bare.screen = Screen::Review;
+        assert_eq!(bare.system_back(), BackAction::Page);
+        assert_eq!(bare.screen, Screen::Bag);
+
+        // 顶栏返回按钮与历史栈同步：按钮回退后，系统返回不会退回已离开的页面。
+        let mut st = AppState::new();
+        st.goto(Screen::Sheet);
+        st.back();
+        assert_eq!(st.screen, Screen::Bag);
+        assert_eq!(st.history_len(), 0);
+        assert_eq!(st.system_back(), BackAction::Page);
+        assert_eq!(st.screen, Screen::Home);
+        assert_eq!(st.system_back(), BackAction::Exit);
+    }
+
+    fn temp_data_dir(tag: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("q1app-state-{tag}-{}-{nanos}", std::process::id()))
+    }
+
+    #[test]
+    fn starcard_progress_persists_and_restores_from_data_dir() {
+        let dir = temp_data_dir("star");
+        // 无数据目录：只在内存，不落盘。
+        let mut mem = AppState::new_with_data_dir(None);
+        mem.star_mark(true);
+        assert_eq!(mem.star.index, 1);
+        assert!(!dir.exists(), "无数据目录不创建任何文件");
+
+        // 带数据目录：记住 / 跳过 / 当前位置都落盘。
+        let mut st = AppState::new_with_data_dir(Some(dir.clone()));
+        st.star_mark(true); // 第 1 张记住 → 第 2 张
+        st.star_mark(false); // 第 2 张跳过（待记）→ 第 3 张
+        st.star_mark(true); // 第 3 张记住 → 第 4 张
+        assert_eq!(st.star.index, 3);
+        assert_eq!(st.star.remembered(), 2);
+        let file = dir.join(crate::storage::STAR_FILE);
+        assert!(file.exists(), "starcard_progress.json 应写入");
+
+        // 模拟应用重启：重新构造后恢复进度。
+        let mut restored = AppState::new_with_data_dir(Some(dir.clone()));
+        assert_eq!(restored.star.index, 3);
+        assert_eq!(restored.star.marks[0], StarMark::Remembered);
+        assert_eq!(restored.star.marks[1], StarMark::Pending);
+        assert_eq!(restored.star.marks[2], StarMark::Remembered);
+        assert_eq!(restored.star.remembered(), 2);
+        assert_eq!(restored.star.pending(), 6);
+        // 进入 M-10 不再重置进度（goto(StarCard) 保留恢复的进度）。
+        restored.goto(Screen::StarCard);
+        assert_eq!(restored.star.index, 3);
+        // 「再来一组」：重置并写盘。
+        restored.star_restart();
+        assert_eq!(restored.star.index, 0);
+        assert_eq!(restored.star.remembered(), 0);
+        let again = AppState::new_with_data_dir(Some(dir.clone()));
+        assert_eq!(again.star.index, 0);
+        assert_eq!(again.star.remembered(), 0);
+
+        // 全部翻完：done 也持久化。
+        let mut st = AppState::new_with_data_dir(Some(dir.clone()));
+        for _ in 0..8 {
+            st.star_mark(true);
+        }
+        assert!(st.star.done);
+        let done = AppState::new_with_data_dir(Some(dir.clone()));
+        assert!(done.star.done);
+        assert_eq!(done.star.remembered(), 8);
+
+        // 损坏文件 / 结构非法：静默忽略、保持默认（不 panic）。
+        std::fs::write(dir.join(crate::storage::STAR_FILE), "{broken").expect("write");
+        let fallback = AppState::new_with_data_dir(Some(dir.clone()));
+        assert_eq!(fallback.star.index, 0);
+        assert_eq!(fallback.star.remembered(), 0);
+        assert!(!fallback.star.done);
+        std::fs::write(
+            dir.join(crate::storage::STAR_FILE),
+            r#"{"marks":["remembered"],"index":99}"#,
+        )
+        .expect("write");
+        let bad_shape = AppState::new_with_data_dir(Some(dir.clone()));
+        assert_eq!(bad_shape.star.index, 0, "marks 长度不对 → 整份进度忽略");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bag_state_persists_retest_and_entries_panel() {
+        let dir = temp_data_dir("bag");
+        let mut st = AppState::new_with_data_dir(Some(dir.clone()));
+        st.bag_toggle_entries();
+        st.bag_take_retest(2);
+        assert_eq!(st.bag.retest, Some(2));
+        assert!(st.bag.entries_open);
+        assert!(
+            dir.join(crate::storage::BAG_FILE).exists(),
+            "bag_state.json 应写入"
+        );
+        let restored = AppState::new_with_data_dir(Some(dir.clone()));
+        assert_eq!(restored.bag.retest, Some(2));
+        assert!(restored.bag.entries_open);
+        // 再点同一行 → 放回（持久化 None）。
+        let mut st = AppState::new_with_data_dir(Some(dir.clone()));
+        st.bag_take_retest(2);
+        assert_eq!(st.bag.retest, None);
+        let back = AppState::new_with_data_dir(Some(dir.clone()));
+        assert_eq!(back.bag.retest, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn review_pending_submitter_id_blocks_self_before_any_request() {
+        let mut st = connected_state(Some(sample_data()));
+        st.remote.user_id = "usr_self".to_owned();
+        st.handle_remote_event(RemoteEvent::PendingReviews {
+            items: vec![
+                json!({"target_type": "question", "target_id": "q_mine", "status": "pending_review",
+                       "version": 1, "updated_at": "2027-01-01T10:00:00Z",
+                       "title": "我提交的题", "summary": "摘要",
+                       "submitted_by": "usr_self", "submitted_by_name": "阿星"}),
+                json!({"target_type": "question", "target_id": "q_other", "status": "pending_review",
+                       "version": 1, "updated_at": "2027-01-01T10:00:00Z",
+                       "title": "别人提交的题", "summary": "摘要",
+                       "submitted_by": "usr_other", "submitted_by_name": "小光"}),
+            ],
+        });
+        assert_eq!(st.review.items.len(), 2);
+        assert_eq!(st.review.items[0].submitter_name.as_deref(), Some("阿星"));
+        // 第 1 条：submitted_by == 当前登录用户 id → 提前判自审、按钮置灰（不必等 403）。
+        let (is_admin, _, _, is_self) = st.review_identity();
+        assert!(is_admin);
+        assert!(is_self, "submitted_by == 当前用户 id → 自审");
+        assert!(!st.review_can_decide());
+        let before = st.review.items.len();
+        st.review_decide("approved");
+        assert_eq!(st.review.items.len(), before, "自审不发请求、不移除条目");
+        assert!(!st.review.deciding);
+        assert!(st.toast.text().contains("不能审核自己提交的内容"));
+        // 第 2 条：非本人提交 → 可决定。
+        assert!(st.review_step(1));
+        let (_, _, _, is_self) = st.review_identity();
+        assert!(!is_self);
+        assert!(st.review_can_decide());
+    }
+
+    #[test]
+    fn library_add_to_sheet_writes_item_over_real_api() {
+        let server = MockServer::start(|req| match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/api/v1/selection-sheets") => MockReply::json(
+                200,
+                json!({"items": [{"id": "sh_1", "title": "动量守恒 · 周末小卷", "status": "draft",
+                        "item_count": 1, "updated_at": "2027-01-01T10:00:00Z"}],
+                    "next_cursor": null, "total": 1}),
+            ),
+            ("GET", "/api/v1/selection-sheets/sh_1") => MockReply::json(
+                200,
+                json!({"id": "sh_1", "title": "动量守恒 · 周末小卷", "status": "draft",
+                    "item_count": 1, "updated_at": "2027-01-01T10:00:00Z",
+                    "items": [{"question_id": "q_1", "order": 1, "added_at": "",
+                        "question": {"id": "q_1", "subject": "physics", "question_form": "choice",
+                            "difficulty": "basic", "stem": {"text": "题干一"}, "estimated_score": 3.0}}]}),
+            ),
+            ("POST", "/api/v1/selection-sheets/sh_1/items") => MockReply::json(
+                200,
+                json!({"id": "sh_1", "title": "动量守恒 · 周末小卷", "status": "draft",
+                    "item_count": 2, "updated_at": "2027-01-01T10:05:00Z",
+                    "items": [
+                        {"question_id": "q_1", "order": 1, "added_at": "",
+                         "question": {"id": "q_1", "subject": "physics", "question_form": "choice",
+                            "difficulty": "basic", "stem": {"text": "题干一"}, "estimated_score": 3.0}},
+                        {"question_id": "q_2", "order": 2, "added_at": "",
+                         "question": {"id": "q_2", "subject": "physics", "question_form": "solution",
+                            "difficulty": "medium", "stem": {"text": "题干二"}, "estimated_score": 8.0}}]}),
+            ),
+            _ => mock_api(req),
+        });
+        let mut st = AppState::new();
+        st.remote.base_url = server.base_url.clone();
+        st.remote.username = "demo_user".to_owned();
+        st.remote.password = "demo-pass-123".to_owned();
+        st.connect_remote();
+        assert!(wait_state(&mut st, |s| s.remote.is_ready()));
+        // 首屏已拉取到本人选题单列表。
+        assert_eq!(st.sheet_list_ids(), vec!["sh_1".to_owned()]);
+
+        // 离线（未连接）时：不假装写入，只提示先连接。
+        let mut offline = AppState::new();
+        offline.library_add_to_sheet(&["q_1".to_owned()], "碰撞中的动量守恒");
+        assert!(offline.toast.text().contains("未连接服务端"));
+        // 没有典型题：只提示。
+        st.library_add_to_sheet(&[], "空题型卡");
+        assert!(st.toast.text().contains("还没有典型题"));
+
+        // 真实写：题型卡的第一道典型题 → POST /selection-sheets/sh_1/items（Bearer）。
+        st.library_add_to_sheet(&["q_1".to_owned(), "q_2".to_owned()], "碰撞中的动量守恒");
+        assert!(
+            wait_request(
+                &server,
+                &mut st,
+                "POST",
+                "/api/v1/selection-sheets/sh_1/items"
+            ),
+            "应发出加入选题单请求"
+        );
+        let add_req = server
+            .requests()
+            .into_iter()
+            .find(|r| r.method == "POST" && r.path == "/api/v1/selection-sheets/sh_1/items")
+            .expect("add req");
+        assert_eq!(add_req.json_body()["question_id"], "q_1");
+        assert!(
+            add_req
+                .header("authorization")
+                .is_some_and(|h| h.starts_with("Bearer ")),
+            "应带 Bearer 会话"
+        );
+        // 服务端返回最新详情 → toast + 列表 item_count 更新。
+        assert!(
+            wait_state(&mut st, |s| s.toast.text().contains("已加入选题单")),
+            "成功提示应到达"
+        );
+        let listed = st
+            .remote
+            .data
+            .as_ref()
+            .and_then(|d| d.sheets.first())
+            .and_then(|s| s.get("item_count"))
+            .and_then(Value::as_u64);
+        assert_eq!(listed, Some(2), "列表 item_count 随返回详情更新");
+
+        // 打开该选题单详情（M-13）；再点加入 → 当前打开的详情随之刷新为 2 条。
+        st.sheet_open("sh_1");
+        assert!(wait_state(&mut st, |s| {
+            s.sheet.detail.as_ref().is_some_and(|d| d.id == "sh_1")
+        }));
+        assert_eq!(st.sheet.detail.as_ref().map(|d| d.items.len()), Some(1));
+        st.library_add_to_sheet(&["q_2".to_owned()], "碰撞中的动量守恒");
+        assert!(wait_state(&mut st, |s| {
+            s.sheet
+                .detail
+                .as_ref()
+                .is_some_and(|d| d.items.len() == 2 && d.item_count == 2)
+        }));
+
+        // 失败路径：错误事件只提示，不假装已写入、不影响连接。
+        st.handle_remote_event(RemoteEvent::SheetItemError(
+            "服务端错误 HTTP 404 [QUESTION_NOT_FOUND]: not found".to_owned(),
+        ));
+        assert!(st.toast.text().contains("加入选题单失败"));
+        assert!(st.remote.is_ready());
+    }
+
+    #[test]
+    fn ingest_retry_posts_recognize_and_refreshes_page_status() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let recognized = Arc::new(AtomicBool::new(false));
+        let flag = recognized.clone();
+        let server = MockServer::start(move |req| match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/api/v1/ingest/batches") => MockReply::json(
+                200,
+                json!({"items": [{"id": "b_1", "title": "周末错题整理", "subject": "physics",
+                        "status": "open", "updated_at": "2027-01-01T10:00:00Z"}],
+                    "next_cursor": null}),
+            ),
+            ("GET", "/api/v1/ingest/batches/b_1") => {
+                let done = flag.load(Ordering::SeqCst);
+                MockReply::json(
+                    200,
+                    json!({
+                        "id": "b_1", "title": "周末错题整理", "subject": "physics", "status": "open",
+                        "updated_at": "2027-01-01T10:00:00Z",
+                        "pages": [{"id": "pg_fail", "batch_id": "b_1", "asset_id": "asset_1",
+                            "page_no": 1, "status": if done { "recognized" } else { "failed" },
+                            "recognizer": "mock", "job_id": null,
+                            "error": if done { Value::Null } else { json!("RECOGNITION_FAILED") },
+                            "version": 1}],
+                        "items": [{"id": "it_1", "page_id": "pg_fail"}]
+                    }),
+                )
+            }
+            ("POST", "/api/v1/ingest/pages/pg_fail/recognize") => {
+                flag.store(true, Ordering::SeqCst);
+                MockReply::json(
+                    200,
+                    json!({"page": {"id": "pg_fail", "status": "recognized"},
+                        "job_id": "job_1", "items": []}),
+                )
+            }
+            _ => mock_api(req),
+        });
+        let mut st = AppState::new();
+        st.remote.base_url = server.base_url.clone();
+        st.remote.username = "demo_user".to_owned();
+        st.remote.password = "demo-pass-123".to_owned();
+        st.connect_remote();
+        assert!(wait_state(&mut st, |s| s.remote.is_ready()));
+        st.goto(Screen::Ingest);
+        assert!(
+            wait_state(&mut st, |s| s.ingest.real.is_some() && !s.ingest.loading),
+            "最近批次应载入"
+        );
+        let real = st.ingest.real.clone().expect("real batch");
+        assert!(
+            real.pages
+                .iter()
+                .any(|p| p.id == "pg_fail" && p.status == "failed"),
+            "应看到失败页"
+        );
+
+        // 重试识别：真实失败页 → POST /ingest/pages/pg_fail/recognize。
+        st.ingest_retry_failed();
+        assert_eq!(st.ingest.recognizing.as_deref(), Some("pg_fail"));
+        assert!(
+            wait_state(&mut st, |s| {
+                s.ingest.recognizing.is_none()
+                    && s.ingest.real.as_ref().is_some_and(|b| {
+                        b.pages
+                            .iter()
+                            .any(|p| p.id == "pg_fail" && p.status == "recognized")
+                    })
+            }),
+            "识别后批次详情应刷新为 recognized"
+        );
+        assert!(
+            server
+                .requests()
+                .iter()
+                .any(|r| r.method == "POST" && r.path == "/api/v1/ingest/pages/pg_fail/recognize")
+        );
+        // 失败路径：PageRecognizeError → 清在途、toast 提示、连接仍在。
+        st.ingest.recognizing = Some("pg_fail".to_owned());
+        st.handle_remote_event(RemoteEvent::PageRecognizeError {
+            page_id: "pg_fail".to_owned(),
+            message: "服务端错误 HTTP 500 [RECOGNITION_FAILED]: boom".to_owned(),
+        });
+        assert!(st.ingest.recognizing.is_none());
+        assert!(st.toast.text().contains("重试识别失败"));
         assert!(st.remote.is_ready());
     }
 }

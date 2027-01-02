@@ -310,7 +310,7 @@ def list_batches(
     cursor: Annotated[str | None, Query(description="上一页返回的 next_cursor")] = None,
 ) -> BatchListOut:
     """列出录入批次（公开）：``id`` 升序、游标分页；可按 ``status``/``subject`` 过滤。"""
-    rows, next_cursor = repo.list_batches(
+    rows, next_cursor, total = repo.list_batches(
         db,
         status=status.value if status is not None else None,
         subject=subject.value if subject is not None else None,
@@ -320,6 +320,7 @@ def list_batches(
     return BatchListOut(
         items=[BatchOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

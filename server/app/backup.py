@@ -39,6 +39,7 @@ import stat
 import tempfile
 import zipfile
 import zlib
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -110,6 +111,12 @@ _BASE_COUNT_TABLES: frozenset[str] = frozenset(
         "users",
     }
 )
+
+#: 「新备份」判定阈值：``db.schema_migrations`` 含该版本或更高版本（迁移 0006 起为 S3）
+#: 的备份按全量表键严格校验；更早的旧备份（S1/S2，最高迁移 0004）只要求核心 9 表键，
+#: 允许缺后来加入统计的表键。S1 与 S2 备份的 schema_migrations 同为 [1,2,3,4]，
+#: 无法仅凭迁移版本区分，因此 0006 之前统一按旧备份宽松处理。
+_COUNTS_STRICT_MIN_MIGRATION = 6
 
 _CHUNK_SIZE = 1024 * 1024
 _MANIFEST_MAX_BYTES = 16 * 1024 * 1024
@@ -212,20 +219,39 @@ def _collect_counts(conn: sqlite3.Connection) -> dict[str, int]:
     return counts
 
 
-def _counts_match_manifest(counts: dict[str, int], manifest_counts: dict[str, int]) -> bool:
-    """manifest.counts 与数据库实际统计一致（兼容缺少后加表的旧备份）。
+def _counts_match_manifest(
+    counts: dict[str, int],
+    manifest_counts: dict[str, int],
+    schema_migrations: Sequence[int] | None = None,
+) -> bool:
+    """manifest.counts 与数据库实际统计一致（按备份自身的迁移版本区分新旧）。
 
-    旧版备份的 manifest.counts 可能不含后来加入统计的表（S2 的 rubrics /
-    question_types 与 S3 迁移 0006–0010 新增的业务表）；只对 :data:`_BASE_COUNT_TABLES`
-    之外的键允许缺失（表本身不存在时新备份也不会写该键）。核心 9 表缺失或任一已存在
-    键的计数不同都视为不一致。新备份的 counts 含全部存在的表，等价于逐表严格比较。
+    - **新备份**（``schema_migrations`` 含 ``_COUNTS_STRICT_MIN_MIGRATION`` 或更高）：
+      对库中存在的每张可统计表，``manifest.counts`` 必须含同名键且计数一致；缺任一
+      非核心表键（如 ``notes``/``new_question_types``）即不一致。
+    - **旧备份**（S1/S2，最高迁移 0004）：只要求核心 9 表（:data:`_BASE_COUNT_TABLES`）
+      键存在，允许缺后来加入统计的表键；已存在的键计数必须一致。
+    - 库中不存在的表不允许出现在 ``manifest.counts`` 中（计数无从匹配）。
     """
+    versions = (
+        [
+            value
+            for value in schema_migrations
+            if isinstance(value, int) and not isinstance(value, bool)
+        ]
+        if schema_migrations is not None
+        else []
+    )
+    strict = any(version >= _COUNTS_STRICT_MIN_MIGRATION for version in versions)
     for table in COUNT_TABLES:
-        if table not in manifest_counts:
-            if table not in _BASE_COUNT_TABLES:
+        if table in counts:
+            if table not in manifest_counts:
+                if strict or table in _BASE_COUNT_TABLES:
+                    return False
                 continue
-            return False
-        if counts.get(table) != manifest_counts[table]:
+            if counts[table] != manifest_counts[table]:
+                return False
+        elif table in manifest_counts:
             return False
     return True
 
@@ -678,7 +704,9 @@ def _verify_zip(zf: zipfile.ZipFile) -> dict[str, Any]:
             if versions != manifest["db"]["schema_migrations"]:
                 raise BackupError("DB_CORRUPT", "数据库迁移版本与 manifest 不一致")
             _check_references(conn, manifest_shas)
-            if "counts" in manifest and not _counts_match_manifest(counts, manifest["counts"]):
+            if "counts" in manifest and not _counts_match_manifest(
+                counts, manifest["counts"], manifest["db"]["schema_migrations"]
+            ):
                 raise BackupError("COUNTS_MISMATCH", "manifest.counts 与数据库实际统计不一致")
         except sqlite3.Error as exc:
             raise BackupError("DB_CORRUPT", "无法打开或检查备份数据库") from exc
@@ -1103,7 +1131,9 @@ def drill_backup(
             source_conn.close()
     if restored_counts != source_counts:
         raise BackupError("COUNTS_MISMATCH", "恢复后的库计数与源库不一致")
-    if "counts" in manifest and not _counts_match_manifest(restored_counts, manifest["counts"]):
+    if "counts" in manifest and not _counts_match_manifest(
+        restored_counts, manifest["counts"], manifest["db"]["schema_migrations"]
+    ):
         raise BackupError("COUNTS_MISMATCH", "恢复后的库计数与 manifest 不一致")
 
     restored_blobs = _collect_blobs(restored_files)

@@ -996,7 +996,7 @@ def test_sqlite_memory_store_class_interface(tmp_path: Path) -> None:
         )
         memory_id = str(created["id"])
         assert created["confirmation_state"] == "pending"
-        items, next_cursor = store.list("usr_a", scope="account")
+        items, next_cursor, _total = store.list("usr_a", scope="account")
         assert [item["id"] for item in items] == [memory_id] and next_cursor is None
         assert store.search("usr_a", "错题本") == []
         # 确认后才可检索。
@@ -1016,7 +1016,7 @@ def test_sqlite_memory_store_class_interface(tmp_path: Path) -> None:
         assert store.export("usr_b") == []
         # 删除同步索引与确认行；clear 不触碰种子（此库无种子，仅验证清空本人）。
         store.delete("usr_a", memory_id)
-        assert store.list("usr_a", scope="account") == ([], None)
+        assert store.list("usr_a", scope="account") == ([], None, 0)
         assert (
             query_scalar(
                 tmp_path / "memory-store.db",

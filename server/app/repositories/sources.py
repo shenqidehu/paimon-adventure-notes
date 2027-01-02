@@ -150,8 +150,8 @@ def list_sources(
     usage_scope: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """按过滤条件列出出处条目（``id`` 升序，游标分页），返回 ``(items, next_cursor)``。
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """按过滤条件列出出处条目（``id`` 升序，游标分页），返回 ``(items, next_cursor, total)``。
 
     过滤片段只由固定白名单列名生成，值一律通过 ``?`` 绑定。``cursor`` 为上一页
     返回的最后一项 ID，下一页取 ``id > cursor``；``LIMIT limit + 1`` 用于判断是否
@@ -168,7 +168,8 @@ def list_sources(
         cursor: 可选游标（上一页最后一项的 id）。
 
     返回:
-        ``(items, next_cursor)``；无匹配项时为 ``([], None)``。
+        ``(items, next_cursor, total)``；无匹配项时为 ``([], None, 0)``；``total`` 为满足
+        过滤条件的总条数（不受 ``cursor``/``limit`` 影响）。
     """
     if limit < 1:
         raise ValueError("limit 必须 >= 1")
@@ -183,6 +184,9 @@ def list_sources(
         if value is not None:
             filters.append(f"{column} = ?")
             params.append(value)
+    count_where = f" WHERE {' AND '.join(filters)}" if filters else ""
+    count_row = conn.execute(f"SELECT COUNT(*) AS n FROM sources{count_where}", params).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -192,10 +196,10 @@ def list_sources(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_row(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
     last_id = page[-1]["id"]
-    return page, str(last_id)
+    return page, str(last_id), total
 
 
 def _build_update_assignments(patch: dict[str, object]) -> tuple[str, list[object]]:

@@ -18,7 +18,7 @@ pub fn draw_settings(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         st.back();
         return;
     }
-    for (i, name) in ["服务端连接", "演示开关"].iter().enumerate() {
+    for (i, name) in ["服务端连接", "本地选项"].iter().enumerate() {
         let rect = c.rect(14.0 + i as f32 * 184.0, 84.0, 176.0, 34.0);
         let active = st.settings_tab == i as u8;
         let resp = widgets::chip(ui, rect, name, active, st.reduce_motion);
@@ -38,7 +38,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
     let connected = st.remote.is_connected();
     let connecting = st.remote.is_connecting();
     let (status_line, color) = match &st.remote.status {
-        RemoteStatus::Offline => ("未连接 · 当前为演示数据".to_owned(), MUTED),
+        RemoteStatus::Offline => ("未连接 · 当前为示例数据".to_owned(), MUTED),
         RemoteStatus::Connecting => ("连接中…".to_owned(), SKY),
         RemoteStatus::Connected { username, role } => (format!("已连接：{username}（{role}）"), OK),
         RemoteStatus::Error(msg) => (format!("连接失败：{msg}"), DANGER),
@@ -69,7 +69,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
             d.new_question_types.len(),
             d.sheets.len()
         ),
-        None => "连接后星图 / 笔记 / 回响使用真实数据；离线保持自编演示".to_owned(),
+        None => "连接后星图 / 笔记 / 回响使用真实数据；离线使用示例数据".to_owned(),
     };
     text(
         p,
@@ -175,7 +175,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
         let off = widgets::button(
             ui,
             c.rect(192.0, 462.0, 184.0, 38.0),
-            "断开（回到演示）",
+            "断开（回到示例）",
             ButtonKind::Danger,
             st.reduce_motion,
             true,
@@ -188,7 +188,7 @@ fn draw_connection(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
     widgets::paragraph(
         p,
         c.rect(18.0, 512.0, 354.0, 80.0),
-        "连接本地/局域网服务端后，星图、知识总结卡正文、个人笔记、回响、题目、刷题与批阅改用真实数据；断开即回到自编演示数据。不预置任何 AI provider 或密钥（问派蒙在浮层内单独配置、仅内存），密码只保留在本次进程内存。",
+        "连接本地/局域网服务端后，星图、知识总结卡正文、个人笔记、回响、题目、刷题与批阅改用真实数据；断开即回到示例数据。不预置任何 AI provider 或密钥（问派蒙在浮层内单独配置、仅内存），密码只保留在本次进程内存。",
         c.px(9.5),
         DIM,
         c.px(15.5),
@@ -222,7 +222,7 @@ fn draw_demo_switches(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
         p,
         c.pt(18.0, 138.0),
         Align2::LEFT_CENTER,
-        "验收用 · 本地演示开关（不写盘、不上传）",
+        "本地选项（不写盘、不上传）",
         c.px(10.5),
         MUTED,
     );
@@ -233,29 +233,29 @@ fn draw_demo_switches(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
             st.reduce_motion,
         ),
         (
-            "演示回答（未配置真实 AI 时）",
-            "开：M-04 展示自编演示回答并标注；关：显示「未连接 AI」降级条",
+            "示例回答（未配置 AI 时）",
+            "开：问派蒙展示示例回答；关：显示「未配置 AI」提示条",
             st.ai_connected,
         ),
         (
             "下次批阅：有评分细则",
-            "关闭后 M-06 显示「参考解析，非高考评分口径」不给分",
+            "关闭后批改结果页显示「参考解析，非高考评分口径」不给分",
             !st.no_rubric_next,
         ),
-        ("空档案", "M-01 显示空态、M-03 显示空笔记", st.empty_archive),
+        ("空档案", "首页显示空态、笔记页显示空笔记", st.empty_archive),
         (
             "下次拍照模拟识别失败",
-            "M-05 识别阶段后进入「识别失败」态",
+            "拍照识别阶段后进入「识别失败」态",
             st.capture_fail_next,
         ),
         (
             "今日任务浮卡收起",
-            "M-01 右下显示收起徽标",
+            "首页右下显示收起徽标",
             st.task_card_collapsed,
         ),
         (
             "笔记 AI 草稿已写入",
-            "M-03 显示「已应用 · 可撤销」",
+            "笔记页显示「已应用 · 可撤销」",
             st.diff_state == crate::state::DiffState::Applied,
         ),
     ];
@@ -312,7 +312,7 @@ fn draw_demo_switches(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
         p,
         c.pt(195.0, y + 22.0),
         Align2::CENTER_CENTER,
-        "真实 AI 配置在 M-04 问派蒙浮层内（仅本次内存，不预置 provider / 密钥）",
+        "AI 配置在问派蒙浮层内（仅本次内存，不预置 provider / 密钥）",
         c.px(9.2),
         DIM,
     );
@@ -498,7 +498,7 @@ pub fn draw_placeholder(
         }
     }
 
-    // 「我的行囊」占位页（P2 待实现）：提供 P1 星卡翻卡与 P0 M-08 保留入口，保证主界面可达。
+    // 「我的行囊」旧版入口面板（保留星卡翻卡与刷题模式入口）。
     if title == "我的行囊" && real_lines.is_empty() {
         let entry = c.rect(24.0, 476.0, 342.0, 150.0);
         widgets::card(&p, entry, 15.0, with_alpha(PANEL, 220), Some(LINE));
@@ -506,14 +506,14 @@ pub fn draw_placeholder(
             &p,
             c.pt(38.0, 494.0),
             Align2::LEFT_CENTER,
-            "本机入口 · P1 已实现",
+            "本机入口",
             c.px(9.5),
             SKY,
         );
         let star = widgets::button(
             ui,
             c.rect(103.0, 510.0, 214.0, 40.0),
-            "星卡翻卡 · 自编演示 8 张 →",
+            "星卡翻卡 · 示例 8 张 →",
             ButtonKind::GoldOutline,
             st.reduce_motion,
             true,
@@ -521,7 +521,7 @@ pub fn draw_placeholder(
         let focus = widgets::button(
             ui,
             c.rect(103.0, 558.0, 214.0, 34.0),
-            "刷题模式（M-08 · 保留入口）",
+            "刷题模式 · 专注",
             ButtonKind::Ghost,
             st.reduce_motion,
             true,

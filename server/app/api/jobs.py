@@ -79,7 +79,7 @@ def list_jobs(
     过滤；多个过滤条件同时给出时取交集。``cursor`` 为上一页返回的 ``next_cursor``
     （上一页最后一项的 ``id``），下一页取 ``id > cursor``；末页 ``next_cursor`` 为 null。
     """
-    rows, next_cursor = repo.list_jobs(
+    rows, next_cursor, total = repo.list_jobs(
         db,
         status=status.value if status is not None else None,
         type=type,
@@ -89,6 +89,7 @@ def list_jobs(
     return JobListOut(
         items=[JobOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

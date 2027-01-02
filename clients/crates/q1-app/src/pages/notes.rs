@@ -465,7 +465,7 @@ pub fn draw_notes(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
                     true,
                 );
                 if b1.clicked() {
-                    st.toast.show("已重新生成草稿（演示）");
+                    st.toast.show("已重新生成草稿");
                 }
                 if b2.clicked() {
                     st.diff_state = DiffState::Undone;

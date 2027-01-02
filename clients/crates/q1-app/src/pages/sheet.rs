@@ -49,7 +49,7 @@ const DEMO_LAYOUTS: [&str; 4] = [
 /// 演示选题单 ID / 标题 / 副行 / 限时。
 const DEMO_ID: &str = "sheet_demo01";
 const DEMO_TITLE: &str = "动量守恒 · 周末小卷";
-const DEMO_META: &str = "物理 · 选必一 第一章 · 自编示例 · 组卷只读";
+const DEMO_META: &str = "物理 · 选必一 第一章 · 示例";
 const DEMO_LIMIT: &str = "35′";
 
 /// 清单行高（逻辑像素）。
@@ -466,7 +466,7 @@ fn draw_empty(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         28.0,
         452.0,
         214.0,
-        "打印入口本轮不做（打印机 2027-01-25 后开工）",
+        "打印功能即将支持",
         11.0,
         INK2,
         15.5,
@@ -474,7 +474,7 @@ fn draw_empty(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
     let _ = widgets::button(
         ui,
         c.rect(258.0, 450.0, 104.0, 26.0),
-        "打印 · 概念扩展",
+        "打印 · 即将支持",
         ButtonKind::Ghost,
         st.reduce_motion,
         false,
@@ -511,7 +511,7 @@ fn bottom_bar(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState) {
     let _ = widgets::button(
         ui,
         c.rect(252.0, 803.0, 122.0, 36.0),
-        "打印 · 概念扩展",
+        "打印 · 即将支持",
         ButtonKind::Ghost,
         st.reduce_motion,
         false,
@@ -777,9 +777,9 @@ fn draw_detail(
         Some(with_alpha(SKY, 80)),
     );
     let info_text = if view.is_real {
-        "真实选题单只读：条目顺序即卷面顺序（GET /selection-sheets/{id}）；限时 / 版式服务端未提供，打印本轮占位。"
+        "选题单只读：条目顺序即卷面顺序；限时 / 版式暂未提供。"
     } else {
-        "组卷（assemble）只读：分组 / 题量 / 总分估计；打印链路本轮占位（打印机硬件 2027-01-25 后开工）。"
+        "组卷只读：分组 / 题量 / 总分估计；打印功能即将支持。"
     };
     pages::para(p, c, 26.0, info_y + 7.0, 338.0, info_text, 11.0, INK2, 16.0);
 

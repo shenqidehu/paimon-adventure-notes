@@ -42,7 +42,7 @@ impl LocalPlan {
     pub fn label(&self) -> String {
         match self {
             LocalPlan::Bundle { db, .. } => format!(
-                "本地数据 · 便携包演示库（{}）",
+                "本地数据 · 便携包内置库（{}）",
                 db.file_name().and_then(|s| s.to_str()).unwrap_or("q1.db")
             ),
             LocalPlan::Repo { .. } => {
@@ -173,7 +173,7 @@ pub fn ensure_local(base_url: &str, exe_dir: &Path) -> AutoLocal {
     if service::probe_health(base_url, PROBE_TIMEOUT).is_ok() {
         // 已在运行：若当前目录是便携包，仍标出本地数据来源。
         let label = match detect(exe_dir) {
-            Some(LocalPlan::Bundle { .. }) => "本地数据 · 便携包演示库".to_string(),
+            Some(LocalPlan::Bundle { .. }) => "本地数据 · 便携包内置库".to_string(),
             _ => "本地数据 · 本机服务端".to_string(),
         };
         return AutoLocal::Reused { label };
@@ -248,7 +248,7 @@ mod tests {
             }
             other => panic!("应为 Bundle，实际 {other:?}"),
         }
-        assert!(plan.label().contains("便携包演示库"));
+        assert!(plan.label().contains("便携包内置库"));
         let args = plan.args(8000);
         assert!(args.windows(2).any(|w| w == ["--port", "8000"]));
         assert!(args.windows(2).any(|w| w == ["--host", "127.0.0.1"]));

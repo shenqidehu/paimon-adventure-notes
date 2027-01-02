@@ -1,0 +1,155 @@
+[
+  {
+    "owner": "admin",
+    "question_id": "demo_q05",
+    "source": "manual",
+    "reason": "刹车后直接把 6 s 代入位移公式，忘了先判断停止时间",
+    "advances": [
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q07",
+    "source": "manual",
+    "reason": "逐差法分母记成 2T²，位移没有换算成米",
+    "advances": [
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q08",
+    "source": "practice",
+    "reason": "v-t 图像中图线与时间轴围成的面积正负判断失误",
+    "advances": []
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q06",
+    "source": "manual",
+    "reason": "追及问题漏掉两车初始距离 12 m",
+    "advances": [
+      {
+        "passed": false,
+        "note": "仍然漏掉初始距离，再画一遍过程草图"
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q10",
+    "source": "practice",
+    "reason": "把“第 2 s 内”当成前 2 s 代入位移公式",
+    "advances": [
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q12",
+    "source": "manual",
+    "reason": "加速度的负号漏写，解出负时间",
+    "advances": [
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q03",
+    "source": "manual",
+    "reason": "位移公式漏写 v_0 t 项",
+    "advances": [
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "question_id": "demo_q04",
+    "source": "manual",
+    "reason": "自由落体高度误用 h = g t²",
+    "advances": [],
+    "final_status": "dropped",
+    "final_reason": "已在课堂订正并掌握，移出回响"
+  },
+  {
+    "owner": "member",
+    "question_id": "demo_q05",
+    "source": "manual",
+    "reason": "刹车位移直接用 6 s 代入公式",
+    "advances": []
+  },
+  {
+    "owner": "member",
+    "question_id": "demo_q07",
+    "source": "practice",
+    "reason": "把相邻计数点时间间隔算成 0.02 s",
+    "advances": [
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "member",
+    "question_id": "demo_q08",
+    "source": "manual",
+    "reason": "把 v-t 图像误认为运动轨迹",
+    "advances": [
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      }
+    ]
+  },
+  {
+    "owner": "member",
+    "question_id": "demo_q11",
+    "source": "manual",
+    "reason": "读图线斜率时取点坐标看错",
+    "advances": [
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      },
+      {
+        "passed": true
+      }
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+[
+  {
+    "owner": "admin",
+    "mode": "warmup",
+    "title": "匀变速直线运动 · 基础热身",
+    "question_ids": ["demo_q01", "demo_q02", "demo_q03", "demo_q04", "demo_q09"],
+    "answers": [
+      {"question_id": "demo_q01", "answer": "B"},
+      {"question_id": "demo_q02", "answer": "B"},
+      {"question_id": "demo_q03", "answer": "21 m"},
+      {"question_id": "demo_q04", "answer": "40 m"},
+      {"question_id": "demo_q09", "answer": "2.6 m/s"}
+    ],
+    "finish": true
+  },
+  {
+    "owner": "admin",
+    "mode": "focus",
+    "title": "v-t 图像与追及 · 专项练习",
+    "question_ids": ["demo_q08", "demo_q11", "demo_q06", "demo_q05"],
+    "answers": [
+      {"question_id": "demo_q08", "answer": "B"},
+      {"question_id": "demo_q11", "answer": "C"},
+      {"question_id": "demo_q06", "answer": "设甲车经过 t 追上乙车，由位移关系得 t = 6 s，此时甲车速度 v = a t = 12 m/s。"}
+    ],
+    "finish": false
+  },
+  {
+    "owner": "member",
+    "mode": "warmup",
+    "title": "匀变速直线运动 · 入门小练",
+    "question_ids": ["demo_q01", "demo_q03", "demo_q04", "demo_q09", "demo_q12"],
+    "answers": [
+      {"question_id": "demo_q01", "answer": "B"},
+      {"question_id": "demo_q03", "answer": "21 m"},
+      {"question_id": "demo_q04", "answer": "20 m"},
+      {"question_id": "demo_q09", "answer": "3.25 m/s"},
+      {"question_id": "demo_q12", "answer": "4 s"}
+    ],
+    "finish": true
+  },
+  {
+    "owner": "member",
+    "mode": "focus",
+    "title": "图像与追及 · 探究练习",
+    "question_ids": ["demo_q08", "demo_q11", "demo_q06", "demo_q10"],
+    "answers": [
+      {"question_id": "demo_q08", "answer": "A"},
+      {"question_id": "demo_q11", "answer": "B"},
+      {"question_id": "demo_q10", "answer": "第 2 s 内位移为 6 m，由 (1/2)a(2² - 1²) = 6 得 a = 4 m/s²，前 3 s 位移 x = 1/2 × 4 × 3² = 18 m。"}
+    ],
+    "finish": false
+  }
+]

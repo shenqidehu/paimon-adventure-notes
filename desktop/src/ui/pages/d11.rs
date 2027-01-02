@@ -17,12 +17,31 @@ use crate::ui::views;
 const LIST_X: f32 = INNER_X0;
 const LIST_W: f32 = 420.0;
 const RIGHT_X: f32 = LIST_X + LIST_W + 14.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const TOP_Y: f32 = 118.0;
 const LIST_H: f32 = 468.0;
 const REL_Y: f32 = 598.0;
 const REL_H: f32 = 208.0;
 const ROW_H: f32 = 45.0;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 750）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 主内容底部（1440×900 时 806，状态行上沿再留 46）。
+fn content_bottom(c: &Canvas) -> f32 {
+    c.bottom() - 46.0
+}
+
+/// 关系面板高度：随画布高延伸（1440×900 时 208）。
+fn rel_h(c: &Canvas) -> f32 {
+    REL_H + (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
+
+/// 列表高度：随画布高延伸（1440×900 时 468）。
+fn list_h(c: &Canvas) -> f32 {
+    LIST_H + (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
 
 fn status_color(s: &str) -> Color32 {
     match s {
@@ -83,6 +102,12 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     });
     if st.knowledge.confirm_delete && cur.is_some() {
         draw_delete_modal(ui, c, st, cur.as_ref(), &all, &edges);
+    }
+    if st.knowledge.new_open {
+        draw_new_knowledge_modal(ui, c, st);
+    }
+    if st.knowledge.pick_parent && cur.is_some() && !st.knowledge.new_open {
+        draw_parent_picker(ui, c, st, cur.as_ref(), &all);
     }
 }
 
@@ -154,11 +179,11 @@ fn draw_filter(
     let physics = all.iter().filter(|n| n.subject == "physics").count();
     text(
         &p,
-        c.pt(1420.0 - 100.0, y),
+        c.pt(c.inner_x1() - 84.0 - 8.0 - 104.0 - 10.0, y),
         Align2::RIGHT_CENTER,
         format!(
             "物理 · {physics} 节点 · {edge_count} 关系 · {}",
-            if real { "真实" } else { "演示" }
+            if real { "真实" } else { "离线示例" }
         ),
         c.px(10.5),
         if real { SKY } else { MUTED },
@@ -166,7 +191,21 @@ fn draw_filter(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0,
+        c.inner_x1() - 84.0 - 8.0 - 104.0,
+        y - 14.0,
+        104.0,
+        28.0,
+        "＋ 新建节点",
+        ButtonKind::Primary,
+        reduce,
+        !st.knowledge.busy,
+    ) {
+        st.open_new_knowledge();
+    }
+    if kit::btn(
+        ui,
+        c,
+        c.inner_x1() - 84.0,
         y - 14.0,
         84.0,
         28.0,
@@ -197,7 +236,7 @@ fn draw_list(
     real: bool,
 ) {
     let p = ui.painter().clone();
-    kit::panel_dense(&p, c.rect(LIST_X, TOP_Y, LIST_W, LIST_H), 15.0);
+    kit::panel_dense(&p, c.rect(LIST_X, TOP_Y, LIST_W, list_h(c)), 15.0);
     let x = LIST_X + 12.0;
     kit::section(
         &p,
@@ -232,7 +271,7 @@ fn draw_list(
         with_alpha(LINE, 170),
     );
     let y0 = ty + 14.0;
-    let max_rows = ((LIST_H - 70.0) / ROW_H).floor() as usize;
+    let max_rows = ((list_h(c) - 70.0) / ROW_H).floor() as usize;
     if filtered.is_empty() {
         widgets::paragraph(
             &p,
@@ -311,7 +350,7 @@ fn draw_list(
     }
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 42.0),
+        c.pt(x, TOP_Y + list_h(c) - 42.0),
         Align2::LEFT_CENTER,
         format!(
             "第 1 页 · 显示 {}/{} 条 · 本地筛选",
@@ -323,7 +362,7 @@ fn draw_list(
     );
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 24.0),
+        c.pt(x, TOP_Y + list_h(c) - 24.0),
         Align2::LEFT_CENTER,
         "KNOWLEDGE_NODE_NOT_FOUND 404 · 编辑表单不画状态字段；状态只能经把关台流转（PATCH 带 status → 422）。",
         c.px(9.0),
@@ -334,8 +373,8 @@ fn draw_list(
 
 fn draw_ring_card(_ui: &mut Ui, c: &Canvas) {
     let p = _ui.painter().clone();
-    let y = TOP_Y + LIST_H + 12.0;
-    let h = 806.0 - y;
+    let y = TOP_Y + list_h(c) + 12.0;
+    let h = content_bottom(c) - y;
     kit::panel_dense(&p, c.rect(LIST_X, y, LIST_W, h), 15.0);
     let x = LIST_X + 14.0;
     kit::section(
@@ -396,7 +435,7 @@ fn draw_detail(
     let reduce = st.reduce_motion;
     let y0 = TOP_Y;
     let h = 436.0;
-    kit::panel_dense(&p, c.rect(RIGHT_X, y0, RIGHT_W, h), 15.0);
+    kit::panel_dense(&p, c.rect(RIGHT_X, y0, right_w(c), h), 15.0);
     let Some(n) = cur else {
         text(
             &p,
@@ -409,7 +448,7 @@ fn draw_detail(
         return;
     };
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     // 标题行
     kit::text_bold(
         &p,
@@ -455,7 +494,7 @@ fn draw_detail(
     if kit::btn(
         ui,
         c,
-        RIGHT_X + RIGHT_W - 14.0 - 92.0 - 8.0 - 78.0,
+        RIGHT_X + right_w(c) - 14.0 - 92.0 - 8.0 - 78.0,
         y0 + 12.0,
         92.0,
         28.0,
@@ -469,7 +508,7 @@ fn draw_detail(
     if kit::btn(
         ui,
         c,
-        RIGHT_X + RIGHT_W - 14.0 - 78.0,
+        RIGHT_X + right_w(c) - 14.0 - 78.0,
         y0 + 12.0,
         78.0,
         28.0,
@@ -650,27 +689,44 @@ fn draw_detail(
 
     // 行 3：父节点（只读） + 简介 / 备注
     let r3 = y0 + 202.0;
-    let parent_name = all
-        .iter()
-        .find(|p| p.id == n.parent_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_else(|| "—（无父节点）".to_owned());
+    let parent_name = if st.knowledge.edit_parent.is_empty() {
+        "无（根节点）".to_owned()
+    } else {
+        all.iter()
+            .find(|p| p.id == st.knowledge.edit_parent)
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| st.knowledge.edit_parent.clone())
+    };
     text(
         &p,
         c.pt(x, r3),
         Align2::LEFT_CENTER,
-        "父节点（只读）",
+        "父节点",
         c.px(10.0),
         DIM,
     );
     text(
         &p,
-        c.pt(x + 106.0, r3),
+        c.pt(x + 58.0, r3),
         Align2::LEFT_CENTER,
-        crate::ui::remote::clip_chars(&parent_name, 22),
+        crate::ui::remote::clip_chars(&parent_name, 16),
         c.px(11.0),
         INK2,
     );
+    if kit::btn(
+        ui,
+        c,
+        x + 236.0,
+        r3 - 13.0,
+        54.0,
+        24.0,
+        "更换",
+        ButtonKind::Ghost,
+        reduce,
+        !st.knowledge.busy,
+    ) {
+        st.knowledge.pick_parent = true;
+    }
     text(
         &p,
         c.pt(x + 330.0, r3),
@@ -713,9 +769,9 @@ fn draw_relations(
     reduce: bool,
 ) {
     let p = ui.painter().clone();
-    kit::panel_dense(&p, c.rect(RIGHT_X, REL_Y, RIGHT_W, REL_H), 15.0);
+    kit::panel_dense(&p, c.rect(RIGHT_X, REL_Y, right_w(c), rel_h(c)), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     let Some(n) = cur else {
         return;
     };
@@ -802,7 +858,7 @@ fn draw_relations(
         y += 23.0;
     }
     // 添加关系行
-    let ay = REL_Y + REL_H - 52.0;
+    let ay = REL_Y + rel_h(c) - 52.0;
     let _ = kit::pill_at(
         &p,
         c,
@@ -886,7 +942,7 @@ fn draw_relations(
     }
     text(
         &p,
-        c.pt(x, REL_Y + REL_H - 16.0),
+        c.pt(x, REL_Y + rel_h(c) - 16.0),
         Align2::LEFT_CENTER,
         "校验：自指 / 成环 / 重复 / 6 类枚举（SELF_LOOP_EDGE 422 · PARENT_CYCLE 422 · KNOWLEDGE_EDGE_EXISTS 409）。prerequisite：from 是 to 的前置；successor 为反向。",
         c.px(9.0),
@@ -925,8 +981,8 @@ fn draw_delete_modal(
         .collect();
     let w = 560.0;
     let h = if children == 0 { 470.0 } else { 400.0 };
-    let x = (1440.0 - w) * 0.5;
-    let y = (900.0 - h) * 0.5;
+    let x = (c.vw - w) * 0.5;
+    let y = (c.vh - h) * 0.5;
     widgets::card(
         &p,
         c.rect(x, y, w, h),
@@ -1142,4 +1198,269 @@ fn draw_delete_modal(
         st.knowledge.delete_input.clear();
     }
     let _ = (scrim, WARN, VIOLET, NoteKind::Info);
+}
+
+fn draw_new_knowledge_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        680.0,
+        600.0,
+        "新建知识节点",
+        "POST /knowledge-nodes · 新节点为草稿（v1），状态经把关台流转；编辑表单不含状态字段",
+    );
+    let p = ui.painter().clone();
+    let ix = x + 22.0;
+    let iw = 680.0 - 44.0;
+    let mut yy = y + 74.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "名称 *",
+        &mut st.knowledge.new_name,
+        "节点名称（必填）",
+    );
+    yy += 40.0;
+    let types1 = [
+        ("chapter", "章节"),
+        ("knowledge_point", "知识点"),
+        ("method", "方法"),
+    ];
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "节点类型",
+        &types1,
+        &st.knowledge.new_type,
+        reduce,
+    ) {
+        st.knowledge.new_type = v;
+    }
+    yy += 36.0;
+    let types2 = [
+        ("experiment", "实验"),
+        ("theme", "主题"),
+        ("question_type_anchor", "题型挂载"),
+    ];
+    if let Some(v) =
+        crate::ui::pages::modal_chips(ui, c, ix, yy, "", &types2, &st.knowledge.new_type, reduce)
+    {
+        st.knowledge.new_type = v;
+    }
+    yy += 36.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "学科",
+        &[("physics", "物理"), ("math", "数学")],
+        &st.knowledge.new_subject,
+        reduce,
+    ) {
+        st.knowledge.new_subject = v;
+    }
+    yy += 38.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "学段",
+        &[("senior", "高中"), ("junior", "初中")],
+        &st.knowledge.new_stage,
+        reduce,
+    ) {
+        st.knowledge.new_stage = v;
+    }
+    yy += 38.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "教学路径",
+        &[("normal", "在学"), ("skip", "跳过"), ("pending", "待补")],
+        &st.knowledge.new_path,
+        reduce,
+    ) {
+        st.knowledge.new_path = v;
+    }
+    yy += 38.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "父节点",
+        &mut st.knowledge.new_parent,
+        "父节点 ID（留空 = 根节点）",
+    );
+    yy += 40.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "简介备注",
+        &mut st.knowledge.new_note,
+        "一句话备注（可空，写入 description.note）",
+    );
+    text(
+        &p,
+        c.pt(ix, y + 600.0 - 86.0),
+        Align2::LEFT_CENTER,
+        "父节点不能是自己或自己的子节点（服务端 422 SELF_PARENT / PARENT_CYCLE）。",
+        c.px(9.0),
+        DIM,
+    );
+    let by = y + 600.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        120.0,
+        32.0,
+        "创建节点",
+        ButtonKind::Primary,
+        reduce,
+        !st.knowledge.busy,
+    ) {
+        st.create_knowledge_node();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 130.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.knowledge.new_open = false;
+    }
+}
+
+fn draw_parent_picker(
+    ui: &mut Ui,
+    c: &Canvas,
+    st: &mut DesktopState,
+    cur: Option<&views::KnowledgeNodeView>,
+    all: &[views::KnowledgeNodeView],
+) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        460.0,
+        470.0,
+        "选择父节点",
+        "选择「无」把节点设为根节点；保存时随 PATCH /knowledge-nodes/{id} 一并提交",
+    );
+    let ix = x + 22.0;
+    let iw = 460.0 - 44.0;
+    let self_id = cur.map(|n| n.id.as_str()).unwrap_or("");
+    let mut yy = y + 74.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        30.0,
+        "无（根节点）",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.knowledge.edit_parent.clear();
+        st.knowledge.pick_parent = false;
+    }
+    yy += 34.0;
+    for n in all.iter().filter(|n| n.id != self_id).take(10) {
+        let label = format!(
+            "{} · {}",
+            crate::ui::remote::clip_chars(&n.name, 16),
+            crate::ui::remote::clip_chars(&n.id, 14)
+        );
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            yy,
+            iw,
+            30.0,
+            &label,
+            ButtonKind::Ghost,
+            reduce,
+            true,
+        ) {
+            st.knowledge.edit_parent = n.id.clone();
+            st.knowledge.pick_parent = false;
+        }
+        yy += 34.0;
+    }
+    if kit::btn(
+        ui,
+        c,
+        x + 460.0 - 22.0 - 80.0,
+        y + 470.0 - 44.0,
+        80.0,
+        30.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.knowledge.pick_parent = false;
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 750.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 910.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn panels_extend_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((list_h(&base) - 468.0).abs() < 1e-3);
+        assert!((rel_h(&base) - 208.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((list_h(&tall) - 648.0).abs() < 1e-3);
+        assert!((rel_h(&tall) - 388.0).abs() < 1e-3);
+    }
 }

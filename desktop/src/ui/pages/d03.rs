@@ -14,19 +14,21 @@ use crate::ui::demo;
 use crate::ui::kit::{self, NoteKind};
 use crate::ui::remote;
 use crate::ui::state::{
-    DesktopState, DiffState, INNER_W, INNER_X0, Page, PathFilter, diff_line_alpha,
-    paimon_panel_width,
+    DesktopState, DiffState, INNER_X0, Page, PathFilter, diff_line_alpha, paimon_panel_width,
 };
 
 const BODY_Y: f32 = 148.0;
-const BODY_H: f32 = 724.0;
-const MID_X: f32 = INNER_X0 + 591.5;
+/// 主体高度：顶栏下方 `BODY_Y` 到底部留白（1440×900 时 704）。
+fn body_h(c: &Canvas) -> f32 {
+    (c.bottom() - BODY_Y).max(360.0)
+}
 
 /// 绘制 D-03 / D-04。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
     let is_paimon = st.page == Page::Paimon;
+    let inner_x1 = c.inner_x1();
     let panel_w = if is_paimon {
         paimon_panel_width(st.paimon_panel.value())
     } else {
@@ -109,7 +111,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         if kit::btn(
             ui,
             c,
-            1420.0 - 84.0,
+            inner_x1 - 84.0,
             by,
             84.0,
             30.0,
@@ -118,12 +120,12 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast.show("已导出小抄 · 个人笔记与知识总结（演示）");
+            st.toast.show("已导出小抄 · 个人笔记与知识总结");
         }
         if kit::btn(
             ui,
             c,
-            1420.0 - 84.0 - 8.0 - 78.0,
+            inner_x1 - 84.0 - 8.0 - 78.0,
             by,
             78.0,
             30.0,
@@ -137,7 +139,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         if kit::btn(
             ui,
             c,
-            1420.0 - 84.0 - 8.0 - 78.0 - 8.0 - 96.0,
+            inner_x1 - 84.0 - 8.0 - 78.0 - 8.0 - 96.0,
             by,
             96.0,
             30.0,
@@ -146,7 +148,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast.show("已加入选题单（演示）· 选题单组卷已落地");
+            st.toast.show("已加入选题单· 选题单组卷已落地");
         }
     });
 
@@ -166,7 +168,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             }
             text(
                 &p,
-                c.pt(INNER_X0 + INNER_W, y),
+                c.pt(inner_x1, y),
                 Align2::RIGHT_CENTER,
                 "左页总库只读 · 右页个人笔记可写",
                 c.px(12.0),
@@ -177,9 +179,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
 
     let main_right = if is_paimon {
-        1420.0 - panel_w - 12.0
+        inner_x1 - panel_w - 12.0
     } else {
-        1420.0
+        inner_x1
     };
     let main_w = main_right - INNER_X0;
 
@@ -200,6 +202,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 fn draw_notes_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f32) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let body_h = body_h(c);
+    // 中缝：按主区宽度居中（1440 宽时 x0+592，与原 827.5 基本一致）。
+    let mid_x = x0 + w * 0.5;
     let left_w = (w - 1.0) * 0.5;
     let right_x = x0 + left_w + 1.0;
     let right_w = w - left_w - 1.0;
@@ -230,8 +235,8 @@ fn draw_notes_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
 
     // 中缝：一条 1px 竖线 + 3px 金点（当前对象标记）
     let p0 = ui.painter().clone();
-    kit::vline(&p0, c, MID_X, BODY_Y, BODY_Y + BODY_H, LINE);
-    p0.circle_filled(c.pt(MID_X, BODY_Y + BODY_H * 0.46), c.px(1.8), GOLD);
+    kit::vline(&p0, c, mid_x, BODY_Y, BODY_Y + body_h, LINE);
+    p0.circle_filled(c.pt(mid_x, BODY_Y + body_h * 0.46), c.px(1.8), GOLD);
 
     // ---------- 左页：总库只读 ----------
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
@@ -290,7 +295,7 @@ fn draw_notes_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
                 remote::subject_zh(&n.subject),
                 remote::stage_zh(&n.stage)
             ),
-            None => "A 级 · 自编示例 · 已核验 · 哈希 9f2c…a41d（示意）".to_owned(),
+            None => "A 级 · 自建内容 · 已核验 · 哈希 9f2c…a41d".to_owned(),
         };
         kit::kv(&p, c, tx, 196.0, "出处签", &source_value);
         kit::hline(&p, c, tx, tx + tw, 212.0, LINE);
@@ -395,7 +400,7 @@ fn draw_notes_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
         // 典型例题卡
         let ex = c.rect(lx, 414.0, lw, 458.0);
         kit::panel_dense(&p, ex, 15.0);
-        kit::klabel(&p, c, tx, 434.0, "典型例题 · 自编示例");
+        kit::klabel(&p, c, tx, 434.0, "典型例题 · 自建内容");
         let qw = kit::pill_w("q_9f3c", 10.5);
         widgets::pill(
             &p,
@@ -482,7 +487,7 @@ fn draw_notes_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
             reduce,
             true,
         ) {
-            st.toast.show("已加入选题单（演示）");
+            st.toast.show("已加入选题单");
         }
         if kit::btn(
             ui,
@@ -823,9 +828,9 @@ fn draw_notes_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
         // 真实模式下问派蒙仍未接真实 AI（不预置 provider）：diff 卡明确标注为演示内容。
         let state_txt = if remote_mode {
             if applied {
-                "演示 · 问派蒙尚未接真实 AI · 已应用 · 可撤销"
+                "问派蒙尚未接入真实 AI · 已应用 · 可撤销"
             } else {
-                "演示 · 问派蒙尚未接真实 AI · diff 预览 · 草稿 · 未应用"
+                "问派蒙尚未接入真实 AI · diff 预览 · 草稿 · 未应用"
             }
         } else if applied {
             "问派蒙 · 改这段 · 已应用 · 可撤销"
@@ -1081,8 +1086,7 @@ fn draw_asked_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
             if reduce {
                 st.answer_anim.update_or_snap(0.0, true);
             }
-            st.toast
-                .show("已把选中句作为上下文 · 仅发送所选上下文（演示）");
+            st.toast.show("已把选中句作为上下文 · 仅发送所选上下文");
         }
 
         // 笔记 2（选中句紫色高亮）
@@ -1285,10 +1289,12 @@ fn draw_asked_body(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, x0: f32, w: f
 fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f32) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    let x0 = 1420.0 - panel_w;
-    let full = Rect::from_min_max(c.pt(x0, BODY_Y), c.pt(1420.0, BODY_Y + BODY_H));
+    let inner_x1 = c.inner_x1();
+    let body_h = body_h(c);
+    let x0 = inner_x1 - panel_w;
+    let full = Rect::from_min_max(c.pt(x0, BODY_Y), c.pt(inner_x1, BODY_Y + body_h));
     p.rect_filled(full, 0.0, Color32::from_rgba_unmultiplied(6, 11, 30, 226));
-    kit::vline(&p, c, x0, BODY_Y, BODY_Y + BODY_H, LINE);
+    kit::vline(&p, c, x0, BODY_Y, BODY_Y + body_h, LINE);
 
     if panel_w < 120.0 {
         // 窄条：展开按钮 + 竖排「问派蒙」
@@ -1324,7 +1330,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         }
         widgets::dot_label(
             &p,
-            c.pt(cx - 8.0, BODY_Y + BODY_H - 24.0),
+            c.pt(cx - 8.0, BODY_Y + body_h - 24.0),
             if st.ai_connected || st.ai.is_configured() {
                 VIOLET
             } else {
@@ -1336,7 +1342,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         );
         text(
             &p,
-            c.pt(cx, BODY_Y + BODY_H - 24.0),
+            c.pt(cx, BODY_Y + body_h - 24.0),
             Align2::CENTER_CENTER,
             "AI",
             c.px(9.5),
@@ -1348,7 +1354,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
     // 展开态（宽度随动画收敛到 380）
     let ix = x0 + 16.0;
     let iw = panel_w - 32.0;
-    let right = 1420.0 - 16.0;
+    let right = inner_x1 - 16.0;
     // 头部
     kit::text_bold(
         &p,
@@ -1377,7 +1383,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         )
     } else if st.ai_connected {
         (
-            "演示 AI · 点此配置".to_owned(),
+            "未配置 AI · 点此配置".to_owned(),
             MUTED,
             with_alpha(PANEL2, 200),
         )
@@ -1427,7 +1433,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
     if cresp.clicked() {
         st.toggle_paimon();
     }
-    kit::hline(&p, c, x0, 1420.0, BODY_Y + 50.0, LINE);
+    kit::hline(&p, c, x0, inner_x1, BODY_Y + 50.0, LINE);
 
     let mut y = BODY_Y + 60.0;
 
@@ -1562,7 +1568,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
                 .unwrap_or_default();
             format!("当前：{host} · {model}")
         } else {
-            "当前未配置：发送仍是演示回答；清空 = 未配置".to_owned()
+            "当前未配置：离线回答模式；清空 = 未配置".to_owned()
         };
         text(
             &p,
@@ -1618,7 +1624,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         INK2,
     );
     if resp1.clicked() {
-        st.toast.show("已移除上下文（演示）");
+        st.toast.show("已移除上下文");
     }
     y += 28.0;
     let chip2 = format!("{} ×", demo::PAIMON_CHIPS[1]);
@@ -1642,7 +1648,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         INK2,
     );
     if resp2.clicked() {
-        st.toast.show("已移除上下文（演示）");
+        st.toast.show("已移除上下文");
     }
     let ar = c.rect(ix + w2 + 6.0, y, 86.0, 22.0);
     let ida = ui.scope_id().with("d04-addctx");
@@ -1668,8 +1674,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         if respa.hovered() { INK } else { MUTED },
     );
     if respa.clicked() {
-        st.toast
-            .show("已添加上下文：星点「动量守恒」· 出处签（演示）");
+        st.toast.show("已添加上下文：星点「动量守恒」· 出处签");
     }
     y += 30.0;
 
@@ -2077,9 +2082,9 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
     }
 
     // 底部输入条
-    let foot_y = BODY_Y + BODY_H - 52.0;
-    kit::hline(&p, c, x0, 1420.0, foot_y - 8.0, LINE);
-    // 麦克风小圆钮（演示）
+    let foot_y = BODY_Y + body_h - 52.0;
+    kit::hline(&p, c, x0, inner_x1, foot_y - 8.0, LINE);
+    // 麦克风小圆钮
     let mic = c.rect(ix, foot_y + 2.0, 28.0, 28.0);
     let mresp = ui.interact(mic, ui.scope_id().with("d04-mic"), Sense::click());
     p.circle_stroke(
@@ -2096,7 +2101,7 @@ fn draw_paimon_panel(ui: &mut Ui, c: &Canvas, st: &mut DesktopState, panel_w: f3
         Stroke::new(c.px(1.2), MUTED),
     );
     if mresp.clicked() {
-        st.toast.show("语音输入 · 演示占位（未接真实语音）");
+        st.toast.show("语音输入 · 暂未开放");
     }
     // 输入框
     let ir = c.rect(ix + 34.0, foot_y, iw - 34.0 - 50.0, 32.0);

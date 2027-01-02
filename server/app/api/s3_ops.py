@@ -127,10 +127,11 @@ def list_backups_route(
 ) -> BackupListOut:
     """列出本地备份目录中的合法备份（按备份 ID 升序、游标分页；不返回路径）。"""
     del admin
-    rows, next_cursor = backups.list_backups(_settings(request), limit=limit, cursor=cursor)
+    rows, next_cursor, total = backups.list_backups(_settings(request), limit=limit, cursor=cursor)
     return BackupListOut(
         items=[BackupListItem.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 
@@ -284,7 +285,7 @@ def list_print_jobs_route(
     ] = None,
 ) -> PrintJobListOut:
     """列出打印任务摘要（id 升序、游标分页）；member 只看到自己创建的任务。"""
-    rows, next_cursor = repo.list_print_jobs(
+    rows, next_cursor, total = repo.list_print_jobs(
         db,
         user_id=str(user["id"]),
         is_admin=user.get("role") == "admin",
@@ -294,7 +295,9 @@ def list_print_jobs_route(
         limit=limit,
         cursor=cursor,
     )
-    return PrintJobListOut(items=[_list_item(row) for row in rows], next_cursor=next_cursor)
+    return PrintJobListOut(
+        items=[_list_item(row) for row in rows], next_cursor=next_cursor, total=total
+    )
 
 
 @router.get(

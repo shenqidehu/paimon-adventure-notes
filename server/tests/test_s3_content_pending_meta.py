@@ -45,7 +45,15 @@ _MEMBER_ID = "usr_s3meta_member"
 UTC_ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+00:00$")
 
 _ITEM_KEYS_DEFAULT: frozenset[str] = frozenset(
-    {"target_type", "target_id", "status", "version", "updated_at"}
+    {
+        "target_type",
+        "target_id",
+        "status",
+        "version",
+        "updated_at",
+        "submitted_by",
+        "submitted_by_name",
+    }
 )
 _ITEM_KEYS_META: frozenset[str] = _ITEM_KEYS_DEFAULT | {"title", "summary"}
 
@@ -369,7 +377,7 @@ def _get_pending(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/reviews/pending", params=params or None)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     return payload
 
 
@@ -450,7 +458,7 @@ def test_pending_default_response_is_backward_compatible(env: SimpleNamespace) -
     default_response = env.client.get("/api/v1/reviews/pending")
     assert default_response.status_code == 200, default_response.text
     payload = default_response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     assert len(payload["items"]) == len(_META_KEYS)
     assert payload["next_cursor"] is None
     for item in payload["items"]:

@@ -826,20 +826,20 @@ def test_repository_batches_and_pages_state_machine(env: dict[str, Any]) -> None
         # 列表：id 升序游标分页 + status/subject 过滤。
         second = create_batch(conn, {"title": "批次二", "subject": "math"}, "u_demo")
         third = create_batch(conn, {"title": "批次三", "subject": "math"}, "u_demo")
-        listed, next_cursor = list_batches(conn, limit=2)
+        listed, next_cursor, _total = list_batches(conn, limit=2)
         assert len(listed) == 2 and next_cursor == listed[-1]["id"]
-        rest, end_cursor = list_batches(conn, limit=2, cursor=next_cursor)
+        rest, end_cursor, _total = list_batches(conn, limit=2, cursor=next_cursor)
         assert len(rest) == 1 and end_cursor is None
         assert {listed[0]["id"], listed[1]["id"], rest[0]["id"]} == {
             batch["id"],
             second["id"],
             third["id"],
         }
-        math_only, _ = list_batches(conn, subject="math")
+        math_only, _, _total = list_batches(conn, subject="math")
         assert {row["id"] for row in math_only} == {second["id"], third["id"]}
-        processing, _ = list_batches(conn, status="processing")
+        processing, _, _total = list_batches(conn, status="processing")
         assert [row["id"] for row in processing] == [batch["id"]]
-        assert list_batches(conn, status="ready") == ([], None)
+        assert list_batches(conn, status="ready") == ([], None, 0)
         with pytest.raises(ValueError):
             list_batches(conn, limit=0)
     finally:
@@ -1519,7 +1519,7 @@ def test_batch_create_get_list_filters_and_cursor(
     listed = api.get(f"{API}/ingest/batches")
     assert listed.status_code == 200
     body = listed.json()
-    assert set(body) == {"items", "next_cursor"}
+    assert set(body) == {"items", "next_cursor", "total"}
     ids = [row["id"] for row in body["items"]]
     assert ids == sorted(ids) and set(ids) == {first["id"], second["id"], third["id"]}
     assert body["next_cursor"] is None
@@ -1540,6 +1540,7 @@ def test_batch_create_get_list_filters_and_cursor(
     assert api.get(f"{API}/ingest/batches", params={"status": "ready"}).json() == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     combined = api.get(
         f"{API}/ingest/batches", params={"subject": "physics", "status": "open"}

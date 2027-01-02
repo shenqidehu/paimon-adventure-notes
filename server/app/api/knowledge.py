@@ -198,7 +198,7 @@ def list_knowledge_nodes(
     """
     if root_only and parent_id is not None:
         raise UnprocessableError("INVALID_FILTER", _INVALID_FILTER_MESSAGE, {"field": "root_only"})
-    rows, next_cursor = repo.list_nodes(
+    rows, next_cursor, total = repo.list_nodes(
         db,
         subject=subject.value if subject is not None else None,
         stage=stage.value if stage is not None else None,
@@ -213,6 +213,7 @@ def list_knowledge_nodes(
     return KnowledgeNodeListOut(
         items=[KnowledgeNodeOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 
@@ -360,7 +361,7 @@ def list_knowledge_summary_cards(
     """
     if root_only and parent_id is not None:
         raise UnprocessableError("INVALID_FILTER", _INVALID_FILTER_MESSAGE, {"field": "root_only"})
-    rows, next_cursor = repo.list_nodes(
+    rows, next_cursor, total = repo.list_nodes(
         db,
         subject=subject.value if subject is not None else None,
         stage=stage.value if stage is not None else None,
@@ -374,6 +375,7 @@ def list_knowledge_summary_cards(
     return KnowledgeSummaryCardListOut(
         items=[_summary_card(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 
@@ -440,7 +442,7 @@ def list_knowledge_edges(
     cursor: Annotated[str | None, Query(description="上一页返回的 next_cursor")] = None,
 ) -> KnowledgeEdgeListOut:
     """按可选过滤条件列出知识关系：``id`` 升序，游标分页（limit 默认 50，范围 1..200）。"""
-    rows, next_cursor = repo.list_edges(
+    rows, next_cursor, total = repo.list_edges(
         db,
         from_node_id=from_node_id,
         to_node_id=to_node_id,
@@ -451,6 +453,7 @@ def list_knowledge_edges(
     return KnowledgeEdgeListOut(
         items=[KnowledgeEdgeOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

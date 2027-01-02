@@ -11,16 +11,28 @@ use crate::ui::Canvas;
 use crate::ui::demo::{self, QueueKind};
 use crate::ui::kit::{self, NoteKind};
 use crate::ui::remote;
-use crate::ui::state::{DesktopState, Page, TOPBAR_H};
+use crate::ui::state::{DesktopState, INNER_X0, Page, TOPBAR_H};
 
 const COL_Y: f32 = 70.0;
-const COL_H: f32 = 802.0;
-const COL1_X: f32 = 236.0;
-const COL1_W: f32 = 415.0;
-const COL2_X: f32 = 665.0;
-const COL2_W: f32 = 370.0;
-const COL3_X: f32 = 1049.0;
-const COL3_W: f32 = 371.0;
+/// 三列（上传区 / 批次·条目 / 识别·结果）宽度比例：1440 宽时为 415 / 370 / 371。
+const COL_RATIOS: [f32; 3] = [415.0 / 1156.0, 370.0 / 1156.0, 371.0 / 1156.0];
+
+/// 响应式三列：按可用宽等比例分配，列间隔 14；1440 宽时还原 236/415、665/370、1049/371。
+fn cols(c: &Canvas) -> (f32, f32, f32, f32, f32, f32) {
+    let avail = (c.inner_w() - 28.0).max(700.0);
+    let w1 = avail * COL_RATIOS[0];
+    let w2 = avail * COL_RATIOS[1];
+    let w3 = avail - w1 - w2;
+    let x1 = INNER_X0;
+    let x2 = x1 + w1 + 14.0;
+    let x3 = x2 + w2 + 14.0;
+    (x1, w1, x2, w2, x3, w3)
+}
+
+/// 三列面板高度：到主内容底部（1440×900 时 782）。
+fn col_h(c: &Canvas) -> f32 {
+    (c.bottom() - COL_Y).max(360.0)
+}
 
 /// 绘制 D-05。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -32,13 +44,15 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
     let _ = TOPBAR_H;
+    let (col1_x, col1_w, col2_x, col2_w, col3_x, col3_w) = cols(c);
+    let col_h = col_h(c);
 
     // ---------- 左栏：上传区 + 文件队列 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL1_X, COL_Y, COL1_W, COL_H), 15.0);
-        let ix = COL1_X + 14.0;
-        let iw = COL1_W - 28.0;
+        kit::panel_dense(&p, c.rect(col1_x, COL_Y, col1_w, col_h), 15.0);
+        let ix = col1_x + 14.0;
+        let iw = col1_w - 28.0;
         kit::section(&p, c, ix, COL_Y + 24.0, iw, "上传区", "拖拽或选文件");
         // 拖拽区（空闲 / 悬停态）
         let dz = c.rect(ix, COL_Y + 42.0, iw, 98.0);
@@ -52,7 +66,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 &p,
                 c.pt(ix + iw * 0.5, COL_Y + 72.0),
                 Align2::CENTER_CENTER,
-                "松开即可上传（演示）",
+                "松开即可上传",
                 c.px(13.0),
                 INK,
             );
@@ -174,9 +188,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 中栏：导入包 ----------
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL2_X, COL_Y, COL2_W, COL_H), 15.0);
-        let ix = COL2_X + 14.0;
-        let iw = COL2_W - 28.0;
+        kit::panel_dense(&p, c.rect(col2_x, COL_Y, col2_w, col_h), 15.0);
+        let ix = col2_x + 14.0;
+        let iw = col2_w - 28.0;
         kit::section(
             &p,
             c,
@@ -189,7 +203,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let rows: [(&str, &str, &str, u8); 3] = [
             (
                 "manifest.schema.json 校验",
-                "通过 · 12 个字段齐全 · 自编示例包",
+                "通过 · 12 个字段齐全 · 自建导入包",
                 "通过",
                 0,
             ),
@@ -302,7 +316,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let why = "「正式导入」需先过 manifest 校验与 dry-run，未过时置灰。导入包走 tools/import_template/ CLI，无 HTTP API。";
         y += kit::para(&p, c, ix, y, iw, why, 10.5, DIM, 16.5) + 6.0;
         if st.import_done && !st.import_rollback {
-            let msg = "已正式导入：新增 2 题 · 更新 1 题 · 冲突 0（演示）。";
+            let msg = "已正式导入：新增 2 题 · 更新 1 题 · 冲突 0。";
             let nh = kit::note_h(&p, c, msg, iw, 11.0).max(30.0);
             kit::note_line(&p, c, ix, y, iw, nh, msg, NoteKind::Ok, 11.0);
             y += nh + 6.0;
@@ -370,7 +384,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 c.px(10.5),
                 MUTED,
             );
-            if y + 42.0 > COL_Y + COL_H - 12.0 {
+            if y + 42.0 > COL_Y + col_h - 12.0 {
                 break;
             }
             y += 42.0;
@@ -380,9 +394,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 右栏：批次 · 三层结构 ----------
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL3_X, COL_Y, COL3_W, COL_H), 15.0);
-        let ix = COL3_X + 14.0;
-        let iw = COL3_W - 28.0;
+        kit::panel_dense(&p, c.rect(col3_x, COL_Y, col3_w, col_h), 15.0);
+        let ix = col3_x + 14.0;
+        let iw = col3_w - 28.0;
         kit::section(
             &p,
             c,
@@ -401,7 +415,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 &p,
                 c.pt(ix + 16.0, ry + 12.0),
                 Align2::LEFT_CENTER,
-                "自编第 1 章答卷",
+                "第 1 章答卷",
                 c.px(12.5),
                 INK,
             );
@@ -523,7 +537,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                     &p,
                     c.pt(ix + 32.0, ry + 29.0),
                     Align2::LEFT_CENTER,
-                    "RECOGNITION_FAILED → recognized · 演示",
+                    "RECOGNITION_FAILED → recognized",
                     c.px(11.0),
                     MUTED,
                 );
@@ -613,7 +627,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y += 52.0;
         }
         // note-line
-        let note = "页面 queued / recognizing 两态在当前同步识别路径下不会停留（概念扩展）。";
+        let note = "页面 queued / recognizing 两态在当前同步识别路径下不会停留。";
         let nh = kit::note_h(&p, c, note, iw, 11.0).max(30.0);
         kit::note_line(&p, c, ix, y, iw, nh, note, NoteKind::Warn, 11.0);
         y += nh + 14.0;
@@ -673,6 +687,8 @@ fn s_at<'a>(v: &'a serde_json::Value, key: &str) -> &'a str {
 fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let (col1_x, col1_w, col2_x, col2_w, col3_x, col3_w) = cols(c);
+    let col_h = col_h(c);
     let Some(data) = st.remote.data.as_ref() else {
         return;
     };
@@ -687,9 +703,9 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 左栏：真实批次列表 + 新建批次 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL1_X, COL_Y, COL1_W, COL_H), 15.0);
-        let ix = COL1_X + 14.0;
-        let iw = COL1_W - 28.0;
+        kit::panel_dense(&p, c.rect(col1_x, COL_Y, col1_w, col_h), 15.0);
+        let ix = col1_x + 14.0;
+        let iw = col1_w - 28.0;
         kit::section(
             &p,
             c,
@@ -755,7 +771,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y,
             58.0,
             30.0,
-            "示例图",
+            "内置图",
             ButtonKind::Ghost,
             reduce,
             true,
@@ -805,7 +821,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             );
         }
         for (i, b) in batches.iter().enumerate() {
-            if y + 44.0 > COL_Y + COL_H - 96.0 {
+            if y + 44.0 > COL_Y + col_h - 96.0 {
                 break;
             }
             let rr = c.rect(ix, y, iw, 42.0);
@@ -858,8 +874,8 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         }
         widgets::paragraph(
             &p,
-            c.rect(ix, COL_Y + COL_H - 86.0, iw, 76.0),
-            "点批次读取 GET /ingest/batches/{id}（页面 + 条目）。上传：本地图片或「示例图」（仓库自建 ticker-tape-sample.png）经 POST /assets → 建页 → mock 识别；识别得到 1 条「[mock] 识别占位题干」条目，可到 D-06 保存校对并提交审核。",
+            c.rect(ix, COL_Y + col_h - 86.0, iw, 76.0),
+            "点批次读取批次详情（页面 + 条目）。上传：本地图片或「内置图」经 POST /assets → 建页 → 识别；识别得到 1 条识别结果条目，可到「录入校对」保存校对并提交审核。",
             c.px(10.5),
             DIM,
             c.px(16.0),
@@ -869,9 +885,9 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 中栏：批次详情（页面 / 条目） ----------
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL2_X, COL_Y, COL2_W, COL_H), 15.0);
-        let ix = COL2_X + 14.0;
-        let iw = COL2_W - 28.0;
+        kit::panel_dense(&p, c.rect(col2_x, COL_Y, col2_w, col_h), 15.0);
+        let ix = col2_x + 14.0;
+        let iw = col2_w - 28.0;
         kit::section(
             &p,
             c,
@@ -932,7 +948,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 &p,
                 c.pt(ix + 2.0, y + 8.0),
                 Align2::LEFT_CENTER,
-                "批次内没有页面（POST /ingest/batches/{id}/pages 未接）",
+                "批次内没有页面",
                 c.px(11.0),
                 DIM,
             );
@@ -971,13 +987,13 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 &p,
                 c.pt(ix + 2.0, y + 8.0),
                 Align2::LEFT_CENTER,
-                "批次内没有条目（POST /ingest/batches/{id}/items 未接）",
+                "批次内没有条目",
                 c.px(11.0),
                 DIM,
             );
         }
         for (i, item) in items.iter().enumerate() {
-            if y + 40.0 > COL_Y + COL_H - 66.0 {
+            if y + 40.0 > COL_Y + col_h - 66.0 {
                 break;
             }
             let line = format!(
@@ -1028,9 +1044,9 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 右栏：真实接口与未接项说明 ----------
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL3_X, COL_Y, COL3_W, COL_H), 15.0);
-        let ix = COL3_X + 14.0;
-        let iw = COL3_W - 28.0;
+        kit::panel_dense(&p, c.rect(col3_x, COL_Y, col3_w, col_h), 15.0);
+        let ix = col3_x + 14.0;
+        let iw = col3_w - 28.0;
         kit::section(
             &p,
             c,
@@ -1055,7 +1071,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             ),
             (
                 "POST /ingest/pages/{id}/recognize",
-                "同步识别（mock：固定 1 条占位条目）",
+                "同步识别（mock：固定返回 1 条）",
             ),
             (
                 "PATCH /ingest/items/{id}",
@@ -1089,15 +1105,15 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         y += 4.0;
         kit::hline(&p, c, ix, ix + iw, y, LINE);
         y += 14.0;
-        kit::klabel(&p, c, ix, y, "未接 / 边界说明");
+        kit::klabel(&p, c, ix, y, "接口与边界说明");
         y += 12.0;
         let gaps = [
-            "识别器只有 mock（固定返回 1 条「[mock] 识别占位题干 / [mock] 待校对」条目）；真实 OCR / bbox 未接入。",
+            "当前内置识别器固定返回 1 条待校对条目；真实 OCR 与版面分析尚未接入。",
             "手动建条目（POST /ingest/batches/{id}/items）与导入包（tools/import_template 本地 CLI，无 HTTP API）本页未做 UI。",
         ];
         for g in gaps {
             let gh = kit::note_h(&p, c, g, iw, 10.5).max(36.0);
-            if y + gh > COL_Y + COL_H - 40.0 {
+            if y + gh > COL_Y + col_h - 40.0 {
                 break;
             }
             kit::note_line(&p, c, ix, y, iw, gh, g, NoteKind::Warn, 10.5);
@@ -1109,11 +1125,11 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             ix,
             y,
             iw,
-            kit::note_h(&p, c, "导入包（tools/import_template）走本地 CLI，无 HTTP API：本页不再展示它的演示队列。", iw, 10.5).max(36.0),
-            "导入包（tools/import_template）走本地 CLI，无 HTTP API：本页不再展示它的演示队列。",
+            kit::note_h(&p, c, "导入包（tools/import_template）走本地 CLI（无 HTTP API），导入请使用本地命令行工具。", iw, 10.5).max(36.0),
+            "导入包（tools/import_template）走本地 CLI（无 HTTP API），导入请使用本地命令行工具。",
             NoteKind::Info,
             10.5,
         );
-        let _ = (COL_H, Color32::TRANSPARENT);
+        let _ = (col_h, Color32::TRANSPARENT);
     });
 }

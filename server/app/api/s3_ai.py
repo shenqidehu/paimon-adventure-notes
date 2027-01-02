@@ -56,7 +56,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.deps import get_current_user, get_db
 from app.errors import BadRequestError, ForbiddenError, UnprocessableError
@@ -70,6 +70,7 @@ from app.s3_ai.baseline import (
     load_bundled_baseline,
 )
 from app.s3_ai.executor import execute_chat, list_usage
+from app.s3_ai.limits import AiLimiters
 from app.schemas.s3_ai import (
     AiTask,
     BaselineAdminOut,
@@ -257,7 +258,7 @@ def put_ai_routes(body: RoutesUpdate, admin: AdminDep, db: DbDep) -> RouteListOu
     response_model=ChatOut,
     summary="服务端受控 AI 对话（按任务路由调用 OpenAI 兼容接口）",
 )
-def ai_chat(body: ChatRequest, user: CurrentUserDep, db: DbDep) -> ChatOut:
+def ai_chat(body: ChatRequest, request: Request, user: CurrentUserDep, db: DbDep) -> ChatOut:
     """服务端受控 AI 对话（200）：需 Bearer 登录（member/admin 均可调用）。
 
     只使用管理员已配置的 provider 与任务路由（不预置任何 provider/密钥/默认云端地址，
@@ -265,6 +266,13 @@ def ai_chat(body: ChatRequest, user: CurrentUserDep, db: DbDep) -> ChatOut:
     provider（必须存在且启用）→ 服务端内存中解析 API Key（环境变量引用或主密钥加密的
     密文）并放入 ``Authorization`` 请求头，调用 ``POST {base_url}/chat/completions``
     （非流式）。密钥不入响应/用量/审计/日志；用户消息原文不写入用量日志与审计。
+
+    成本与限流：请求级 ``max_tokens`` 以路由 ``params.max_tokens`` 为上限（超出时 clamp 到
+    路由值；路由未配置时受硬上限 4096 约束）；按账号滑动窗口限流（默认每 60 秒 30 次，
+    超限 429 ``AI_RATE_LIMITED``）；按 provider ``concurrency`` 限制并发（超限 429
+    ``AI_CONCURRENCY_LIMITED``）；并发槽在异常/超时下也会释放。若管理员为当前任务发布了
+    提示词模板，其已发布版本渲染文本与项目级只读基线一起作为系统提示词附加；用户消
+    息/检索/记忆保持为独立消息或 ``<data>`` 数据分区。
 
     错误（统一错误体）：未登录 401；请求体非法 422；路由未配置/停用、provider 停用、
     密钥缺失、出网白名单拒绝 → 409（``AI_ROUTE_NOT_CONFIGURED``/
@@ -275,6 +283,9 @@ def ai_chat(body: ChatRequest, user: CurrentUserDep, db: DbDep) -> ChatOut:
     失败另写一条脱敏审计（``target_type="ai_provider_config"``、
     ``action="chat_completion_failed"``）。
     """
+    limiters = getattr(request.app.state, "ai_limiters", None)
+    if not isinstance(limiters, AiLimiters):  # pragma: no cover - create_app 总会设置
+        limiters = None
     result = execute_chat(
         db,
         str(user["id"]),
@@ -284,6 +295,7 @@ def ai_chat(body: ChatRequest, user: CurrentUserDep, db: DbDep) -> ChatOut:
         ],
         temperature=body.temperature,
         max_tokens=body.max_tokens,
+        limiters=limiters,
     )
     return ChatOut.model_validate(result)
 
@@ -491,7 +503,7 @@ def list_my_memories(
     """列出本人记忆与只读项目种子（按账号隔离；``id`` 升序游标分页）。"""
     owner = str(user["id"])
     repo.ensure_bundled_baseline_seeded(db, actor_id=owner)
-    rows, next_cursor = repo.memory_list(
+    rows, next_cursor, total = repo.memory_list(
         db,
         owner,
         scope=scope.value if scope is not None else None,
@@ -502,7 +514,9 @@ def list_my_memories(
         cursor=cursor,
     )
     return MemoryListOut(
-        items=[MemoryOut.model_validate(row) for row in rows], next_cursor=next_cursor
+        items=[MemoryOut.model_validate(row) for row in rows],
+        next_cursor=next_cursor,
+        total=total,
     )
 
 

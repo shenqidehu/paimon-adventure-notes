@@ -134,10 +134,12 @@ class NoteOut(_StrictModel):
 
 
 class NoteListOut(_StrictModel):
-    """笔记列表响应：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null。"""
+    """笔记列表响应：``items`` 按 ``id`` 升序；``next_cursor`` 为下一页游标或 null；
+    ``total`` 为过滤后的总条数（不受分页影响）。"""
 
     items: list[NoteOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 class NoteVersionOut(_StrictModel):
@@ -155,10 +157,12 @@ class NoteVersionOut(_StrictModel):
 
 
 class NoteVersionListOut(_StrictModel):
-    """版本历史列表：``items`` 按 ``version`` 降序（最新在前），``next_cursor`` 为下一页游标。"""
+    """版本历史列表：``items`` 按 ``version`` 降序（最新在前），``next_cursor`` 为下一页游标；
+    ``total`` 为该笔记的版本总数（不受分页影响）。"""
 
     items: list[NoteVersionOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 __all__ = [

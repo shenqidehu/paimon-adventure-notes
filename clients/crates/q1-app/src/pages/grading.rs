@@ -333,7 +333,7 @@ pub fn draw_capture(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
                 if st.capture_real_next {
                     "将提交文本录入的自编答卷 · 创建真实批阅会话"
                 } else {
-                    "占位识别器 · 文本需人工校对"
+                    "识别文本需人工校对"
                 },
                 c.px(10.0),
                 MUTED,
@@ -420,7 +420,7 @@ pub fn draw_capture(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         );
         if r.clicked() {
             st.capture_page = i + 1;
-            st.toast.show(format!("已切到第 {} 页（演示）", i + 1));
+            st.toast.show(format!("已切到第 {} 页", i + 1));
         }
     }
 
@@ -494,7 +494,7 @@ pub fn draw_capture(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         st.toast.show("已重拍第 2 页");
     }
     if album.clicked() {
-        st.toast.show("已从相册选择（演示）");
+        st.toast.show("已从相册选择");
     }
 }
 
@@ -615,7 +615,7 @@ pub fn draw_overview(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         widgets::paragraph(
             &p,
             c.rect(42.0, 352.0, 306.0, 44.0),
-            "可重试创建；或切回自编演示数据继续预览。离线/未连接时始终为演示数据。",
+            "可重试创建；或切回示例数据继续查看。未连接时始终使用示例数据。",
             c.px(9.5),
             MUTED,
             c.px(15.0),
@@ -634,7 +634,7 @@ pub fn draw_overview(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         let demo_btn = widgets::button(
             ui,
             c.rect(196.0, 420.0, 152.0, 44.0),
-            "用演示数据",
+            "用示例数据",
             ButtonKind::Ghost,
             st.reduce_motion,
             true,
@@ -642,7 +642,7 @@ pub fn draw_overview(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         if demo_btn.clicked() {
             st.grading.reset();
             st.has_rubric = true;
-            st.toast.show("已切回演示批阅数据");
+            st.toast.show("已切回示例批阅数据");
         }
         return;
     }
@@ -661,7 +661,7 @@ pub fn draw_overview(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             "真实批阅"
         }
     } else {
-        "自编示例 · Q-0107"
+        "Q-0107"
     };
     if pages::top_bar(ui, c, &p, &top_title, Some(badge), false) {
         st.back();
@@ -688,7 +688,7 @@ pub fn draw_overview(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
                 st.grading.points.len()
             )
         } else {
-            "评分细则 v2 · 推导 · 自编示例".to_owned()
+            "评分细则 v2 · 推导".to_owned()
         }
     } else if real {
         "无评分细则 · 仅参考解析（服务端 has_rubric=false）".to_owned()
@@ -815,7 +815,7 @@ fn draw_overview_scored(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState)
                     st.toast.show(format!("错因：{tag} · 定稿时写入阅笺摘要"));
                 }
             } else {
-                st.toast.show(format!("错因：{tag}（演示）"));
+                st.toast.show(format!("错因：{tag}"));
             }
         }
         tx += w + 5.0;
@@ -913,16 +913,16 @@ fn draw_overview_scored(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState)
         c.pt(92.0, 588.0),
         Align2::LEFT_CENTER,
         if real {
-            "来自批阅会话摘要 · 服务端未填则留空"
+            "来自批阅摘要 · 未填则留空"
         } else {
-            "依据错因与采分点 · 自编示例"
+            "依据错因与采分点"
         },
         c.px(9.2),
         DIM,
     );
     let suggestion = if real {
         if st.grading.suggested_solution.is_empty() {
-            "服务端未返回建议写法（可在逐点批阅里写批注）。".to_owned()
+            "暂无建议写法（可在逐点批阅里写批注）。".to_owned()
         } else {
             clip_chars(&st.grading.suggested_solution, 110)
         }
@@ -1058,7 +1058,7 @@ fn draw_overview_no_rubric(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppSta
         widgets::paragraph(
             p,
             c.rect(26.0, 366.0, 338.0, 70.0),
-            "服务端未返回评分细则（has_rubric=false）：本卷不给分、不显示总分，也不生成采分点；可先「问派蒙」或等细则补齐后再逐点批阅。",
+            "暂无评分细则：本卷不给分、不显示总分，也不生成采分点；可先「问派蒙」或等细则补齐后再逐点批阅。",
             c.px(9.5),
             MUTED,
             c.px(15.5),
@@ -1083,7 +1083,7 @@ fn draw_overview_no_rubric(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppSta
             DIM,
         );
         let ref_text = if st.grading.suggested_solution.is_empty() {
-            "服务端未返回参考解析。".to_owned()
+            "暂无参考解析。".to_owned()
         } else {
             clip_chars(&st.grading.suggested_solution, 150)
         };
@@ -1140,7 +1140,7 @@ fn draw_overview_no_rubric(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppSta
             p,
             c.pt(92.0, 548.0),
             Align2::LEFT_CENTER,
-            "非高考评分口径 · 自编示例",
+            "非高考评分口径",
             c.px(9.2),
             DIM,
         );

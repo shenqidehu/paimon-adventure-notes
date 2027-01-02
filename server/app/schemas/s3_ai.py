@@ -232,6 +232,8 @@ class ProviderCreate(_StrictModel):
     （写入用明文，仅用于服务端加密，绝不出现在响应/日志/审计）；两者都省略时由
     服务层返回 422 ``AI_KEY_MISSING``，同时提供则校验失败。
     ``base_url`` 必须显式提供；服务端不预置任何 provider、密钥或默认云端地址。
+    ``egress_allowlist`` 默认空列表 = **默认拒绝所有出网**；必须显式列出允许的主机
+    （精确主机名或 ``*.domain``）才能调用，回环/私网/链路本地地址也须显式列出。
     """
 
     name: ProviderNameStr
@@ -619,10 +621,11 @@ class MemoryOut(_StrictModel):
 
 
 class MemoryListOut(_StrictModel):
-    """记忆列表（``id`` 升序游标分页）。"""
+    """记忆列表（``id`` 升序游标分页）；``total`` 为满足过滤条件的总条数（不受分页影响）。"""
 
     items: list[MemoryOut]
     next_cursor: str | None
+    total: int = Field(default=0, ge=0)
 
 
 class MemorySearchOut(_StrictModel):
@@ -871,9 +874,12 @@ class ChatRequest(_StrictModel):
     """``POST /api/v1/ai/chat`` 的请求体（需登录；任一已登录用户可调用）。
 
     ``task`` 省略默认 ``assistant_chat``，只允许对话类 6 项任务。``messages`` 1..50 条。
-    可选 ``temperature``（0..2）与 ``max_tokens``（1..200000）覆盖路由参数；其余采样参数
-    取任务路由的 ``params``。不提供 provider/model 选择字段：provider 与 model 只能由
-    管理员配置的启用任务路由决定（无路由 → 409 ``AI_ROUTE_NOT_CONFIGURED``）。
+    ``temperature``（0..2）覆盖路由参数。``max_tokens``（1..200000）是请求级上限，
+    实际发送值以路由 ``params.max_tokens`` 为上限（超出时 clamp 到路由值）；路由未配置
+    ``max_tokens`` 时受硬上限 4096 约束。其余采样参数取任务路由的 ``params``。不提供
+    provider/model 选择字段：provider 与 model 只能由管理员配置的启用任务路由决定
+    （无路由 → 409 ``AI_ROUTE_NOT_CONFIGURED``）。账号级限流与 provider 并发上限超限
+    返回 429（``AI_RATE_LIMITED`` / ``AI_CONCURRENCY_LIMITED``）。
     """
 
     task: ChatTask = ChatTask.ASSISTANT_CHAT

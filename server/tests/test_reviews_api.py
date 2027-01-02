@@ -512,7 +512,7 @@ def _list_audit_logs(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/reviews/audit-logs", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted(ids)
     for item in payload["items"]:
@@ -527,11 +527,19 @@ def _list_pending(client: TestClient, **params: Any) -> dict[str, Any]:
     response = client.get("/api/v1/reviews/pending", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     keys = [(item["target_type"], item["target_id"]) for item in payload["items"]]
     assert keys == sorted(keys)
     for item in payload["items"]:
-        assert set(item) == {"target_type", "target_id", "status", "version", "updated_at"}
+        assert set(item) == {
+            "target_type",
+            "target_id",
+            "status",
+            "version",
+            "updated_at",
+            "submitted_by",
+            "submitted_by_name",
+        }
         assert item["status"] == "pending_review"
         assert isinstance(item["version"], int) and item["version"] >= 1
         _parse_utc_iso(item["updated_at"])
@@ -2086,7 +2094,7 @@ def test_audit_logs_empty_database_returns_empty_list_without_actor(
     """空库：GET /reviews/audit-logs 不要求身份，返回 items=[]、next_cursor=None。"""
     response = review_client.get("/api/v1/reviews/audit-logs")
     assert response.status_code == 200
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_audit_logs_lists_all_records_sorted_by_id(
@@ -2256,8 +2264,16 @@ def test_audit_logs_cursor_beyond_last_returns_empty(seeded_client: TestClient) 
     _seed_mixed_audit(seeded_client)
     all_items = _list_audit_logs(seeded_client, limit=200)["items"]
     last_id = all_items[-1]["id"]
-    assert _list_audit_logs(seeded_client, cursor=last_id) == {"items": [], "next_cursor": None}
-    assert _list_audit_logs(seeded_client, cursor="al_zzzz") == {"items": [], "next_cursor": None}
+    assert _list_audit_logs(seeded_client, cursor=last_id) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 9,
+    }
+    assert _list_audit_logs(seeded_client, cursor="al_zzzz") == {
+        "items": [],
+        "next_cursor": None,
+        "total": 9,
+    }
 
 
 def test_audit_logs_empty_cursor_treated_as_no_cursor(seeded_client: TestClient) -> None:
@@ -2278,7 +2294,7 @@ def test_audit_logs_invalid_limit_returns_422(seeded_client: TestClient, limit: 
 def test_audit_logs_limit_boundaries_accepted(seeded_client: TestClient, limit: int) -> None:
     response = seeded_client.get("/api/v1/reviews/audit-logs", params={"limit": limit})
     assert response.status_code == 200
-    assert set(response.json()) == {"items", "next_cursor"}
+    assert set(response.json()) == {"items", "next_cursor", "total"}
 
 
 @pytest.mark.parametrize("target_type", list(AUDIT_TARGET_TYPES))
@@ -2290,7 +2306,7 @@ def test_audit_logs_accepts_all_13_target_types(
     response = seeded_client.get("/api/v1/reviews/audit-logs", params={"target_type": target_type})
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     for item in payload["items"]:
         assert item["target_type"] == target_type
         _assert_audit_schema(item)
@@ -2303,7 +2319,7 @@ def test_audit_logs_accepts_all_8_decisions(seeded_client: TestClient, decision:
     response = seeded_client.get("/api/v1/reviews/audit-logs", params={"decision": decision})
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     for item in payload["items"]:
         assert item["decision"] == decision
         _assert_audit_schema(item)
@@ -2434,10 +2450,11 @@ def test_pending_empty_database_returns_empty_list(review_client: TestClient) ->
     assert review_client.get("/api/v1/reviews/pending").json() == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
     assert review_client.get(
         "/api/v1/reviews/pending", params={"target_type": "source"}
-    ).json() == {"items": [], "next_cursor": None}
+    ).json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_pending_lists_three_api_targets_sorted(seeded_client: TestClient, tmp_path: Path) -> None:
@@ -2716,7 +2733,7 @@ def test_pending_invalid_limit_returns_422(seeded_client: TestClient, limit: Any
 def test_pending_limit_boundaries_accepted(seeded_client: TestClient, limit: int) -> None:
     response = seeded_client.get("/api/v1/reviews/pending", params={"limit": limit})
     assert response.status_code == 200
-    assert set(response.json()) == {"items", "next_cursor"}
+    assert set(response.json()) == {"items", "next_cursor", "total"}
 
 
 @pytest.mark.parametrize(
@@ -2760,6 +2777,7 @@ def test_pending_single_type_cursor_passthrough_and_empty_cursor(
     assert _list_pending(seeded_client, target_type="source", cursor="zzzz") == {
         "items": [],
         "next_cursor": None,
+        "total": 2,
     }
     assert [
         item["target_id"]
@@ -2777,7 +2795,7 @@ def test_pending_accepts_target_type_with_invalid_authorization(
         headers={"Authorization": "Bearer ghost_reader"},
     )
     assert response.status_code == 200
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 # ---------------------------------------------------------------------------
@@ -3337,6 +3355,7 @@ def test_concurrent_decide_exactly_one_succeeds(
         assert verifier.get("/api/v1/reviews/pending").json() == {
             "items": [],
             "next_cursor": None,
+            "total": 0,
         }
 
 
@@ -3684,6 +3703,7 @@ def test_persistence_across_testclient_restart(
         assert second_client.get("/api/v1/reviews/pending").json() == {
             "items": [],
             "next_cursor": None,
+            "total": 0,
         }
         final_logs = second_client.get("/api/v1/reviews/audit-logs").json()
         assert len(final_logs["items"]) == 3
@@ -3854,12 +3874,12 @@ def test_repo_get_target_and_query_helpers(seeded_client: TestClient, tmp_path: 
         with pytest.raises(UnprocessableError) as bad_pending:
             list_pending(conn, "foo", limit=10)
         assert bad_pending.value.code == "INVALID_REVIEW_TARGET_TYPE"
-        items, next_cursor = list_pending(conn, "source", limit=10)
+        items, next_cursor, _total = list_pending(conn, "source", limit=10)
         assert len(items) == 1
         assert items[0]["target_id"] == target_id
         assert items[0]["version"] == 2
         assert next_cursor is None
-        audit_items, audit_next = list_audit_logs(conn, target_id=target_id, limit=10)
+        audit_items, audit_next, _total = list_audit_logs(conn, target_id=target_id, limit=10)
         assert len(audit_items) == 1
         assert audit_items[0]["id"] == audit_log["id"]
         assert audit_next is None

@@ -15,11 +15,25 @@ use crate::ui::views;
 
 const LEFT_W: f32 = 742.0;
 const RIGHT_X: f32 = INNER_X0 + LEFT_W + 14.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const TOP_Y: f32 = 118.0;
 const LIST_H: f32 = 520.0;
 const ROW_H: f32 = 39.0;
 const STATUSES: [&str; 5] = ["queued", "running", "done", "failed", "cancelled"];
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 428）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 主内容底部（1440×900 时 806，状态行上沿再留 46）。
+fn content_bottom(c: &Canvas) -> f32 {
+    c.bottom() - 46.0
+}
+
+/// 列表高度：随画布高延伸（1440×900 时 520）。
+fn list_h(c: &Canvas) -> f32 {
+    LIST_H + (c.vh - crate::ui::state::LOGICAL_H).max(0.0)
+}
 
 fn status_color(s: &str) -> Color32 {
     match s {
@@ -88,6 +102,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         draw_detail(ui, c, st, cur.as_ref(), real);
     });
+    if st.jobs_admin.new_open {
+        draw_new_job_modal(ui, c, st);
+    }
 }
 
 fn draw_filter(
@@ -173,7 +190,7 @@ fn draw_filter(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0,
+        c.inner_x1() - 84.0,
         y - 14.0,
         84.0,
         28.0,
@@ -187,25 +204,25 @@ fn draw_filter(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0 - 8.0 - 100.0,
+        c.inner_x1() - 84.0 - 8.0 - 100.0,
         y - 14.0,
         100.0,
         28.0,
         "＋ 新建任务",
         ButtonKind::Primary,
         reduce,
-        false,
+        !st.jobs_admin.list.busy,
     ) {
-        // 置灰：本轮未接 POST /jobs 表单
+        st.open_new_job();
     }
     text(
         &p,
-        c.pt(1420.0 - 84.0 - 8.0 - 100.0 - 12.0, y),
+        c.pt(c.inner_x1() - 84.0 - 8.0 - 100.0 - 12.0, y),
         Align2::RIGHT_CENTER,
         if real {
             "真实 · GET /jobs · 指数退避 · max_attempts=3"
         } else {
-            "演示数据 · 指数退避 · max_attempts=3"
+            "离线示例 · 指数退避 · max_attempts=3"
         },
         c.px(9.5),
         if real { SKY } else { MUTED },
@@ -214,7 +231,7 @@ fn draw_filter(
         &p,
         c.pt(INNER_X0, 104.0),
         Align2::LEFT_CENTER,
-        "新建任务本轮桌面端未接（POST /jobs 已实现，支持幂等键；任务由服务端 JobWorker / 录入管线写入）；幂等键：同一幂等键重复 POST 返回既有任务，不重复执行。",
+        "新建任务（POST /jobs，支持幂等键）：noop 为联调任务类型，不产生实际数据变更；其它类型由对应 JobWorker 处理。同一幂等键重复提交返回既有任务，不重复执行。",
         c.px(9.5),
         DIM,
     );
@@ -231,7 +248,7 @@ fn draw_table(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(INNER_X0, TOP_Y, LEFT_W, LIST_H), 15.0);
+    kit::panel_dense(&p, c.rect(INNER_X0, TOP_Y, LEFT_W, list_h(c)), 15.0);
     let x = INNER_X0 + 12.0;
     kit::section(
         &p,
@@ -242,7 +259,7 @@ fn draw_table(
         "任务列表",
         &format!(
             "GET /jobs · 状态 / 类型过滤 · {}",
-            if real { "真实" } else { "自编示例" }
+            if real { "真实" } else { "离线示例" }
         ),
     );
     let ty = TOP_Y + 46.0;
@@ -273,7 +290,7 @@ fn draw_table(
         with_alpha(LINE, 170),
     );
     let y0 = ty + 16.0;
-    let max_rows = ((LIST_H - 64.0) / ROW_H).floor() as usize;
+    let max_rows = ((list_h(c) - 64.0) / ROW_H).floor() as usize;
     if filtered.is_empty() {
         widgets::paragraph(
             &p,
@@ -401,7 +418,7 @@ fn draw_table(
     }
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 40.0),
+        c.pt(x, TOP_Y + list_h(c) - 40.0),
         Align2::LEFT_CENTER,
         format!(
             "共 {total} 条 · 第 1 页 · 显示 {}/{} · 任务类型见筛选行",
@@ -413,7 +430,7 @@ fn draw_table(
     );
     text(
         &p,
-        c.pt(x, TOP_Y + LIST_H - 24.0),
+        c.pt(x, TOP_Y + list_h(c) - 24.0),
         Align2::LEFT_CENTER,
         "取消仅 queued / running 可点（终态 409 JOB_NOT_CANCELLABLE）；重试仅 failed 可点（409 JOB_NOT_RETRYABLE）。失败重试按指数退避（第 1 次 base，第 2 次 2×base）；达到 max_attempts=3 置 failed。",
         c.px(8.5),
@@ -423,8 +440,8 @@ fn draw_table(
 
 fn draw_legend(_ui: &mut Ui, c: &Canvas) {
     let p = _ui.painter().clone();
-    let y = TOP_Y + LIST_H + 12.0;
-    let h = 806.0 - y;
+    let y = TOP_Y + list_h(c) + 12.0;
+    let h = content_bottom(c) - y;
     kit::panel_dense(&p, c.rect(INNER_X0, y, LEFT_W, h), 15.0);
     let x = INNER_X0 + 14.0;
     kit::section(
@@ -458,7 +475,7 @@ fn draw_legend(_ui: &mut Ui, c: &Canvas) {
         x,
         y + 76.0,
         LEFT_W - 28.0,
-        "失败原因：显示脱敏后截断 500 字以内的文本，不显示堆栈；下方「任务详情」给出字数。进度百分比、并发上限可视化：概念扩展（服务端未实现）——本页不画虚假进度环或并发槽，只画状态与尝试次数 n / 3。",
+        "失败原因：显示脱敏后截断 500 字以内的文本，不显示堆栈；下方「任务详情」给出字数。任务只按服务端真实字段展示：5 种状态与尝试次数 n / 3。",
         10.0,
         INK2,
         17.0,
@@ -474,8 +491,8 @@ fn draw_detail(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    let h = 806.0 - TOP_Y;
-    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, RIGHT_W, h), 15.0);
+    let h = content_bottom(c) - TOP_Y;
+    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, right_w(c), h), 15.0);
     let Some(j) = cur else {
         text(
             &p,
@@ -488,7 +505,7 @@ fn draw_detail(
         return;
     };
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     kit::section(&p, c, x, TOP_Y + 22.0, w, "任务详情", "GET /jobs/{id}");
     let sc = status_color(&j.status);
     let mut px = x;
@@ -694,9 +711,139 @@ fn draw_detail(
         note_y,
         w,
         44.0,
-        "进度百分比、并发上限可视化：概念扩展（服务端未实现）。任务行只显示状态 + 尝试次数 n / 3。",
-        NoteKind::Warn,
+        "任务状态由服务端 JobWorker 维护：queued → running → done / failed / cancelled；重试后重新入队，尝试次数从 1 重新计数。",
+        NoteKind::Info,
         9.5,
     );
     let _ = real;
+}
+
+fn draw_new_job_modal(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
+    let reduce = st.reduce_motion;
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        600.0,
+        470.0,
+        "新建任务",
+        "POST /jobs · type 必填；幂等键一致时返回既有任务，不重复执行",
+    );
+    let p = ui.painter().clone();
+    let ix = x + 22.0;
+    let iw = 600.0 - 44.0;
+    let mut yy = y + 76.0;
+    if let Some(v) = crate::ui::pages::modal_chips(
+        ui,
+        c,
+        ix,
+        yy,
+        "任务类型",
+        &[
+            ("noop", "noop · 联调任务"),
+            ("ingest.recognize", "ingest.recognize"),
+            ("print.render", "print.render"),
+            ("grading.finalize", "grading.finalize"),
+        ],
+        &st.jobs_admin.new_type,
+        reduce,
+    ) {
+        st.jobs_admin.new_type = v;
+    }
+    yy += 44.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "幂等键",
+        &mut st.jobs_admin.new_idempotency,
+        "可选，如：manual-check-001",
+    );
+    yy += 42.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "载荷引用",
+        &mut st.jobs_admin.new_payload_ref,
+        "payload_ref（可选，业务引用串）",
+    );
+    yy += 46.0;
+    widgets::paragraph(
+        &p,
+        c.rect(ix, yy, iw, 52.0),
+        "noop 是服务端内置联调任务：只回写 noop:ok，不修改任何业务数据。其它类型需要对应 JobWorker 处理，未注册的类型会失败并记入失败原因。",
+        c.px(9.0),
+        DIM,
+        c.px(15.0),
+    );
+    let by = y + 470.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        120.0,
+        32.0,
+        "创建任务",
+        ButtonKind::Primary,
+        reduce,
+        !st.jobs_admin.list.busy,
+    ) {
+        st.create_job();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 130.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.jobs_admin.new_open = false;
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 428.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 588.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn list_and_detail_extend_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((list_h(&base) - 520.0).abs() < 1e-3);
+        assert!((content_bottom(&base) - 806.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((list_h(&tall) - 700.0).abs() < 1e-3);
+        assert!((content_bottom(&tall) - 986.0).abs() < 1e-3);
+    }
 }

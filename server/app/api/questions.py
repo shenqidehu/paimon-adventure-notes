@@ -175,7 +175,7 @@ def list_questions(
     元素匹配（前缀/子串不命中）；``parent_id`` 匹配 ``variation.parent_id``；
     ``variation_type`` 匹配 ``variation.variation_type``。
     """
-    rows, next_cursor = repo.list_questions(
+    rows, next_cursor, total = repo.list_questions(
         db,
         subject=subject.value if subject is not None else None,
         question_form=question_form.value if question_form is not None else None,
@@ -192,6 +192,7 @@ def list_questions(
     return QuestionListOut(
         items=[QuestionOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

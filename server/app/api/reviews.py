@@ -71,7 +71,7 @@ def list_audit_logs(
     422 ``VALIDATION_ERROR``；``action`` 为自由字符串精确过滤；多个过滤条件同时给出时取
     交集。``cursor`` 为上一页返回的 ``next_cursor``（上一页最后一条的 ``id``）。
     """
-    rows, next_cursor = repo.list_audit_logs(
+    rows, next_cursor, total = repo.list_audit_logs(
         db,
         target_type=target_type.value if target_type is not None else None,
         target_id=target_id,
@@ -83,6 +83,7 @@ def list_audit_logs(
     return AuditLogListOut(
         items=[AuditLogOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 
@@ -132,12 +133,13 @@ def list_pending(
       5 个既有字段（``response_model_exclude_unset`` 不输出未设置的摘要字段），保持向后
       兼容。摘要字段不影响排序、游标分页、``version`` 或任何数据库内容。
     """
-    rows, next_cursor = repo.list_pending(
+    rows, next_cursor, total = repo.list_pending(
         db, target_type, limit=limit, cursor=cursor, include_meta=include_meta
     )
     return PendingListOut(
         items=[PendingItemOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

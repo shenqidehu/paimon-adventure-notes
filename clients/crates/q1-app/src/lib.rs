@@ -12,9 +12,13 @@ pub mod ai;
 pub mod canvas;
 pub mod demo;
 pub mod pages;
+pub mod platform;
 pub mod remote;
 pub mod state;
+pub mod storage;
 
+#[cfg(test)]
+mod back_nav_tests;
 #[cfg(test)]
 mod test_support;
 
@@ -24,7 +28,7 @@ use eframe::egui;
 use q1_ui::starfield::{self, Star};
 
 use crate::canvas::Canvas;
-use crate::state::AppState;
+use crate::state::{AppState, BackAction};
 
 /// 窗口标题（英文，避免无中文字体时缺字；界面内标题为中文）。
 pub const APP_TITLE: &str = "Paimon's Adventure Notes";
@@ -78,6 +82,31 @@ impl Q1App {
 impl eframe::App for Q1App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        // 平台输入泵（Android：把系统输入法提交的文本增量注入本帧 egui 事件；桌面为空操作）。
+        platform::pump_ime(&ctx);
+        // 系统返回键（Android 手势 / 返回键 → winit BrowserBack → egui Key::BrowserBack）。
+        // 优先收起输入法焦点；否则交给页面状态机：关浮层 → 返回上一页 → 首页关闭应用。
+        if ctx.input(|i| i.key_pressed(egui::Key::BrowserBack)) {
+            if ctx.egui_wants_keyboard_input() {
+                ctx.memory_mut(|m| {
+                    if let Some(id) = m.focused() {
+                        m.surrender_focus(id);
+                    }
+                });
+                log::info!("q1-app: back key → 收起输入焦点");
+            } else {
+                let action = self.state.system_back();
+                log::info!(
+                    "q1-app: back key → {:?} (screen={:?}, history={})",
+                    action,
+                    self.state.screen,
+                    self.state.history_len()
+                );
+                if action == BackAction::Exit {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
         let now = Instant::now();
         let dt = self
             .last_frame
@@ -126,7 +155,11 @@ impl eframe::App for Q1App {
         }
         pages::draw(ui, &c, &mut self.state);
 
-        if self.state.wants_repaint() {
+        if ctx.output(|o| o.ime.is_some()) {
+            // 输入期间高频重绘：Android 的系统输入法提交不会被 winit 感知，只能定时轮询
+            // 输入代理（`platform::pump_ime`）读取增量。
+            ctx.request_repaint_after(Duration::from_millis(50));
+        } else if self.state.wants_repaint() {
             ctx.request_repaint_after(Duration::from_millis(16));
         } else {
             ctx.request_repaint_after(Duration::from_millis(250));

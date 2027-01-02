@@ -1,0 +1,29 @@
+{
+  "done": [
+    {
+      "type": "noop",
+      "idempotency_key": "demo-job-done-01",
+      "payload_ref": "{\"kind\":\"queue-check\",\"seq\":1}"
+    },
+    {
+      "type": "noop",
+      "idempotency_key": "demo-job-done-02",
+      "payload_ref": "{\"kind\":\"queue-check\",\"seq\":2}"
+    },
+    {
+      "type": "noop",
+      "idempotency_key": "demo-job-done-03",
+      "payload_ref": "{\"kind\":\"queue-check\",\"seq\":3}"
+    }
+  ],
+  "failed": {
+    "type": "ingest.recognize",
+    "idempotency_key": "demo-job-failed-01",
+    "payload_ref": "ingest_page:demo_page_20270101_009"
+  },
+  "queued": {
+    "type": "ingest.recognize",
+    "idempotency_key": "demo-job-queued-01",
+    "payload_ref": "ingest_page:demo_page_20270101_010"
+  }
+}

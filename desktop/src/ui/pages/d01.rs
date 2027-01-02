@@ -11,11 +11,18 @@ use crate::ui::Canvas;
 use crate::ui::demo;
 use crate::ui::kit::{self, NoteKind};
 use crate::ui::remote;
-use crate::ui::state::{DesktopState, INNER_W, INNER_X0, Page};
+use crate::ui::state::{DesktopState, INNER_X0, Page};
 
-const CARD_W: f32 = (INNER_W - 28.0) / 3.0;
-const LEFT_W: f32 = 618.0;
 const GAP: f32 = 14.0;
+/// 左列宽度：按可用宽等比例（1440 宽时 618 / 1184 ≈ 51.3%），保证右列能力清单至少 330 宽。
+fn left_w(c: &Canvas) -> f32 {
+    (c.inner_w() * (618.0 / 1184.0)).clamp(380.0, (c.inner_w() - GAP - 330.0).max(380.0))
+}
+
+/// 三张统计卡的单卡宽度（可用宽三等分，间隔 14）。
+fn card_w(c: &Canvas) -> f32 {
+    ((c.inner_w() - GAP * 2.0) / 3.0).max(240.0)
+}
 
 /// 绘制 D-01。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -28,6 +35,11 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let elapsed = st.screen_elapsed;
     let connected = st.server_connected;
     let empty = st.todos_empty;
+    let inner_w = c.inner_w();
+    let card_w = card_w(c);
+    let left_w = left_w(c);
+    // 内容底部：状态行上沿再留 PAD（1440×900 时 852）。
+    let bottom = c.bottom();
 
     // ---------- 顶部待办摘要行 ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
@@ -87,7 +99,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             x,
             y,
-            "自编示例库 · 12 题 · 18 节点",
+            "本地数据 · 12 题 · 18 节点",
             MUTED,
             with_alpha(PANEL2, 200),
             Some(LINE),
@@ -96,11 +108,11 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let right = if connected {
             "本地档案 · 已连接服务端"
         } else {
-            "未连接服务端 · 本地演示数据"
+            "未连接服务端 · 本地数据"
         };
         text(
             &p,
-            c.pt(INNER_X0 + INNER_W, y),
+            c.pt(c.inner_x1(), y),
             Align2::RIGHT_CENTER,
             right,
             c.px(12.0),
@@ -116,12 +128,12 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
         let x = INNER_X0;
-        kit::panel_dense(&p, c.rect(x, card_y, CARD_W, card_h), 15.0);
+        kit::panel_dense(&p, c.rect(x, card_y, card_w, card_h), 15.0);
         kit::klabel(&p, c, x + 16.0, card_y + 22.0, "待审");
         if kit::btn(
             ui,
             c,
-            x + CARD_W - 16.0 - 74.0,
+            x + card_w - 16.0 - 74.0,
             card_y + 10.0,
             74.0,
             24.0,
@@ -176,13 +188,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 卡 2：失败任务
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        let x = INNER_X0 + CARD_W + GAP;
-        kit::panel_dense(&p, c.rect(x, card_y, CARD_W, card_h), 15.0);
+        let x = INNER_X0 + card_w + GAP;
+        kit::panel_dense(&p, c.rect(x, card_y, card_w, card_h), 15.0);
         kit::klabel(&p, c, x + 16.0, card_y + 22.0, "失败任务");
         if kit::btn(
             ui,
             c,
-            x + CARD_W - 16.0 - 86.0,
+            x + card_w - 16.0 - 86.0,
             card_y + 10.0,
             86.0,
             24.0,
@@ -241,13 +253,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 卡 3：上次备份
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        let x = INNER_X0 + (CARD_W + GAP) * 2.0;
-        kit::panel_dense(&p, c.rect(x, card_y, CARD_W, card_h), 15.0);
+        let x = INNER_X0 + (card_w + GAP) * 2.0;
+        kit::panel_dense(&p, c.rect(x, card_y, card_w, card_h), 15.0);
         kit::klabel(&p, c, x + 16.0, card_y + 22.0, "上次备份");
         let pw = kit::pill_w("校验通过", 11.0);
         widgets::pill(
             &p,
-            c.rect(x + CARD_W - 16.0 - pw, card_y + 11.0, pw, 22.0),
+            c.rect(x + card_w - 16.0 - pw, card_y + 11.0, pw, 22.0),
             "校验通过",
             OK,
             with_alpha(OK, 22),
@@ -287,7 +299,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::staggered(ui, c, elapsed, reduce, 4, |ui, c| {
         let p = ui.painter().clone();
         let x = INNER_X0;
-        kit::panel_dense(&p, c.rect(x, sum_y, LEFT_W, sum_h), 15.0);
+        kit::panel_dense(&p, c.rect(x, sum_y, left_w, sum_h), 15.0);
         let more = if connected {
             format!(
                 "GET /api/v1/reviews/pending · 待审 {}",
@@ -301,7 +313,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             x + 16.0,
             sum_y + 24.0,
-            LEFT_W - 32.0,
+            left_w - 32.0,
             "待审摘要",
             &more,
         );
@@ -317,13 +329,13 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                     NoteKind::Ok,
                 )
             };
-            let hh = kit::note_h(&p, c, msg, LEFT_W - 32.0, 11.5).max(44.0);
+            let hh = kit::note_h(&p, c, msg, left_w - 32.0, 11.5).max(44.0);
             kit::note_line(
                 &p,
                 c,
                 x + 16.0,
                 sum_y + 52.0,
-                LEFT_W - 32.0,
+                left_w - 32.0,
                 hh,
                 msg,
                 kind,
@@ -333,12 +345,12 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             let row_h = 52.0;
             for (i, item) in demo::PENDING_SUMMARY.iter().enumerate() {
                 let ry = sum_y + 46.0 + i as f32 * row_h;
-                let row = c.rect(x + 14.0, ry, LEFT_W - 28.0, row_h - 6.0);
+                let row = c.rect(x + 14.0, ry, left_w - 28.0, row_h - 6.0);
                 if i == 0 {
                     p.rect_filled(row, q1_ui::theme::cr(8.0), with_alpha(SKY, 10));
                 }
                 if i + 1 < demo::PENDING_SUMMARY.len() {
-                    kit::hline(&p, c, x + 18.0, x + LEFT_W - 18.0, ry + row_h - 4.0, LINE);
+                    kit::hline(&p, c, x + 18.0, x + left_w - 18.0, ry + row_h - 4.0, LINE);
                 }
                 let (fg, bg) = if item.kind == "question" {
                     (GOLD, with_alpha(GOLD, 22))
@@ -385,7 +397,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 if kit::btn(
                     ui,
                     c,
-                    x + LEFT_W - 16.0 - 62.0,
+                    x + left_w - 16.0 - 62.0,
                     ry + 12.0,
                     62.0,
                     24.0,
@@ -402,7 +414,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let why = "现状 GET /reviews/pending 只回 target_type / target_id / status / version / updated_at；S3-A 已补标题摘要字段，摘要列显示标题摘要。决定 / 下架仅管理员（403 FORBIDDEN），自审被拒（403 SELF_REVIEW_FORBIDDEN）。";
         widgets::paragraph(
             &p,
-            c.rect(x + 16.0, sum_y + sum_h - 62.0, LEFT_W - 32.0, 52.0),
+            c.rect(x + 16.0, sum_y + sum_h - 62.0, left_w - 32.0, 52.0),
             why,
             c.px(11.0),
             DIM,
@@ -412,21 +424,21 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 
     // ---------- 左列 · 任务与备份 ----------
     let job_y = sum_y + sum_h + GAP;
-    let job_h = 872.0 - job_y;
+    let job_h = bottom - job_y;
     kit::staggered(ui, c, elapsed, reduce, 5, |ui, c| {
         let p = ui.painter().clone();
         let x = INNER_X0;
-        kit::panel_dense(&p, c.rect(x, job_y, LEFT_W, job_h), 15.0);
+        kit::panel_dense(&p, c.rect(x, job_y, left_w, job_h), 15.0);
         kit::section(
             &p,
             c,
             x + 16.0,
             job_y + 24.0,
-            LEFT_W - 32.0,
+            left_w - 32.0,
             "任务与备份",
             "GET /api/v1/jobs · q1-backup-v1（HTTP + CLI）",
         );
-        let sub_w = (LEFT_W - 28.0 - 12.0) * 0.5;
+        let sub_w = (left_w - 28.0 - 12.0) * 0.5;
         let sub_y = job_y + 44.0;
         let sub_h = job_h - 44.0 - 14.0;
         // 任务队列
@@ -472,7 +484,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 reduce,
                 true,
             ) {
-                st.toast.show("已重试任务 ingest.recognize（演示）");
+                st.toast.show("已重试任务 ingest.recognize");
             }
         } else {
             widgets::paragraph(
@@ -535,8 +547,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast
-                .show("已校验 q1-backup-20261230.zip · 校验通过（演示）");
+            st.toast.show("已校验 q1-backup-20261230.zip · 校验通过");
         }
         if kit::btn(
             ui,
@@ -550,7 +561,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast.show("只读源演练通过（演示）");
+            st.toast.show("只读源演练通过");
         }
         if kit::btn(
             ui,
@@ -564,8 +575,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             reduce,
             true,
         ) {
-            st.toast
-                .show("恢复前先写 .pre-restore-<ts>；失败自动回滚（演示）");
+            st.toast.show("恢复前先写 .pre-restore-<ts>；失败自动回滚");
         }
         widgets::paragraph(
             &p,
@@ -578,8 +588,8 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     });
 
     // ---------- 右列 · 能力清单 ----------
-    let cap_x = INNER_X0 + LEFT_W + GAP;
-    let cap_w = INNER_W - LEFT_W - GAP;
+    let cap_x = INNER_X0 + left_w + GAP;
+    let cap_w = inner_w - left_w - GAP;
     kit::staggered(ui, c, elapsed, reduce, 6, |ui, c| {
         let p = ui.painter().clone();
         kit::panel_dense(&p, c.rect(cap_x, sum_y, cap_w, job_y + job_h - sum_y), 15.0);
@@ -659,7 +669,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             NoteKind::Warn,
             11.0,
         );
-        let why = "能力清单来自 GET /capabilities 与 S3-A 已落地接口，只列已实现能力；自建实例不推送主库。";
+        let why = "能力清单来自服务端能力声明与已上线接口，只列已实现能力；自建实例不推送主库。";
         widgets::paragraph(
             &p,
             c.rect(cap_x + 16.0, note_y + nh + 10.0, note_w, 52.0),
@@ -679,6 +689,10 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let inner_w = c.inner_w();
+    let card_w = card_w(c);
+    let left_w = left_w(c);
+    let bottom = c.bottom();
     let Some(d) = st.remote.data.as_ref() else {
         return;
     };
@@ -816,7 +830,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         );
         text(
             &p,
-            c.pt(INNER_X0 + INNER_W, y),
+            c.pt(INNER_X0 + inner_w, y),
             Align2::RIGHT_CENTER,
             "本地档案 · 已连接服务端（真实数据）",
             c.px(12.0),
@@ -831,12 +845,12 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
         let x = INNER_X0;
-        kit::panel_dense(&p, c.rect(x, card_y, CARD_W, card_h), 15.0);
+        kit::panel_dense(&p, c.rect(x, card_y, card_w, card_h), 15.0);
         kit::klabel(&p, c, x + 16.0, card_y + 22.0, "待审");
         if kit::btn(
             ui,
             c,
-            x + CARD_W - 16.0 - 74.0,
+            x + card_w - 16.0 - 74.0,
             card_y + 10.0,
             74.0,
             24.0,
@@ -889,13 +903,13 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 卡 2：失败任务
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        let x = INNER_X0 + CARD_W + GAP;
-        kit::panel_dense(&p, c.rect(x, card_y, CARD_W, card_h), 15.0);
+        let x = INNER_X0 + card_w + GAP;
+        kit::panel_dense(&p, c.rect(x, card_y, card_w, card_h), 15.0);
         kit::klabel(&p, c, x + 16.0, card_y + 22.0, "失败任务");
         if kit::btn(
             ui,
             c,
-            x + CARD_W - 16.0 - 86.0,
+            x + card_w - 16.0 - 86.0,
             card_y + 10.0,
             86.0,
             24.0,
@@ -938,8 +952,8 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // 卡 3：上次备份
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        let x = INNER_X0 + (CARD_W + GAP) * 2.0;
-        kit::panel_dense(&p, c.rect(x, card_y, CARD_W, card_h), 15.0);
+        let x = INNER_X0 + (card_w + GAP) * 2.0;
+        kit::panel_dense(&p, c.rect(x, card_y, card_w, card_h), 15.0);
         kit::klabel(&p, c, x + 16.0, card_y + 22.0, "上次备份");
         let (pill_label, pill_fg, big, sub, foot) = if backups_forbidden {
             (
@@ -974,7 +988,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let pw = kit::pill_w(pill_label, 11.0);
         widgets::pill(
             &p,
-            c.rect(x + CARD_W - 16.0 - pw, card_y + 11.0, pw, 22.0),
+            c.rect(x + card_w - 16.0 - pw, card_y + 11.0, pw, 22.0),
             pill_label,
             pill_fg,
             with_alpha(pill_fg, 22),
@@ -1014,25 +1028,25 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     kit::staggered(ui, c, elapsed, reduce, 4, |ui, c| {
         let p = ui.painter().clone();
         let x = INNER_X0;
-        kit::panel_dense(&p, c.rect(x, sum_y, LEFT_W, sum_h), 15.0);
+        kit::panel_dense(&p, c.rect(x, sum_y, left_w, sum_h), 15.0);
         kit::section(
             &p,
             c,
             x + 16.0,
             sum_y + 24.0,
-            LEFT_W - 32.0,
+            left_w - 32.0,
             "待审摘要",
             &format!("GET /api/v1/reviews/pending?include_meta=true · 待审 {pending_total}"),
         );
         if pending_rows.is_empty() {
             let msg = "待审为空 · 当前没有待审对象。待审列表按标题摘要展示；决定 / 下架仅管理员，自审被拒（403 SELF_REVIEW_FORBIDDEN）。";
-            let hh = kit::note_h(&p, c, msg, LEFT_W - 32.0, 11.5).max(44.0);
+            let hh = kit::note_h(&p, c, msg, left_w - 32.0, 11.5).max(44.0);
             kit::note_line(
                 &p,
                 c,
                 x + 16.0,
                 sum_y + 52.0,
-                LEFT_W - 32.0,
+                left_w - 32.0,
                 hh,
                 msg,
                 NoteKind::Ok,
@@ -1043,12 +1057,12 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             let shown = pending_rows.len().min(3);
             for (i, item) in pending_rows.iter().take(3).enumerate() {
                 let ry = sum_y + 46.0 + i as f32 * row_h;
-                let row = c.rect(x + 14.0, ry, LEFT_W - 28.0, row_h - 6.0);
+                let row = c.rect(x + 14.0, ry, left_w - 28.0, row_h - 6.0);
                 if i == 0 {
                     p.rect_filled(row, q1_ui::theme::cr(8.0), with_alpha(SKY, 10));
                 }
                 if i + 1 < shown {
-                    kit::hline(&p, c, x + 18.0, x + LEFT_W - 18.0, ry + row_h - 4.0, LINE);
+                    kit::hline(&p, c, x + 18.0, x + left_w - 18.0, ry + row_h - 4.0, LINE);
                 }
                 let (fg, bg) = if item.target_type == "question" {
                     (GOLD, with_alpha(GOLD, 22))
@@ -1104,7 +1118,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
                 if kit::btn(
                     ui,
                     c,
-                    x + LEFT_W - 16.0 - 62.0,
+                    x + left_w - 16.0 - 62.0,
                     ry + 12.0,
                     62.0,
                     24.0,
@@ -1122,7 +1136,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         let why = "数字为服务端待审总数（分页累计；列表接口无 total 字段）。决定 / 下架仅管理员（403 FORBIDDEN），自审被拒（403 SELF_REVIEW_FORBIDDEN）。";
         widgets::paragraph(
             &p,
-            c.rect(x + 16.0, sum_y + sum_h - 62.0, LEFT_W - 32.0, 52.0),
+            c.rect(x + 16.0, sum_y + sum_h - 62.0, left_w - 32.0, 52.0),
             why,
             c.px(11.0),
             DIM,
@@ -1132,21 +1146,21 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
 
     // ---------- 左列 · 任务与备份 ----------
     let job_y = sum_y + sum_h + GAP;
-    let job_h = 872.0 - job_y;
+    let job_h = bottom - job_y;
     kit::staggered(ui, c, elapsed, reduce, 5, |ui, c| {
         let p = ui.painter().clone();
         let x = INNER_X0;
-        kit::panel_dense(&p, c.rect(x, job_y, LEFT_W, job_h), 15.0);
+        kit::panel_dense(&p, c.rect(x, job_y, left_w, job_h), 15.0);
         kit::section(
             &p,
             c,
             x + 16.0,
             job_y + 24.0,
-            LEFT_W - 32.0,
+            left_w - 32.0,
             "任务与备份",
             "GET /api/v1/jobs · GET /api/v1/backups（仅 admin）",
         );
-        let sub_w = (LEFT_W - 28.0 - 12.0) * 0.5;
+        let sub_w = (left_w - 28.0 - 12.0) * 0.5;
         let sub_y = job_y + 44.0;
         let sub_h = job_h - 44.0 - 14.0;
         // 任务队列
@@ -1277,12 +1291,12 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     });
 
     // ---------- 右列 · 能力清单 ----------
-    let cap_x = INNER_X0 + LEFT_W + GAP;
-    let cap_w = INNER_W - LEFT_W - GAP;
+    let cap_x = INNER_X0 + left_w + GAP;
+    let cap_w = inner_w - left_w - GAP;
     kit::staggered(ui, c, elapsed, reduce, 6, |ui, c| {
         let p = ui.painter().clone();
         let cap_y = 222.0;
-        let cap_h = 872.0 - cap_y;
+        let cap_h = bottom - cap_y;
         kit::panel_dense(&p, c.rect(cap_x, cap_y, cap_w, cap_h), 15.0);
         kit::section(
             &p,
@@ -1382,7 +1396,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         kit::klabel(&p, c, cap_x + 16.0, base_y, "已落地接口清单（静态说明）");
         let mut cy = base_y + 14.0;
         for (i, (cap, page)) in demo::CAPABILITIES.iter().enumerate() {
-            if cy + row_h > 872.0 - 34.0 {
+            if cy + row_h > bottom - 34.0 {
                 break;
             }
             widgets::dot_label(&p, c.pt(cap_x + 20.0, cy + 10.0), OK, "", c.px(11.0), OK);

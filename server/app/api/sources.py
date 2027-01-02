@@ -110,7 +110,7 @@ def list_sources(
     cursor: Annotated[str | None, Query(description="上一页返回的 next_cursor")] = None,
 ) -> SourceListOut:
     """按可选过滤条件列出出处条目：``id`` 升序，游标分页（limit 默认 50，范围 1..200）。"""
-    rows, next_cursor = repo.list_sources(
+    rows, next_cursor, total = repo.list_sources(
         db,
         level=level.value if level is not None else None,
         status=status.value if status is not None else None,
@@ -122,6 +122,7 @@ def list_sources(
     return SourceListOut(
         items=[SourceOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

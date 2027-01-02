@@ -655,9 +655,22 @@ def test_verify_rejects_tampered_backup(tmp_path: Path, pack: dict[str, Any]) ->
 def test_verify_accepts_legacy_counts_without_post_s1_tables(
     tmp_path: Path, pack: dict[str, Any]
 ) -> None:
-    """旧备份兼容：manifest.counts 缺少 S2/S3 后加表的键仍通过校验；核心表键缺失仍拒绝。"""
-    entries = _load_entries(pack["zip"])
-    manifest = _load_manifest(entries)
+    """按备份自身迁移版本区分新旧：旧备份缺后加表键仍通过；新备份缺任一存在表键即拒绝。"""
+    # 旧备份：用迁移 0001–0004（S2 时代，schema_migrations 最高 4）的旧库真实备份，
+    # 再删去 S2 才加入 counts 的 rubrics/question_types（模拟 S1 口径旧备份）→ 仍通过。
+    legacy_base = tmp_path / "legacy-src"
+    legacy_base.mkdir()
+    legacy_db = legacy_base / "q1.db"
+    legacy_conn = connect(legacy_db)
+    try:
+        legacy_migrations = [m for m in load_migrations() if m.version <= 4]
+        assert apply_migrations(legacy_conn, migrations=legacy_migrations) == [1, 2, 3, 4]
+    finally:
+        legacy_conn.close()
+    legacy_zip_raw = tmp_path / "legacy-raw.zip"
+    legacy_manifest = create_backup(legacy_db, legacy_base / "files", legacy_zip_raw)
+    assert legacy_manifest["db"]["schema_migrations"] == [1, 2, 3, 4]
+    entries = _load_entries(legacy_zip_raw)
     base_keys = {
         "assets",
         "figures",
@@ -669,17 +682,21 @@ def test_verify_accepts_legacy_counts_without_post_s1_tables(
         "jobs",
         "users",
     }
-    legacy_manifest = dict(manifest)
+    legacy_manifest = _load_manifest(entries)
     legacy_manifest["counts"] = {
-        key: value for key, value in manifest["counts"].items() if key in base_keys
+        key: value for key, value in legacy_manifest["counts"].items() if key in base_keys
     }
     _store_manifest(entries, legacy_manifest)
-    legacy_zip = tmp_path / "legacy-counts.zip"
+    legacy_zip = tmp_path / "legacy-counts-s1.zip"
     _save_entries(legacy_zip, entries)
     verified = verify_backup(legacy_zip)
     assert verified["counts"] == legacy_manifest["counts"]
     assert set(verified["counts"]) == base_keys
 
+    # 新备份（当前迁移 0001–0010）的 counts 含全部存在的可统计表。
+    entries = _load_entries(pack["zip"])
+    manifest = _load_manifest(entries)
+    assert manifest["db"]["schema_migrations"][-1] >= 6
     # 新备份的 counts 含迁移 0006–0010 新增的表（有默认行的表计数为 1，其余为 0）。
     for table in (
         "notes",
@@ -705,7 +722,19 @@ def test_verify_accepts_legacy_counts_without_post_s1_tables(
     assert manifest["counts"]["memory_settings"] == 1
     assert manifest["counts"]["ai_baseline_overrides"] == 1
 
-    # 缺少 S1 核心表键（users）→ 不一致。
+    # 新备份缺任一「已存在表」的键（含非核心表 notes / new_question_types）→ 不一致。
+    for dropped in ("notes", "new_question_types"):
+        dropped_entries = _load_entries(pack["zip"])
+        dropped_manifest = _load_manifest(dropped_entries)
+        dropped_manifest["counts"].pop(dropped)
+        _store_manifest(dropped_entries, dropped_manifest)
+        dropped_zip = tmp_path / f"new-backup-missing-{dropped}.zip"
+        _save_entries(dropped_zip, dropped_entries)
+        with pytest.raises(BackupError) as dropped_exc:
+            verify_backup(dropped_zip)
+        assert dropped_exc.value.code == "COUNTS_MISMATCH"
+
+    # 新备份缺少 S1 核心表键（users）→ 不一致。
     broken = _load_entries(pack["zip"])
     broken_manifest = _load_manifest(broken)
     broken_manifest["counts"].pop("users")

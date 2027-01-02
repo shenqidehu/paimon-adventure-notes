@@ -317,7 +317,7 @@ def test_summary_card_list_aggregates_and_filters(client: TestClient) -> None:
     math_node = _create_node(client, "示例：平面向量", node_type="knowledge_point", subject="math")
 
     all_cards = _get_json(client, f"{API}/knowledge-summary-cards")
-    assert set(all_cards) == {"items", "next_cursor"}
+    assert set(all_cards) == {"items", "next_cursor", "total"}
     assert all_cards["next_cursor"] is None
     items = all_cards["items"]
     assert [item["node_id"] for item in items] == sorted(item["node_id"] for item in items)
@@ -341,7 +341,7 @@ def test_summary_card_list_aggregates_and_filters(client: TestClient) -> None:
     none_match = _get_json(
         client, f"{API}/knowledge-summary-cards", subject="math", node_type="chapter"
     )
-    assert none_match == {"items": [], "next_cursor": None}
+    assert none_match == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_summary_card_list_matches_single_card_projection(client: TestClient) -> None:

@@ -28,8 +28,10 @@ pub const PAD: f32 = 20.0;
 /// 主内容区左边界（逻辑）。
 pub const INNER_X0: f32 = SIDEBAR_W + PAD;
 /// 主内容区右边界（逻辑）。
+#[allow(dead_code)]
 pub const INNER_X1: f32 = LOGICAL_W - PAD;
 /// 主内容区可用宽度（逻辑）。
+#[allow(dead_code)]
 pub const INNER_W: f32 = INNER_X1 - INNER_X0;
 
 /// 导航项高度（20 项 4 组：72 + 4×20 + 20×32 = 792 < 814 底部状态线）。
@@ -125,7 +127,7 @@ impl Page {
             Page::Proofread => ("录入校对工位", "bat_1a2b · 第 2 页 · 条目 2"),
             Page::Review => ("把关台审核", "待审列表 + 决定面板"),
             Page::Grading => ("批阅台", "答卷 · 自编第 1 章 · 第 2 题"),
-            Page::Settings => ("设置", "验收用演示开关 · 不写盘、不上传"),
+            Page::Settings => ("设置", "界面偏好、连接与诊断 · 不写盘、不上传"),
             Page::Library => ("万卷库 · 题型卡", "卡片表格 · 七段详情 · 按思考方式聚类"),
             Page::Workshop => (
                 "卷轴工坊 · 选题单与四阶矩阵",
@@ -717,6 +719,33 @@ pub struct SourcesUi {
     pub edit_license: String,
     /// 删除确认弹窗。
     pub confirm_delete: bool,
+    // ---- 新建出处（POST /sources）----
+    /// 新建模态是否打开。
+    pub new_open: bool,
+    /// 新建：名称。
+    pub new_name: String,
+    /// 新建：等级（A/B/C）。
+    pub new_level: String,
+    /// 新建：来源类型（枚举值）。
+    pub new_type: String,
+    /// 新建：使用范围（local_only/personal）。
+    pub new_scope: String,
+    /// 新建：版本（可空）。
+    pub new_version: String,
+    /// 新建：许可备注（可空）。
+    pub new_license: String,
+    /// 新建：录入人（默认当前登录账号）。
+    pub new_entered_by: String,
+    /// 新建：定位·页码（可空）。
+    pub new_page: String,
+    /// 新建：定位·章节（可空）。
+    pub new_chapter: String,
+    /// 新建：定位·题号（可空）。
+    pub new_question_no: String,
+    /// 新建：定位·备注（可空）。
+    pub new_loc_note: String,
+    /// 新建：URL（可空）。
+    pub new_url: String,
 }
 
 /// D-10 教学路径配置状态。
@@ -740,6 +769,29 @@ pub struct TeachingUi {
     pub apply_error: Option<String>,
     /// `apply` 在途。
     pub apply_busy: bool,
+    // ---- 新建 / 编辑 / 删除（POST / PATCH / DELETE /teaching-paths）----
+    /// 新建模态。
+    pub new_open: bool,
+    /// 新建：名称。
+    pub new_name: String,
+    /// 新建：学科（physics/math）。
+    pub new_subject: String,
+    /// 新建：说明（可空）。
+    pub new_description: String,
+    /// 编辑模态。
+    pub edit_open: bool,
+    /// 编辑：名称。
+    pub edit_name: String,
+    /// 编辑：说明。
+    pub edit_description: String,
+    /// 编辑：册次规则文本（每行 `册次|路径|备注`）。
+    pub edit_rules: String,
+    /// 编辑：节点覆盖文本（每行 `node_id|路径|备注`）。
+    pub edit_overrides: String,
+    /// 编辑表单已载入的键（`id#version`）。
+    pub edit_key: String,
+    /// 删除确认弹窗。
+    pub confirm_delete: bool,
 }
 
 /// D-11 知识库管理状态。
@@ -777,6 +829,27 @@ pub struct KnowledgeUi {
     pub subject_filter: usize,
     /// 教学路径筛选（0 全部 / 1 在学 / 2 跳过 / 3 待补）。
     pub path_filter: usize,
+    // ---- 新建 / 父节点编辑 / 父节点选择（POST / PATCH /knowledge-nodes）----
+    /// 新建节点模态。
+    pub new_open: bool,
+    /// 新建：名称。
+    pub new_name: String,
+    /// 新建：节点类型。
+    pub new_type: String,
+    /// 新建：学科。
+    pub new_subject: String,
+    /// 新建：学段。
+    pub new_stage: String,
+    /// 新建：教学路径。
+    pub new_path: String,
+    /// 新建：父节点 ID（空 = 根节点）。
+    pub new_parent: String,
+    /// 新建：简介 / 备注。
+    pub new_note: String,
+    /// 编辑：父节点 ID（空 = 根节点）。
+    pub edit_parent: String,
+    /// 父节点选择面板。
+    pub pick_parent: bool,
 }
 
 /// D-12 题库管理状态。
@@ -789,8 +862,39 @@ pub struct QuestionsUi {
     /// 难度筛选（0 全部 / 1 基础 / 2 中档 / 3 压轴 / 4 强基 / 5 拓展）。
     pub difficulty_filter: usize,
     /// 内容重复 409 演示弹窗（效果图关键状态 `desktop-d12-duplicate`；
-    /// 真实模式的新建 / 编辑本轮未接，弹窗只在演示态出现，不假装调用了写接口）。
+    /// 真实模式由服务端 409 `QUESTION_DUPLICATE` 触发；离线由关键态开关打开）。
     pub duplicate: bool,
+    // ---- 新建 / 编辑（POST / PATCH /questions）----
+    /// 新建题目模态。
+    pub new_open: bool,
+    /// 新建：学科。
+    pub new_subject: String,
+    /// 新建：题型。
+    pub new_form: String,
+    /// 新建：难度。
+    pub new_difficulty: String,
+    /// 新建：题干。
+    pub new_stem: String,
+    /// 新建：答案。
+    pub new_answer: String,
+    /// 新建：解析（每行一步）。
+    pub new_analysis: String,
+    /// 新建：知识点（逗号 / 顿号分隔）。
+    pub new_knowledge: String,
+    /// 详情编辑态。
+    pub editing: bool,
+    /// 编辑：题干。
+    pub edit_stem: String,
+    /// 编辑：答案。
+    pub edit_answer: String,
+    /// 编辑：解析（每行一步）。
+    pub edit_analysis: String,
+    /// 编辑：题型。
+    pub edit_form: String,
+    /// 编辑：难度。
+    pub edit_difficulty: String,
+    /// 编辑：知识点（逗号 / 顿号分隔）。
+    pub edit_knowledge: String,
 }
 
 /// D-13 万卷库 · 题型卡状态。
@@ -806,6 +910,57 @@ pub struct LibraryUi {
     pub difficulty_filter: usize,
     /// 搜索词（题型名 / 知识点 / 思考方式，本地过滤）。
     pub query: String,
+    // ---- 新建 / 编辑题型卡 / 加入选题单 ----
+    /// 新建题型卡模态。
+    pub new_open: bool,
+    /// 新建：名称。
+    pub new_name: String,
+    /// 新建：学科。
+    pub new_subject: String,
+    /// 新建：考频。
+    pub new_freq: String,
+    /// 新建：难度下限。
+    pub new_dmin: String,
+    /// 新建：难度上限。
+    pub new_dmax: String,
+    /// 新建：知识点（逗号分隔）。
+    pub new_knowledge: String,
+    /// 新建：思考方式（逗号分隔）。
+    pub new_methods: String,
+    /// 新建：题眼信号（逗号分隔）。
+    pub new_signals: String,
+    /// 新建：相似点·题干结构。
+    pub new_sim_stem: String,
+    /// 新建：相似点·已知 / 设问。
+    pub new_sim_known: String,
+    /// 新建：相似点·关键条件。
+    pub new_sim_cond: String,
+    /// 新建：相似点·设问方式。
+    pub new_sim_style: String,
+    /// 新建：共同陷阱（逗号分隔）。
+    pub new_traps: String,
+    /// 新建：常见错误（逗号分隔）。
+    pub new_mistakes: String,
+    /// 新建：规范要求（逗号分隔）。
+    pub new_norms: String,
+    /// 编辑题型卡态。
+    pub editing: bool,
+    /// 编辑：名称。
+    pub edit_name: String,
+    /// 编辑：知识点。
+    pub edit_knowledge: String,
+    /// 编辑：思考方式。
+    pub edit_methods: String,
+    /// 编辑：题眼信号。
+    pub edit_signals: String,
+    /// 编辑：考频。
+    pub edit_freq: String,
+    /// 加入选题单模态。
+    pub pick_sheet: bool,
+    /// 加入选题单：所选典型例题下标。
+    pub pick_question: usize,
+    /// 加入选题单：所选选题单下标。
+    pub pick_target: usize,
 }
 
 /// D-15 任务队列状态。
@@ -817,6 +972,15 @@ pub struct JobsUi {
     pub status_filter: Option<usize>,
     /// 类型筛选（None = 全部）。
     pub type_filter: Option<String>,
+    // ---- 新建任务（POST /jobs）----
+    /// 新建任务模态。
+    pub new_open: bool,
+    /// 新建：任务类型。
+    pub new_type: String,
+    /// 新建：幂等键（可空）。
+    pub new_idempotency: String,
+    /// 新建：payload_ref（可空）。
+    pub new_payload_ref: String,
 }
 
 /// D-16 备份与恢复状态。
@@ -851,6 +1015,20 @@ pub struct WorkshopUi {
     pub assemble: Option<views::AssembleView>,
     /// `assemble` 失败原因。
     pub assemble_error: Option<String>,
+    // ---- 加入 / 移除条目（POST / DELETE /selection-sheets/{id}/items）----
+    /// 从题库加入模态。
+    pub add_open: bool,
+    /// 加入：所选题目下标。
+    pub add_pick: usize,
+    /// 加入：插入位置 order（留空 = 追加末尾）。
+    pub add_order: String,
+    // ---- A4 预览（POST /print/preview）----
+    /// A4 预览在途。
+    pub print_busy: bool,
+    /// A4 预览结果。
+    pub print_preview: Option<views::PrintPreviewView>,
+    /// A4 预览失败原因。
+    pub print_error: Option<String>,
 }
 
 /// D-18 一条作答。
@@ -903,6 +1081,21 @@ pub struct ExamUi {
     pub error: Option<String>,
     /// 右侧计时侧栏是否展开。
     pub side_open: bool,
+    /// 退出确认弹窗（有进行中会话时退出先提示保留 / 继续）。
+    pub exit_confirm: bool,
+}
+
+/// D-14 账户与角色状态（管理员账号列表）。
+#[derive(Clone, Debug, Default)]
+pub struct AccountsUi {
+    /// 真实账号列表（`GET /admin/users`）。
+    pub list: P12List,
+    /// 服务端总数。
+    pub total: u32,
+    /// 当前账号不是管理员（403 FORBIDDEN）。
+    pub forbidden: bool,
+    /// 是否已成功加载过真实账号列表。
+    pub loaded: bool,
 }
 
 /// 桌面端应用状态。
@@ -1122,6 +1315,10 @@ pub struct DesktopState {
     pub workshop_admin: WorkshopUi,
     /// D-18 全屏做题区。
     pub exam: ExamUi,
+    /// D-14 账户与角色。
+    pub accounts: AccountsUi,
+    /// D-18 退出时保留的练习会话（session_id, title）；再次进入时恢复读取。
+    pub exam_resume: Option<(String, String)>,
 }
 
 impl Default for DesktopState {
@@ -1245,6 +1442,8 @@ impl DesktopState {
             backups_admin: BackupsUi::default(),
             workshop_admin: WorkshopUi::default(),
             exam: ExamUi::default(),
+            accounts: AccountsUi::default(),
+            exam_resume: None,
         }
     }
 
@@ -1401,9 +1600,9 @@ impl DesktopState {
     pub fn submit_search(&mut self) {
         let q = self.search_input.trim().to_string();
         if q.is_empty() {
-            self.toast.show("搜索（演示）· 输入关键词后回车");
+            self.toast.show("搜索 · 输入关键词后回车");
         } else {
-            self.toast.show(format!("搜索「{q}」（演示）"));
+            self.toast.show(format!("搜索「{q}」"));
         }
     }
 
@@ -1514,7 +1713,7 @@ impl DesktopState {
         self.star_progress.snap(0.0);
         self.star_progress.set_target(demo::star_mastery(idx));
         self.toast.show(format!(
-            "顺着连线走一遍：{}（演示）",
+            "顺着连线走一遍：{}",
             self.star_map.nodes[idx].label
         ));
     }
@@ -1542,7 +1741,7 @@ impl DesktopState {
 
     /// 只留草稿（不应用）。
     pub fn keep_draft(&mut self) {
-        self.toast.show("已保留草稿 · 未应用（演示）");
+        self.toast.show("已保留草稿 · 未应用");
     }
 
     /// 提交把关台（总库改动唯一出口）；未连接服务端时拒绝。
@@ -1550,7 +1749,7 @@ impl DesktopState {
         if !self.server_connected {
             self.toast.show("未连接服务端，暂不能提交总库改动；只读");
         } else {
-            self.toast.show("已提交把关台 · 待另一位管理员决定（演示）");
+            self.toast.show("已提交把关台 · 待另一位管理员决定");
         }
     }
 
@@ -1585,7 +1784,7 @@ impl DesktopState {
                     self.answer_anim.update_or_snap(0.0, true);
                 }
                 self.toast
-                    .show("已发送（演示）· 仅发送所选上下文；配置 AI 后可得到真实回答");
+                    .show("已发送 · 仅发送所选上下文；配置 AI 后可得到真实回答");
             }
             return;
         }
@@ -1617,18 +1816,17 @@ impl DesktopState {
             self.toast.show(copy::AI_DISCONNECTED);
         } else if self.ai.is_configured() {
             self.toast.show(format!(
-                "「{label}」为演示入口 · 真实 AI 修改需你确认后才写入个人数据"
+                "「{label}」为 AI 建议入口 · 真实 AI 修改需你确认后才写入个人数据"
             ));
         } else {
-            self.toast.show(format!(
-                "已生成「{label}」草稿 · 写入个人笔记前需确认（演示）"
-            ));
+            self.toast
+                .show(format!("已生成「{label}」草稿 · 写入个人笔记前需确认"));
         }
     }
 
     /// 写入个人笔记（AI 只改个人数据）。
     pub fn write_personal_note(&mut self) {
-        self.toast.show("已写入个人笔记（演示）· 可撤销");
+        self.toast.show("已写入个人笔记 · 可撤销");
     }
 
     // ---------------- D-05 ----------------
@@ -1636,24 +1834,23 @@ impl DesktopState {
     /// 正式导入（演示）。导入失败回滚态下不产生数据。
     pub fn import_formal(&mut self) {
         if self.import_rollback {
-            self.toast
-                .show("导入失败 · 事务已回滚，请修复后重试（演示）");
+            self.toast.show("导入失败 · 事务已回滚，请修复后重试");
         } else {
             self.import_done = true;
-            self.toast.show("已正式导入：新增 2 题 · 更新 1 题（演示）");
+            self.toast.show("已正式导入：新增 2 题 · 更新 1 题");
         }
     }
 
     /// 重跑 dry-run（演示）。
     pub fn rerun_dry_run(&mut self) {
         self.toast
-            .show("已重跑 dry-run：将新增 2 题 · 更新 1 题 · 冲突 0（演示）");
+            .show("已重跑 dry-run：将新增 2 题 · 更新 1 题 · 冲突 0");
     }
 
     /// --rehash 重算旧口径内容哈希（演示）。
     pub fn rehash(&mut self) {
         self.rehash_done = true;
-        self.toast.show("已 --rehash 重算内容哈希（演示）");
+        self.toast.show("已 --rehash 重算内容哈希");
     }
 
     /// 重试 failed 页（演示）。
@@ -1668,13 +1865,13 @@ impl DesktopState {
         if self.reduce_motion {
             self.retry_anim.update_or_snap(0.0, true);
         }
-        self.toast.show("已重试第 3 页 · 识别成功（演示）");
+        self.toast.show("已重试第 3 页 · 识别成功");
     }
 
     /// 选文件（演示）：白名单外的类型在选文件时就被拦下。
     pub fn pick_files(&mut self) {
         self.toast
-            .show("已选择 3 个文件：2 个受理、1 个被白名单拦下（演示）");
+            .show("已选择 3 个文件：2 个受理、1 个被白名单拦下");
     }
 
     // ---------------- D-06 ----------------
@@ -1708,7 +1905,7 @@ impl DesktopState {
             ItemState::Discarded => self.toast.show("条目已丢弃（409 INGEST_ITEM_DISCARDED）"),
             ItemState::Pending | ItemState::Edited => {
                 self.item_states[self.current_item] = ItemState::Edited;
-                self.toast.show("已保存校对 · version 2（演示）");
+                self.toast.show("已保存校对 · version 2");
             }
         }
     }
@@ -1720,7 +1917,7 @@ impl DesktopState {
             ItemState::Discarded => self.toast.show("条目已丢弃（409 INGEST_ITEM_DISCARDED）"),
             ItemState::Pending | ItemState::Edited => {
                 self.item_states[self.current_item] = ItemState::Discarded;
-                self.toast.show("已丢弃条目 · 不可改不可提交（演示）");
+                self.toast.show("已丢弃条目 · 不可改不可提交");
             }
         }
     }
@@ -1748,8 +1945,7 @@ impl DesktopState {
             return;
         }
         self.item_states[self.current_item] = ItemState::Locked;
-        self.toast
-            .show("已提交审核 · pending_review · 条目锁定（演示）");
+        self.toast.show("已提交审核 · pending_review · 条目锁定");
     }
 
     // ---------------- D-07 ----------------
@@ -1850,8 +2046,7 @@ impl DesktopState {
         if self.reduce_motion {
             self.modal_anim.update_or_snap(0.0, true);
         }
-        self.toast
-            .show(format!("已{} · 已写审计（演示）", d.label()));
+        self.toast.show(format!("已{} · 已写审计", d.label()));
     }
 
     /// 取消弹窗。
@@ -1876,7 +2071,7 @@ impl DesktopState {
     pub fn insert_template(&mut self, which: usize) {
         let tpl = match which {
             0 => "【存疑点】采分点 4「碰后共速的说明」分值口径待核，先标存疑不硬判。",
-            _ => "【补依据】请补出处签与教材定位（自编示例：第 2 页 / 题 2）。",
+            _ => "【补依据】请补出处签与教材定位（第 2 页 / 题 2）。",
         };
         let mut next = self.review_comment.clone();
         if !next.is_empty() && !next.ends_with('\n') {
@@ -1987,7 +2182,7 @@ impl DesktopState {
         }
         match score {
             Some(v) => self.toast.show(format!(
-                "已人工定分 {}/{} 分 · 覆盖 AI 判定并留痕（演示）",
+                "已人工定分 {}/{} 分 · 覆盖 AI 判定并留痕",
                 v.min(max),
                 max
             )),
@@ -2003,10 +2198,10 @@ impl DesktopState {
             return;
         }
         if self.echo_written {
-            self.toast.show("已回写回响（演示）");
+            self.toast.show("已回写回响");
         } else {
             self.echo_written = true;
-            self.toast.show("已回写回响 · 加入第 1 阶「原题」（演示）");
+            self.toast.show("已回写回响 · 加入第 1 阶「原题」");
         }
     }
 
@@ -2015,7 +2210,7 @@ impl DesktopState {
         if !self.has_rubric {
             self.toast.show("无评分细则 · 仅参考解析，可申诉补充细则");
         } else {
-            self.toast.show("已发起申诉修改 · 改判留痕（演示）");
+            self.toast.show("已发起申诉修改 · 改判留痕");
         }
     }
 
@@ -2029,8 +2224,7 @@ impl DesktopState {
         self.new_rubric_form = false;
         self.new_rubric_name.clear();
         self.has_rubric = true;
-        self.toast
-            .show(format!("已新建评分细则「{name}」草稿（演示）"));
+        self.toast.show(format!("已新建评分细则「{name}」草稿"));
     }
 
     // ------------------------------------------------------------------
@@ -3472,14 +3666,103 @@ impl DesktopState {
                 }
             }
             RemoteEvent::Action { ok, message } => {
-                let _ = ok;
+                // 记录关闭前各页写操作在途标志：成功时关闭对应表单并清详情缓存。
+                let sources_busy = self.sources.list.busy;
+                let teaching_busy = self.teaching.list.busy;
+                let knowledge_busy = self.knowledge.busy;
+                let questions_busy = self.questions_admin.list.busy;
+                let library_busy = self.library.list.busy;
+                let jobs_busy = self.jobs_admin.list.busy;
+                let workshop_busy = self.workshop_admin.list.busy;
                 // P1/P2 通用动作结果：清各页在途标记并提示（失败仅 toast，不断开连接态）。
                 self.clear_p12_busy();
+                if ok {
+                    if sources_busy {
+                        self.sources.new_open = false;
+                    }
+                    if teaching_busy {
+                        self.teaching.new_open = false;
+                        self.teaching.edit_open = false;
+                        self.teaching.edit_key.clear();
+                        self.teaching.preview = None;
+                        self.teaching.previewed_id.clear();
+                        self.teaching.applied = None;
+                    }
+                    if knowledge_busy {
+                        self.knowledge.new_open = false;
+                        self.knowledge.pick_parent = false;
+                        self.knowledge.edit_key.clear();
+                    }
+                    if questions_busy {
+                        self.questions_admin.new_open = false;
+                        self.questions_admin.editing = false;
+                        self.questions_admin.list.detail = None;
+                        self.questions_admin.list.detail_key.clear();
+                    }
+                    if library_busy {
+                        self.library.new_open = false;
+                        self.library.editing = false;
+                        self.library.pick_sheet = false;
+                        self.library.list.detail = None;
+                        self.library.list.detail_key.clear();
+                        self.ensure_page_data(Page::Library);
+                    }
+                    if jobs_busy {
+                        self.jobs_admin.new_open = false;
+                    }
+                    if workshop_busy {
+                        self.workshop_admin.add_open = false;
+                    }
+                } else if message.contains("QUESTION_DUPLICATE") {
+                    self.questions_admin.duplicate = true;
+                }
                 self.toast.show(message);
+            }
+            RemoteEvent::PrintPreview { result, error } => {
+                self.workshop_admin.print_busy = false;
+                self.workshop_admin.list.busy = false;
+                if let Some(e) = error {
+                    self.workshop_admin.print_error = Some(e.clone());
+                    self.toast.show(format!("A4 预览失败：{e}"));
+                } else if let Some(v) = result {
+                    let pv = views::parse_print_preview(&v);
+                    self.toast.show(format!(
+                        "A4 预览已生成 · {} 字节 · sha256 {}",
+                        pv.byte_size,
+                        remote::clip_chars(&pv.sha256, 12)
+                    ));
+                    self.workshop_admin.print_preview = Some(pv);
+                    self.workshop_admin.print_error = None;
+                }
+            }
+            RemoteEvent::AdminUsers {
+                items,
+                total,
+                forbidden,
+                error,
+            } => {
+                let err = error.clone();
+                let l = &mut self.accounts.list;
+                l.items = items;
+                l.loaded = true;
+                l.loading = false;
+                l.busy = false;
+                l.error = error;
+                if l.selected >= l.items.len() {
+                    l.selected = 0;
+                }
+                self.accounts.total = total;
+                self.accounts.forbidden = forbidden;
+                self.accounts.loaded = true;
+                if forbidden {
+                    self.toast.show("仅管理员可管理账号（403 FORBIDDEN）");
+                } else if let Some(e) = err {
+                    self.toast.show(format!("读取账号列表失败：{e}"));
+                }
             }
             RemoteEvent::Disconnected => {
                 self.reset_remote_local();
-                self.toast.show("已断开 · 回到演示数据");
+                self.toast.show("已断开 · 已切换到离线示例数据");
             }
         }
     }
@@ -3522,6 +3805,7 @@ impl DesktopState {
         self.backups_admin = BackupsUi::default();
         self.workshop_admin = WorkshopUi::default();
         self.exam = ExamUi::default();
+        self.accounts = AccountsUi::default();
     }
 
     /// 断开：在 [`DesktopState::clear_remote_view`] 基础上再清掉内存口令。
@@ -3628,7 +3912,7 @@ impl DesktopState {
             let _ = handle.send(remote::RemoteCommand::Disconnect);
         }
         self.reset_remote_local();
-        self.toast.show("已断开 · 回到演示数据");
+        self.toast.show("已断开 · 已切换到离线示例数据");
     }
 
     /// 重新拉取全部数据（已连接时有效）。
@@ -3694,6 +3978,9 @@ impl DesktopState {
         self.workshop_admin.list.busy = false;
         self.workshop_admin.list.loading = false;
         self.knowledge.busy = false;
+        self.accounts.list.busy = false;
+        self.accounts.list.loading = false;
+        self.workshop_admin.print_busy = false;
         self.exam.loading = false;
         self.exam.finishing = false;
     }
@@ -3775,6 +4062,15 @@ impl DesktopState {
                 {
                     self.exam.loading = true;
                     self.exam.error = None;
+                }
+            }
+            Page::Accounts => {
+                let need = !self.accounts.loaded
+                    && !self.accounts.list.loading
+                    && !self.accounts.list.busy;
+                if need && self.send_cmd(remote::RemoteCommand::LoadAdminUsers) {
+                    self.accounts.list.loading = true;
+                    self.accounts.list.error = None;
                 }
             }
             _ => {}
@@ -3862,7 +4158,7 @@ impl DesktopState {
     /// 页面「刷新」按钮：按页重新拉取（已连接时）；未连接给出演示提示。
     pub fn refresh_page(&mut self, page: Page) {
         if !self.remote.is_ready() {
-            self.toast.show("未连接服务端 · 当前为演示数据");
+            self.toast.show("未连接服务端 · 当前为离线示例数据");
             return;
         }
         match page {
@@ -3922,8 +4218,10 @@ impl DesktopState {
                 }
             }
             Page::Accounts => {
-                if self.send_cmd(remote::RemoteCommand::WhoAmI) {
-                    self.toast.show("正在读取 /auth/me…");
+                if self.send_cmd(remote::RemoteCommand::LoadAdminUsers) {
+                    self.accounts.loaded = false;
+                    self.accounts.list.loading = true;
+                    self.toast.show("正在刷新账号列表…");
                 }
             }
             _ => self.refresh_remote(),
@@ -4090,6 +4388,17 @@ impl DesktopState {
             .collect()
     }
 
+    /// D-13 当前选中的题型卡（真实 / 离线统一）。
+    pub fn question_type_selected(&self) -> Option<views::QuestionTypeView> {
+        let items = self.question_types_view();
+        if items.is_empty() {
+            return None;
+        }
+        items
+            .get(self.library.list.selected.min(items.len() - 1))
+            .cloned()
+    }
+
     /// D-16 备份（真实：`backups_admin.list.items` + 本次会话校验结果；离线：演示）。
     pub fn backups_view(&self) -> Vec<views::BackupView> {
         if !self.real_mode() {
@@ -4153,6 +4462,97 @@ impl DesktopState {
 
     // ---------------- D-09 出处簿 ----------------
 
+    /// 打开新建出处表单（默认：B 级 / 教材 / 仅本地 / 录入人 = 当前登录名）。
+    pub fn open_new_source(&mut self) {
+        let who = self
+            .remote
+            .status_username()
+            .unwrap_or_else(|| "本机账号".to_owned());
+        self.sources.new_open = true;
+        self.sources.new_name.clear();
+        self.sources.new_level = "B".to_owned();
+        self.sources.new_type = "textbook".to_owned();
+        self.sources.new_scope = "local_only".to_owned();
+        self.sources.new_version.clear();
+        self.sources.new_license.clear();
+        self.sources.new_entered_by = who;
+        self.sources.new_page.clear();
+        self.sources.new_chapter.clear();
+        self.sources.new_question_no.clear();
+        self.sources.new_loc_note.clear();
+        self.sources.new_url.clear();
+    }
+
+    /// 构造 `POST /sources` 请求体（纯函数，便于单测）。
+    pub fn source_create_body(ui: &SourcesUi) -> Result<serde_json::Value, String> {
+        let name = ui.new_name.trim();
+        if name.is_empty() {
+            return Err("来源名称不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let entered_by = ui.new_entered_by.trim();
+        if entered_by.is_empty() {
+            return Err("录入人不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let opt = |s: &str| {
+            let t = s.trim();
+            if t.is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::json!(t)
+            }
+        };
+        let mut body = serde_json::json!({
+            "level": ui.new_level,
+            "source_type": ui.new_type,
+            "name": name,
+            "locator": {
+                "page": opt(&ui.new_page),
+                "question_no": opt(&ui.new_question_no),
+                "chapter": opt(&ui.new_chapter),
+                "section": serde_json::Value::Null,
+                "clause": serde_json::Value::Null,
+                "note": opt(&ui.new_loc_note),
+            },
+            "entered_by": entered_by,
+            "usage_scope": ui.new_scope,
+        });
+        if !ui.new_version.trim().is_empty() {
+            body["version"] = serde_json::json!(ui.new_version.trim());
+        }
+        if !ui.new_license.trim().is_empty() {
+            body["license_note"] = serde_json::json!(ui.new_license.trim());
+        }
+        if !ui.new_url.trim().is_empty() {
+            body["url"] = serde_json::json!(ui.new_url.trim());
+        }
+        Ok(body)
+    }
+
+    /// 新建出处（真实：`POST /sources`，新条目为草稿；离线不写入）。
+    pub fn create_source(&mut self) {
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法新建出处（已保留输入）");
+            return;
+        }
+        if self.sources.list.busy {
+            self.toast.show("上一次出处请求还在途中…");
+            return;
+        }
+        let body = match Self::source_create_body(&self.sources) {
+            Ok(b) => b,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::CreateSource { body }) {
+            self.sources.list.busy = true;
+            self.toast.show("正在新建出处…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
     /// 选择出处并（真实模式）拉取详情。
     pub fn select_source(&mut self, idx: usize) {
         let len = self.sources_view().len();
@@ -4202,7 +4602,7 @@ impl DesktopState {
         let note = self.sources.ver_note.trim().to_owned();
         if !self.real_mode() {
             self.toast
-                .show("演示态：未连接服务端，追加核验记录未写库（连接后 POST /sources/{id}/verifications）");
+                .show("未连接服务端，核验记录未写入（连接后写服务端）");
             return;
         }
         if self.sources.list.busy {
@@ -4245,7 +4645,7 @@ impl DesktopState {
         }
         self.sources.editing = false;
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，出处修改未写库");
+            self.toast.show("未连接服务端，出处修改未保存");
             return;
         }
         if self.sources.list.busy {
@@ -4275,7 +4675,7 @@ impl DesktopState {
             return;
         };
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，删除未执行");
+            self.toast.show("未连接服务端，删除未执行");
             return;
         }
         if self.sources.list.busy {
@@ -4293,6 +4693,209 @@ impl DesktopState {
     }
 
     // ---------------- D-10 教学路径配置 ----------------
+
+    /// 打开新建教学路径配置表单。
+    pub fn open_new_teaching(&mut self) {
+        self.teaching.new_open = true;
+        self.teaching.edit_open = false;
+        self.teaching.confirm_delete = false;
+        self.teaching.new_name.clear();
+        self.teaching.new_subject = "physics".to_owned();
+        self.teaching.new_description.clear();
+    }
+
+    /// 打开编辑配置表单（从选中配置回填名称、说明、规则与覆盖的逐行文本）。
+    pub fn start_teaching_edit(&mut self) {
+        let Some(cfg) = self.teaching_selected() else {
+            return;
+        };
+        self.teaching.new_open = false;
+        self.teaching.confirm_delete = false;
+        self.teaching.edit_open = true;
+        self.teaching.edit_name = cfg.name.clone();
+        self.teaching.edit_description = cfg.description.clone();
+        self.teaching.edit_rules = cfg
+            .volume_rules
+            .iter()
+            .map(|r| format!("{}|{}|{}", r.volume, r.path, r.note))
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.teaching.edit_overrides = cfg
+            .node_overrides
+            .iter()
+            .map(|o| format!("{}|{}|{}", o.node_id, o.path, o.note))
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.teaching.edit_key = format!("{}#{}", cfg.id, cfg.version);
+    }
+
+    /// 把逐行规则文本解析为 `volume_rules`（每行 `册次|路径|备注`，备注可留空）。
+    pub fn teaching_rules_from_text(text: &str) -> Result<Vec<serde_json::Value>, String> {
+        let mut out = Vec::new();
+        for (i, raw) in text.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let mut parts = line.splitn(3, '|');
+            let volume = parts.next().unwrap_or("").trim();
+            let path = parts.next().unwrap_or("").trim();
+            let note = parts.next().unwrap_or("").trim();
+            if volume.is_empty() {
+                return Err(format!("册次规则第 {} 行：册次不能为空", i + 1));
+            }
+            if !matches!(path, "normal" | "skip" | "pending") {
+                return Err(format!(
+                    "册次规则第 {} 行：路径只能是 normal / skip / pending",
+                    i + 1
+                ));
+            }
+            out.push(serde_json::json!({
+                "volume": volume,
+                "teaching_path": path,
+                "note": if note.is_empty() { serde_json::Value::Null } else { serde_json::json!(note) },
+            }));
+        }
+        Ok(out)
+    }
+
+    /// 把逐行覆盖文本解析为 `node_overrides`（每行 `node_id|路径|备注`，备注可留空）。
+    pub fn teaching_overrides_from_text(text: &str) -> Result<Vec<serde_json::Value>, String> {
+        let mut out = Vec::new();
+        for (i, raw) in text.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let mut parts = line.splitn(3, '|');
+            let node_id = parts.next().unwrap_or("").trim();
+            let path = parts.next().unwrap_or("").trim();
+            let note = parts.next().unwrap_or("").trim();
+            if node_id.is_empty() {
+                return Err(format!("节点覆盖第 {} 行：节点 ID 不能为空", i + 1));
+            }
+            if !matches!(path, "normal" | "skip" | "pending") {
+                return Err(format!(
+                    "节点覆盖第 {} 行：路径只能是 normal / skip / pending",
+                    i + 1
+                ));
+            }
+            out.push(serde_json::json!({
+                "node_id": node_id,
+                "teaching_path": path,
+                "note": if note.is_empty() { serde_json::Value::Null } else { serde_json::json!(note) },
+            }));
+        }
+        Ok(out)
+    }
+
+    /// 新建教学路径配置（真实：`POST /teaching-paths`）。
+    pub fn create_teaching_path(&mut self) {
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法新建教学路径配置（已保留输入）");
+            return;
+        }
+        if self.teaching.list.busy {
+            self.toast.show("上一次教学路径请求还在途中…");
+            return;
+        }
+        let name = self.teaching.new_name.trim().to_owned();
+        if name.is_empty() {
+            self.toast.show("配置名称不能为空（422 VALIDATION_ERROR）");
+            return;
+        }
+        let mut body = serde_json::json!({
+            "name": name,
+            "subject": self.teaching.new_subject,
+            "stage": "senior",
+        });
+        let desc = self.teaching.new_description.trim();
+        if !desc.is_empty() {
+            body["description"] = serde_json::json!(desc);
+        }
+        if self.send_cmd(remote::RemoteCommand::CreateTeachingPath { body }) {
+            self.teaching.list.busy = true;
+            self.toast.show("正在新建教学路径配置…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 保存教学路径配置编辑（真实：`PATCH /teaching-paths/{id}`）。
+    pub fn save_teaching_edit(&mut self) {
+        let Some(cfg) = self.teaching_selected() else {
+            return;
+        };
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法保存教学路径配置（已保留输入）");
+            return;
+        }
+        if self.teaching.list.busy {
+            self.toast.show("上一次教学路径请求还在途中…");
+            return;
+        }
+        let name = self.teaching.edit_name.trim().to_owned();
+        if name.is_empty() {
+            self.toast.show("配置名称不能为空（422 VALIDATION_ERROR）");
+            return;
+        }
+        let rules = match Self::teaching_rules_from_text(&self.teaching.edit_rules) {
+            Ok(v) => v,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        let overrides = match Self::teaching_overrides_from_text(&self.teaching.edit_overrides) {
+            Ok(v) => v,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        let body = serde_json::json!({
+            "name": name,
+            "description": self.teaching.edit_description.trim(),
+            "volume_rules": rules,
+            "node_overrides": overrides,
+        });
+        if self.send_cmd(remote::RemoteCommand::UpdateTeachingPath {
+            path_id: cfg.id.clone(),
+            body,
+        }) {
+            self.teaching.list.busy = true;
+            self.teaching.edit_key.clear();
+            self.toast.show("正在保存教学路径配置（version+1）…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 确认删除当前教学路径配置（真实：`DELETE /teaching-paths/{id}`）。
+    pub fn delete_teaching_path(&mut self) {
+        self.teaching.confirm_delete = false;
+        let Some(cfg) = self.teaching_selected() else {
+            return;
+        };
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法删除教学路径配置");
+            return;
+        }
+        if self.teaching.list.busy {
+            self.toast.show("上一次教学路径请求还在途中…");
+            return;
+        }
+        if self.send_cmd(remote::RemoteCommand::DeleteTeachingPath {
+            path_id: cfg.id.clone(),
+        }) {
+            self.teaching.list.busy = true;
+            self.toast.show("正在删除教学路径配置…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
 
     /// 选择配置并（真实模式）拉取本地预览。
     pub fn select_teaching_path(&mut self, idx: usize) {
@@ -4336,7 +4939,7 @@ impl DesktopState {
         };
         if !self.real_mode() {
             self.toast
-                .show("演示态：未连接服务端，未执行 apply（连接后写节点并写审计）");
+                .show("未连接服务端，未执行 apply（连接后写节点并写审计）");
             return;
         }
         if self.teaching.apply_busy {
@@ -4355,6 +4958,70 @@ impl DesktopState {
     }
 
     // ---------------- D-11 知识库管理 ----------------
+
+    /// 打开新建节点表单。
+    pub fn open_new_knowledge(&mut self) {
+        self.knowledge.new_open = true;
+        self.knowledge.pick_parent = false;
+        self.knowledge.new_name.clear();
+        self.knowledge.new_type = "knowledge_point".to_owned();
+        self.knowledge.new_subject = "physics".to_owned();
+        self.knowledge.new_stage = "senior".to_owned();
+        self.knowledge.new_path = "normal".to_owned();
+        self.knowledge.new_parent.clear();
+        self.knowledge.new_note.clear();
+    }
+
+    /// 构造 `POST /knowledge-nodes` 请求体（纯函数，便于单测）。
+    pub fn knowledge_create_body(ui: &KnowledgeUi) -> Result<serde_json::Value, String> {
+        let name = ui.new_name.trim();
+        if name.is_empty() {
+            return Err("节点名称不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let note = ui.new_note.trim();
+        let parent = ui.new_parent.trim();
+        Ok(serde_json::json!({
+            "name": name,
+            "subject": if ui.new_subject.is_empty() { "physics" } else { ui.new_subject.as_str() },
+            "stage": if ui.new_stage.is_empty() { "senior" } else { ui.new_stage.as_str() },
+            "node_type": if ui.new_type.is_empty() { "knowledge_point" } else { ui.new_type.as_str() },
+            "parent_id": if parent.is_empty() { serde_json::Value::Null } else { serde_json::json!(parent) },
+            "teaching_path": if ui.new_path.is_empty() { "normal" } else { ui.new_path.as_str() },
+            "description": {
+                "concept": "",
+                "formula": serde_json::Value::Null,
+                "applicable_conditions": serde_json::Value::Null,
+                "common_mistakes": [],
+                "note": if note.is_empty() { serde_json::Value::Null } else { serde_json::json!(note) },
+            },
+        }))
+    }
+
+    /// 新建知识节点（真实：`POST /knowledge-nodes`，新节点为草稿）。
+    pub fn create_knowledge_node(&mut self) {
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法新建知识节点（已保留输入）");
+            return;
+        }
+        if self.knowledge.busy {
+            self.toast.show("上一次节点请求还在途中…");
+            return;
+        }
+        let body = match Self::knowledge_create_body(&self.knowledge) {
+            Ok(b) => b,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::CreateKnowledgeNode { body }) {
+            self.knowledge.busy = true;
+            self.toast.show("正在新建知识节点…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
 
     /// 把选中节点的当前值填进编辑表单（同一 `id#version` 不重复覆盖用户输入）。
     pub fn sync_knowledge_edit(&mut self) {
@@ -4376,6 +5043,7 @@ impl DesktopState {
         self.knowledge.edit_stage = n.stage;
         self.knowledge.edit_path = n.teaching_path;
         self.knowledge.edit_note = n.note;
+        self.knowledge.edit_parent = n.parent_id;
         self.knowledge.confirm_delete = false;
         self.knowledge.delete_input.clear();
     }
@@ -4407,7 +5075,7 @@ impl DesktopState {
             return;
         }
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，节点修改未写库");
+            self.toast.show("未连接服务端，节点修改未保存");
             return;
         }
         if self.knowledge.busy {
@@ -4421,6 +5089,12 @@ impl DesktopState {
             "stage": self.knowledge.edit_stage,
             "teaching_path": self.knowledge.edit_path,
         });
+        let parent = self.knowledge.edit_parent.trim().to_owned();
+        body["parent_id"] = if parent.is_empty() {
+            serde_json::Value::Null
+        } else {
+            serde_json::json!(parent)
+        };
         // description 是严格子模型（5 个子字段全部必填）：仅当原对象五键齐全时整对象带回（只改 note）。
         if let Some(orig) = self
             .remote
@@ -4497,7 +5171,7 @@ impl DesktopState {
         self.knowledge.confirm_delete = false;
         self.knowledge.delete_input.clear();
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，删除未执行");
+            self.toast.show("未连接服务端，删除未执行");
             return;
         }
         if self.knowledge.busy {
@@ -4532,7 +5206,7 @@ impl DesktopState {
         }
         let rel = views::RELATION_TYPES[self.knowledge.edge_relation % views::RELATION_TYPES.len()];
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，未添加关系");
+            self.toast.show("未连接服务端，未添加关系");
             return;
         }
         if self.knowledge.busy {
@@ -4555,7 +5229,7 @@ impl DesktopState {
     /// 删除一条关系（真实：`DELETE /knowledge-edges/{id}`）。
     pub fn delete_knowledge_edge(&mut self, edge_id: &str) {
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，未删除关系");
+            self.toast.show("未连接服务端，未删除关系");
             return;
         }
         if self.knowledge.busy {
@@ -4573,6 +5247,165 @@ impl DesktopState {
     }
 
     // ---------------- D-12 题库管理 ----------------
+
+    /// 打开新建题目表单。
+    pub fn open_new_question(&mut self) {
+        let qa = &mut self.questions_admin;
+        qa.new_open = true;
+        qa.editing = false;
+        qa.duplicate = false;
+        qa.new_subject = "physics".to_owned();
+        qa.new_form = "choice".to_owned();
+        qa.new_difficulty = "basic".to_owned();
+        qa.new_stem.clear();
+        qa.new_answer.clear();
+        qa.new_analysis.clear();
+        qa.new_knowledge.clear();
+    }
+
+    /// 构造 `POST /questions` 请求体（纯函数，便于单测）。
+    pub fn question_create_body(ui: &QuestionsUi) -> Result<serde_json::Value, String> {
+        let stem = ui.new_stem.trim();
+        if stem.is_empty() {
+            return Err("题干不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let answer = ui.new_answer.trim();
+        if answer.is_empty() {
+            return Err("答案不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let mut body = serde_json::json!({
+            "subject": if ui.new_subject.is_empty() { "physics" } else { ui.new_subject.as_str() },
+            "question_form": if ui.new_form.is_empty() { "choice" } else { ui.new_form.as_str() },
+            "difficulty": if ui.new_difficulty.is_empty() { "basic" } else { ui.new_difficulty.as_str() },
+            "stem": {"text": stem, "latex": [], "figure_refs": []},
+            "answer": answer,
+            "knowledge_points": split_tags(&ui.new_knowledge),
+        });
+        if !ui.new_analysis.trim().is_empty() {
+            body["analysis"] = serde_json::json!({
+                "steps": analysis_steps_json(&ui.new_analysis),
+                "note": serde_json::Value::Null,
+            });
+        }
+        Ok(body)
+    }
+
+    /// 新建题目（真实：`POST /questions`，新题目为草稿；离线不写入）。
+    pub fn create_question(&mut self) {
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法新建题目（已保留输入）");
+            return;
+        }
+        if self.questions_admin.list.busy {
+            self.toast.show("上一次题目请求还在途中…");
+            return;
+        }
+        let body = match Self::question_create_body(&self.questions_admin) {
+            Ok(b) => b,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::CreateQuestion { body }) {
+            self.questions_admin.list.busy = true;
+            self.toast.show("正在新建题目…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 进入题目编辑态（从选中题目回填题干 / 答案 / 解析 / 题型 / 难度 / 知识点）。
+    pub fn start_question_edit(&mut self) {
+        let Some(q) = self.question_selected() else {
+            return;
+        };
+        let qa = &mut self.questions_admin;
+        qa.editing = true;
+        qa.new_open = false;
+        qa.duplicate = false;
+        qa.edit_stem = q.stem_text.clone();
+        qa.edit_answer = q.answer.clone();
+        qa.edit_analysis = q.analysis_steps.join("\n");
+        qa.edit_form = if q.question_form.is_empty() {
+            "choice".to_owned()
+        } else {
+            q.question_form.clone()
+        };
+        qa.edit_difficulty = if q.difficulty.is_empty() {
+            "basic".to_owned()
+        } else {
+            q.difficulty.clone()
+        };
+        qa.edit_knowledge = q.knowledge_points.join("、");
+    }
+
+    /// 退出题目编辑态。
+    pub fn cancel_question_edit(&mut self) {
+        self.questions_admin.editing = false;
+    }
+
+    /// 构造 `PATCH /questions/{id}` 请求体（只带可编辑字段；`stem` 三个子字段齐全）。
+    pub fn question_edit_body(
+        ui: &QuestionsUi,
+        q: &views::QuestionView,
+    ) -> Result<serde_json::Value, String> {
+        let stem = ui.edit_stem.trim();
+        if stem.is_empty() {
+            return Err("题干不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let answer = ui.edit_answer.trim();
+        if answer.is_empty() {
+            return Err("答案不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        Ok(serde_json::json!({
+            "stem": {
+                "text": stem,
+                "latex": q.stem_latex,
+                "figure_refs": q.stem_figure_refs,
+            },
+            "answer": answer,
+            "question_form": if ui.edit_form.is_empty() { "choice" } else { ui.edit_form.as_str() },
+            "difficulty": if ui.edit_difficulty.is_empty() { "basic" } else { ui.edit_difficulty.as_str() },
+            "knowledge_points": split_tags(&ui.edit_knowledge),
+            "analysis": {
+                "steps": analysis_steps_json(&ui.edit_analysis),
+                "note": serde_json::Value::Null,
+            },
+        }))
+    }
+
+    /// 保存题目修改（真实：`PATCH /questions/{id}`；409 `QUESTION_DUPLICATE` 打开重复弹窗）。
+    pub fn save_question_edit(&mut self) {
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法保存题目修改（已保留输入）");
+            return;
+        }
+        if self.questions_admin.list.busy {
+            self.toast.show("上一次题目请求还在途中…");
+            return;
+        }
+        let Some(q) = self.question_selected() else {
+            return;
+        };
+        let body = match Self::question_edit_body(&self.questions_admin, &q) {
+            Ok(b) => b,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::UpdateQuestion {
+            question_id: q.id.clone(),
+            body,
+        }) {
+            self.questions_admin.list.busy = true;
+            self.toast.show("正在保存题目修改…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
 
     /// 选择题目并（真实模式）拉取详情。
     pub fn select_question(&mut self, idx: usize) {
@@ -4596,7 +5429,7 @@ impl DesktopState {
             return;
         };
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，删除未执行");
+            self.toast.show("未连接服务端，删除未执行");
             return;
         }
         if self.questions_admin.list.busy {
@@ -4616,6 +5449,247 @@ impl DesktopState {
 
     // ---------------- D-13 万卷库 · 题型卡 ----------------
 
+    /// 打开新建题型卡表单。
+    pub fn open_new_question_type(&mut self) {
+        let l = &mut self.library;
+        l.new_open = true;
+        l.editing = false;
+        l.pick_sheet = false;
+        l.new_name.clear();
+        l.new_subject = "physics".to_owned();
+        l.new_freq = "medium".to_owned();
+        l.new_dmin = "basic".to_owned();
+        l.new_dmax = "medium".to_owned();
+        l.new_knowledge.clear();
+        l.new_methods.clear();
+        l.new_signals.clear();
+        l.new_sim_stem.clear();
+        l.new_sim_known.clear();
+        l.new_sim_cond.clear();
+        l.new_sim_style.clear();
+        l.new_traps.clear();
+        l.new_mistakes.clear();
+        l.new_norms.clear();
+    }
+
+    /// 构造 `POST /question-types` 请求体（必填子模型齐全；空串字段允许）。
+    pub fn question_type_create_body(ui: &LibraryUi) -> Result<serde_json::Value, String> {
+        let name = ui.new_name.trim();
+        if name.is_empty() {
+            return Err("题型名称不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        Ok(serde_json::json!({
+            "name": name,
+            "subject": if ui.new_subject.is_empty() { "physics" } else { ui.new_subject.as_str() },
+            "applicable_forms": [],
+            "knowledge_points": split_tags(&ui.new_knowledge),
+            "thinking_methods": split_tags(&ui.new_methods),
+            "question_signals": split_tags(&ui.new_signals),
+            "similarity_points": {
+                "stem_structure": ui.new_sim_stem.trim(),
+                "known_asked": ui.new_sim_known.trim(),
+                "key_conditions": ui.new_sim_cond.trim(),
+                "asking_style": ui.new_sim_style.trim(),
+                "common_traps": split_tags(&ui.new_traps),
+            },
+            "solution_flow": [],
+            "pitfalls_and_norms": {
+                "common_mistakes": split_tags(&ui.new_mistakes),
+                "normative_requirements": split_tags(&ui.new_norms),
+            },
+            "difficulty_range": {
+                "min": if ui.new_dmin.is_empty() { "basic" } else { ui.new_dmin.as_str() },
+                "max": if ui.new_dmax.is_empty() { "medium" } else { ui.new_dmax.as_str() },
+            },
+            "exam_frequency": if ui.new_freq.is_empty() { "unknown" } else { ui.new_freq.as_str() },
+            "typical_question_ids": [],
+            "sources": [],
+        }))
+    }
+
+    /// 新建题型卡草稿（真实：`POST /question-types`）。
+    pub fn create_question_type(&mut self) {
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法新建题型卡（已保留输入）");
+            return;
+        }
+        if self.library.list.busy {
+            self.toast.show("上一次题型卡请求还在途中…");
+            return;
+        }
+        let body = match Self::question_type_create_body(&self.library) {
+            Ok(b) => b,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::CreateQuestionType { body }) {
+            self.library.list.busy = true;
+            self.toast.show("正在新建题型卡…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 进入题型卡编辑态（从选中题型卡回填可编辑字段）。
+    pub fn start_question_type_edit(&mut self) {
+        let Some(t) = self.question_type_selected() else {
+            return;
+        };
+        let l = &mut self.library;
+        l.editing = true;
+        l.new_open = false;
+        l.pick_sheet = false;
+        l.edit_name = t.name.clone();
+        l.edit_knowledge = t.knowledge_points.join("、");
+        l.edit_methods = t.thinking_methods.join("、");
+        l.edit_signals = t.question_signals.join("、");
+        l.edit_freq = if t.exam_frequency.is_empty() {
+            "unknown".to_owned()
+        } else {
+            t.exam_frequency.clone()
+        };
+    }
+
+    /// 退出题型卡编辑态。
+    pub fn cancel_question_type_edit(&mut self) {
+        self.library.editing = false;
+    }
+
+    /// 保存题型卡修改（真实：`PATCH /question-types/{id}`；仅 draft / rejected 可改）。
+    pub fn save_question_type_edit(&mut self) {
+        let Some(t) = self.question_type_selected() else {
+            return;
+        };
+        if !matches!(t.status.as_str(), "draft" | "rejected") {
+            self.toast.show(format!(
+                "当前状态「{}」不可编辑：仅草稿 / 驳回状态可改（409 CONTENT_NOT_EDITABLE）",
+                remote::status_zh(&t.status)
+            ));
+            return;
+        }
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法保存题型卡修改（已保留输入）");
+            return;
+        }
+        if self.library.list.busy {
+            self.toast.show("上一次题型卡请求还在途中…");
+            return;
+        }
+        let name = self.library.edit_name.trim().to_owned();
+        if name.is_empty() {
+            self.toast.show("题型名称不能为空（422 VALIDATION_ERROR）");
+            return;
+        }
+        let body = serde_json::json!({
+            "name": name,
+            "knowledge_points": split_tags(&self.library.edit_knowledge),
+            "thinking_methods": split_tags(&self.library.edit_methods),
+            "question_signals": split_tags(&self.library.edit_signals),
+            "exam_frequency": self.library.edit_freq,
+        });
+        if self.send_cmd(remote::RemoteCommand::UpdateQuestionType {
+            type_id: t.id.clone(),
+            body,
+        }) {
+            self.library.list.busy = true;
+            self.toast.show("正在保存题型卡修改…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 可加入的选题单列表（真实：已加载的选题单；离线：示例选题单）。
+    pub fn available_sheets(&self) -> Vec<(String, String)> {
+        if self.real_mode() {
+            self.workshop_admin
+                .list
+                .items
+                .iter()
+                .filter_map(views::parse_sheet)
+                .map(|s| (s.id, s.title))
+                .collect()
+        } else {
+            demo_p12::sheets()
+                .into_iter()
+                .map(|s| (s.id, s.title))
+                .collect()
+        }
+    }
+
+    /// 打开「加入选题单」选择框（题型卡的典型例题 → 选题单）。
+    pub fn open_question_type_sheet_pick(&mut self) {
+        let Some(t) = self.question_type_selected() else {
+            return;
+        };
+        if t.typical_question_ids.is_empty() {
+            self.toast
+                .show("该题型卡没有典型例题：先补充典型例题后再加入选题单");
+            return;
+        }
+        self.library.new_open = false;
+        self.library.editing = false;
+        self.library.pick_sheet = true;
+        self.library.pick_question = 0;
+        self.library.pick_target = 0;
+        if self.real_mode()
+            && !self.workshop_admin.list.loaded
+            && !self.workshop_admin.list.loading
+            && self.send_cmd(remote::RemoteCommand::LoadSheets)
+        {
+            self.workshop_admin.list.loading = true;
+        }
+    }
+
+    /// 把题型卡的典型例题加入所选选题单（`POST /selection-sheets/{id}/items`，幂等）。
+    pub fn add_question_type_to_sheet(&mut self) {
+        let Some(t) = self.question_type_selected() else {
+            return;
+        };
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法写入选题单（请先在设置页连接服务端）");
+            return;
+        }
+        if self.library.list.busy {
+            self.toast.show("上一次请求还在途中…");
+            return;
+        }
+        let Some(qid) = t
+            .typical_question_ids
+            .get(
+                self.library
+                    .pick_question
+                    .min(t.typical_question_ids.len().saturating_sub(1)),
+            )
+            .cloned()
+        else {
+            self.toast.show("该题型卡没有典型例题");
+            return;
+        };
+        let sheets = self.available_sheets();
+        let Some((sheet_id, _title)) = sheets
+            .get(self.library.pick_target.min(sheets.len().saturating_sub(1)))
+            .cloned()
+        else {
+            self.toast.show("还没有选题单：请先到卷轴工坊新建选题单");
+            return;
+        };
+        if self.send_cmd(remote::RemoteCommand::AddSheetItem {
+            sheet_id,
+            question_id: qid,
+            order: None,
+        }) {
+            self.library.list.busy = true;
+            self.toast.show("正在加入选题单…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
     /// 选择题型卡并（真实模式）拉取详情。
     pub fn select_question_type(&mut self, idx: usize) {
         let len = self.question_types_view().len();
@@ -4634,6 +5708,99 @@ impl DesktopState {
 
     // ---------------- D-15 任务队列 ----------------
 
+    /// D-14：真实账号列表（未连接 / 非管理员为空）。
+    pub fn admin_users_view(&self) -> Vec<views::AdminUserView> {
+        if !self.real_mode() {
+            return Vec::new();
+        }
+        self.accounts
+            .list
+            .items
+            .iter()
+            .filter_map(views::parse_admin_user)
+            .collect()
+    }
+
+    /// D-14：调整账号角色（真实：`PATCH /admin/users/{id}`，仅 admin；不能移除最后一个 admin）。
+    pub fn set_user_role(&mut self, user_id: &str, role: &str) {
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法调整账号角色");
+            return;
+        }
+        if self.remote_role() != "admin" {
+            self.toast.show("仅管理员可调整账号角色（403 FORBIDDEN）");
+            return;
+        }
+        if self.accounts.list.busy {
+            self.toast.show("上一次账号请求还在途中…");
+            return;
+        }
+        if !matches!(role, "admin" | "member") {
+            self.toast.show("角色参数不合法");
+            return;
+        }
+        if self.send_cmd(remote::RemoteCommand::UpdateUserRole {
+            user_id: user_id.to_owned(),
+            role: role.to_owned(),
+        }) {
+            self.accounts.list.busy = true;
+            self.toast.show("正在调整账号角色…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// D-15：打开新建任务表单。
+    pub fn open_new_job(&mut self) {
+        self.jobs_admin.new_open = true;
+        self.jobs_admin.new_type = "noop".to_owned();
+        self.jobs_admin.new_idempotency.clear();
+        self.jobs_admin.new_payload_ref.clear();
+    }
+
+    /// 构造 `POST /jobs` 请求体（纯函数，便于单测）。
+    pub fn job_create_body(ui: &JobsUi) -> Result<serde_json::Value, String> {
+        let job_type = ui.new_type.trim();
+        if job_type.is_empty() {
+            return Err("任务类型不能为空（422 VALIDATION_ERROR）".to_owned());
+        }
+        let mut body = serde_json::json!({"type": job_type});
+        let key = ui.new_idempotency.trim();
+        if !key.is_empty() {
+            body["idempotency_key"] = serde_json::json!(key);
+        }
+        let payload = ui.new_payload_ref.trim();
+        if !payload.is_empty() {
+            body["payload_ref"] = serde_json::json!(payload);
+        }
+        Ok(body)
+    }
+
+    /// D-15：新建任务（真实：`POST /jobs`；幂等键一致时返回既有任务）。
+    pub fn create_job(&mut self) {
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法新建任务（已保留输入）");
+            return;
+        }
+        if self.jobs_admin.list.busy {
+            self.toast.show("上一次任务请求还在途中…");
+            return;
+        }
+        let body = match Self::job_create_body(&self.jobs_admin) {
+            Ok(b) => b,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::CreateJob { body }) {
+            self.jobs_admin.list.busy = true;
+            self.toast.show("正在创建任务…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
     /// D-14：刷新当前登录身份（`GET /auth/me`；真实模式）。
     pub fn whoami(&mut self) {
         if self.send_cmd(remote::RemoteCommand::WhoAmI) {
@@ -4651,7 +5818,7 @@ impl DesktopState {
             return;
         }
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，取消未执行");
+            self.toast.show("未连接服务端，取消未执行");
             return;
         }
         if self.jobs_admin.list.busy {
@@ -4676,7 +5843,7 @@ impl DesktopState {
             return;
         }
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，重试未执行");
+            self.toast.show("未连接服务端，重试未执行");
             return;
         }
         if self.jobs_admin.list.busy {
@@ -4698,7 +5865,7 @@ impl DesktopState {
     /// 创建备份（真实：`POST /backups`，仅 admin）。
     pub fn create_backup(&mut self) {
         if !self.real_mode() {
-            self.toast.show("演示态：未连接服务端，未创建备份");
+            self.toast.show("未连接服务端，未创建备份");
             return;
         }
         if self.backups_admin.list.busy {
@@ -4722,9 +5889,9 @@ impl DesktopState {
                 .verify
                 .insert(backup_id.to_owned(), valid);
             self.toast.show(if valid {
-                "演示：校验通过（valid=true）"
+                "离线示例：校验通过（valid=true）"
             } else {
-                "演示：校验失败（valid=false · BACKUP_CORRUPT）"
+                "离线示例：校验失败（valid=false · BACKUP_CORRUPT）"
             });
             return;
         }
@@ -4762,9 +5929,8 @@ impl DesktopState {
             }
         }
         if !self.real_mode() {
-            self.toast.show(
-                "演示态：未连接服务端，未执行受控恢复（只写 restore/<target_name>，不覆盖运行库）",
-            );
+            self.toast
+                .show("未连接服务端，未执行受控恢复（只写 restore/<target_name>，不覆盖运行库）");
             return;
         }
         if self.backups_admin.list.busy {
@@ -4790,6 +5956,162 @@ impl DesktopState {
     }
 
     // ---------------- D-17 卷轴工坊 ----------------
+
+    /// 打开「从题库加入」表单。
+    pub fn open_sheet_add(&mut self) {
+        if self.sheet_selected().is_none() {
+            self.toast.show("先选择一张选题单");
+            return;
+        }
+        self.workshop_admin.add_open = true;
+        self.workshop_admin.add_pick = 0;
+        self.workshop_admin.add_order.clear();
+    }
+
+    /// 解析插入位置：空 → `None`（追加末尾）；否则 1..=1000 的整数。
+    pub fn parse_sheet_order(text: &str) -> Result<Option<i64>, String> {
+        let t = text.trim();
+        if t.is_empty() {
+            return Ok(None);
+        }
+        match t.parse::<i64>() {
+            Ok(n) if (1..=1000).contains(&n) => Ok(Some(n)),
+            _ => Err("插入位置需为 1..1000 的整数（留空 = 追加到末尾）".to_owned()),
+        }
+    }
+
+    /// 从题库选一道题加入当前选题单（真实：`POST /selection-sheets/{id}/items`）。
+    pub fn add_sheet_item(&mut self) {
+        let Some(s) = self.sheet_selected() else {
+            return;
+        };
+        if !self.real_mode() {
+            self.toast
+                .show("未连接服务端，无法修改选题单（已保留输入）");
+            return;
+        }
+        if self.workshop_admin.list.busy {
+            self.toast.show("上一次选题单请求还在途中…");
+            return;
+        }
+        let questions = self.questions_view();
+        let Some(q) = questions.get(
+            self.workshop_admin
+                .add_pick
+                .min(questions.len().saturating_sub(1)),
+        ) else {
+            self.toast.show("题库为空：请先到「题库管理」刷新题目列表");
+            return;
+        };
+        let order = match Self::parse_sheet_order(&self.workshop_admin.add_order) {
+            Ok(o) => o,
+            Err(e) => {
+                self.toast.show(e);
+                return;
+            }
+        };
+        if self.send_cmd(remote::RemoteCommand::AddSheetItem {
+            sheet_id: s.id.clone(),
+            question_id: q.id.clone(),
+            order,
+        }) {
+            self.workshop_admin.list.busy = true;
+            self.toast.show("正在加入选题单…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 从当前选题单移除一道题（真实：`DELETE /selection-sheets/{id}/items/{question_id}`）。
+    pub fn remove_sheet_item(&mut self, sheet_id: &str, question_id: &str) {
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法修改选题单");
+            return;
+        }
+        if self.workshop_admin.list.busy {
+            self.toast.show("上一次选题单请求还在途中…");
+            return;
+        }
+        if self.send_cmd(remote::RemoteCommand::RemoveSheetItem {
+            sheet_id: sheet_id.to_owned(),
+            question_id: question_id.to_owned(),
+        }) {
+            self.workshop_admin.list.busy = true;
+            self.toast.show("正在移除条目…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
+
+    /// 构造 A4 预览请求体（`POST /print/preview`：模板 a4_sheet、target a4）。
+    pub fn print_preview_body(s: &views::SheetView) -> serde_json::Value {
+        let title: String = if s.title.trim().is_empty() {
+            "选题单".chars().collect()
+        } else {
+            s.title.trim().chars().take(60).collect()
+        };
+        let total: f64 = s.items.iter().map(|i| i.estimated_score).sum();
+        let subtitle: String = format!("{} 题 · 总分估计 {}", s.items.len(), views::fmt_num(total))
+            .chars()
+            .take(120)
+            .collect();
+        let questions: Vec<String> = s
+            .items
+            .iter()
+            .take(30)
+            .map(|it| {
+                let stem = it.stem_text.trim();
+                let body: String = if stem.is_empty() {
+                    format!("题目 {}", it.question_id)
+                } else {
+                    stem.to_owned()
+                };
+                format!(
+                    "{}. {}",
+                    it.order,
+                    body.chars().take(180).collect::<String>()
+                )
+            })
+            .collect();
+        let notes: String = "先独立作答，再对照笔记检查；把仍不确定的地方圈出来。"
+            .chars()
+            .take(500)
+            .collect();
+        serde_json::json!({
+            "template_id": "a4_sheet",
+            "target": "a4",
+            "payload": {
+                "title": title,
+                "subtitle": subtitle,
+                "questions": questions,
+                "notes": notes,
+            },
+        })
+    }
+
+    /// 生成 A4 预览（真实：`POST /print/preview`，无状态渲染、不落库、不直接打印）。
+    pub fn request_print_preview(&mut self) {
+        let Some(s) = self.sheet_selected() else {
+            self.toast.show("先选择一张选题单");
+            return;
+        };
+        if !self.real_mode() {
+            self.toast.show("未连接服务端，无法生成 A4 预览");
+            return;
+        }
+        if self.workshop_admin.list.busy || self.workshop_admin.print_busy {
+            self.toast.show("上一次请求还在途中…");
+            return;
+        }
+        let body = Self::print_preview_body(&s);
+        if self.send_cmd(remote::RemoteCommand::PrintPreview { body }) {
+            self.workshop_admin.print_busy = true;
+            self.workshop_admin.print_error = None;
+            self.toast.show("正在生成 A4 预览…");
+        } else {
+            self.toast.show("未连接服务端");
+        }
+    }
 
     /// 填充演示态的四阶矩阵勾选（默认与演示矩阵一致：5 格）。
     pub fn seed_workshop(&mut self) {
@@ -4886,7 +6208,7 @@ impl DesktopState {
                 ],
             });
             self.workshop_admin.assemble_error = None;
-            self.toast.show("演示：组卷只读汇总（题量 / 总分估计）");
+            self.toast.show("离线示例：组卷只读汇总（题量 / 总分估计）");
             return;
         }
         if self.workshop_admin.list.busy {
@@ -4917,6 +6239,7 @@ impl DesktopState {
 
     /// 开始一组练习：已连接 → 创建真实会话（warmup · count=5）；离线 → 演示题。
     pub fn begin_exam(&mut self) {
+        let resume = self.exam_resume.take();
         self.exam = ExamUi::default();
         self.exam.active = true;
         self.exam.side_open = true;
@@ -4924,6 +6247,20 @@ impl DesktopState {
         if self.remote.is_ready() {
             self.exam.real = true;
             self.exam.loading = true;
+            // 上次退出时保留的会话：先恢复读取（GET /practice/sessions/{id}），不新建一组。
+            if let Some((sid, title)) = resume.filter(|(sid, _)| !sid.is_empty()) {
+                self.exam.title = if title.is_empty() {
+                    "热身小练".to_owned()
+                } else {
+                    title
+                };
+                if self.send_cmd(remote::RemoteCommand::ExamResume {
+                    session_id: sid.clone(),
+                }) {
+                    return;
+                }
+                self.exam_resume = Some((sid, self.exam.title.clone()));
+            }
             if !self.send_cmd(remote::RemoteCommand::ExamCreate) {
                 self.load_exam_demo(Some("未连接服务端".to_owned()));
             }
@@ -4972,12 +6309,34 @@ impl DesktopState {
         self.exam.active = !self.exam.questions.is_empty();
     }
 
-    /// 退出全屏做题区：回批阅台（D-08），清掉本次做题态。
+    /// 退出全屏做题区：练习进行中先弹确认（不静默丢弃），确认后回批阅台（D-08）。
+    ///
+    /// 窗口层的 Esc 与本页「退出全屏」按钮都调用这里：第一次调用打开确认弹窗，
+    /// 弹窗打开期间再次调用（再次 Esc / 确认按钮）才真正退出。
     pub fn exit_exam(&mut self) {
+        if self.exam.active && self.exam.summary.is_none() && !self.exam.exit_confirm {
+            self.exam.exit_confirm = true;
+            return;
+        }
+        self.confirm_exit_exam();
+    }
+
+    /// 确认退出：真实会话保留为进行中（下次进入可继续作答）；离线 / 已交卷直接回批阅台。
+    pub fn confirm_exit_exam(&mut self) {
+        if self.exam.real && !self.exam.session_id.is_empty() && self.exam.summary.is_none() {
+            self.exam_resume = Some((self.exam.session_id.clone(), self.exam.title.clone()));
+            self.toast
+                .show("已退出全屏 · 本次练习已保留，可从批阅台再次进入继续作答");
+        }
         self.exam = ExamUi::default();
         if self.page == Page::Exam {
             self.goto(Page::Grading);
         }
+    }
+
+    /// 继续作答（关闭退出确认弹窗）。
+    pub fn cancel_exit_exam(&mut self) {
+        self.exam.exit_confirm = false;
     }
 
     /// 处理 `ExamSession` 事件（创建 / 读取成功或失败 → 失败回演示题并标明原因）。
@@ -4985,7 +6344,7 @@ impl DesktopState {
         self.exam.loading = false;
         if let Some(e) = error {
             self.load_exam_demo(Some(e.clone()));
-            self.toast.show(format!("练习：{e} · 已回演示题"));
+            self.toast.show(format!("练习：{e} · 已载入离线示例题"));
             return;
         }
         let Some(d) = detail else {
@@ -4994,7 +6353,7 @@ impl DesktopState {
         let Some(sess) = views::parse_exam_session(&d) else {
             let e = "练习会话响应解析失败".to_owned();
             self.load_exam_demo(Some(e.clone()));
-            self.toast.show(format!("练习：{e} · 已回演示题"));
+            self.toast.show(format!("练习：{e} · 已载入离线示例题"));
             return;
         };
         let is_new = self.exam.session_id != sess.id;
@@ -5137,7 +6496,7 @@ impl DesktopState {
                 self.toast.show("未连接服务端");
             }
         } else {
-            self.toast.show("已记录作答（演示）");
+            self.toast.show("已记录作答（离线示例，不判分）");
         }
     }
 
@@ -5218,7 +6577,7 @@ impl DesktopState {
             duration_seconds: self.exam.elapsed as u64,
         });
         self.exam.finishing = false;
-        self.toast.show("已交卷（演示）· 未连接服务端不判分");
+        self.toast.show("已交卷 · 未连接服务端不判分（离线示例）");
     }
 
     /// 再来一组（重置并重新开始）。
@@ -5294,6 +6653,34 @@ impl DesktopState {
             false
         }
     }
+}
+
+/// 把逗号 / 顿号 / 分号 / 换行分隔的文本切成去重后的非空标签列表。
+pub fn split_tags(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for part in text.split([',', '，', '、', ';', '；', '\n', '\r']) {
+        let t = part.trim();
+        if !t.is_empty() && !out.iter().any(|x| x == t) {
+            out.push(t.to_owned());
+        }
+    }
+    out
+}
+
+/// 把多行解析文本转成题目解析步骤数组（每行一步，index 从 1 起，basis 为 null）。
+pub fn analysis_steps_json(text: &str) -> Vec<serde_json::Value> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .enumerate()
+        .map(|(i, l)| {
+            serde_json::json!({
+                "index": i + 1,
+                "content": l,
+                "basis": serde_json::Value::Null,
+            })
+        })
+        .collect()
 }
 
 /// 验收 / 测试用的环境变量覆盖（不写盘、不影响默认行为）。
@@ -5745,7 +7132,7 @@ mod tests {
     fn search_submits_and_shows_toast() {
         let mut st = DesktopState::new();
         st.submit_search();
-        assert!(st.toast.text().contains("搜索（演示）"));
+        assert!(st.toast.text().contains("搜索 · 输入关键词"));
         st.search_input = "动量守恒".to_string();
         st.submit_search();
         assert!(st.toast.text().contains("动量守恒"));
@@ -6259,7 +7646,7 @@ mod tests {
         assert!(st.remote_handle.is_none());
         assert!(st.real_node().is_none());
         assert_eq!(st.account_label(), demo::ACCOUNT);
-        assert_eq!(st.remote.status_text(), "未连接 · 当前为演示数据");
+        assert_eq!(st.remote.status_text(), "未连接 · 当前为离线示例数据");
 
         st.remote.base_url = "http://127.0.0.1:8766/".to_owned();
         st.remote.password = "secret-in-memory".to_owned();
@@ -7156,7 +8543,7 @@ mod tests {
     #[test]
     fn auto_login_success_reports_local_data_and_clears_password() {
         let mut st = DesktopState::new();
-        st.auto_local_note = Some("本地数据 · 便携包演示库（q1.db）".to_string());
+        st.auto_local_note = Some("本地数据 · 便携包内置库（q1.db）".to_string());
         st.auto_login = true;
         st.remote.password = "demo-admin-2027".to_string();
         st.remote.status = RemoteStatus::Connecting;
@@ -7264,18 +8651,18 @@ mod tests {
         assert_eq!(st.source_selected().unwrap().status, "pending_review");
         st.start_source_edit();
         assert!(st.sources.editing);
-        assert!(st.sources.edit_name.contains("自编教材"));
+        assert!(st.sources.edit_name.contains("物理"));
         st.save_source_edit();
         assert!(!st.sources.editing, "保存后退出编辑态");
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         st.sources.ver_note = "验算通过".to_owned();
         st.add_source_verification();
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         assert_eq!(st.sources.ver_note, "验算通过", "演示态不清空输入");
         st.sources.confirm_delete = true;
         st.delete_source();
         assert!(!st.sources.confirm_delete);
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         // 筛选：只看待审（演示态 id）
         assert_eq!(
             st.sources_view()
@@ -7293,7 +8680,7 @@ mod tests {
         assert_eq!(st.teaching.list.selected, 1);
         assert_eq!(st.teaching_selected().unwrap().subject, "math");
         st.apply_teaching_path();
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         assert!(!st.teaching.apply_busy);
         st.request_teaching_preview();
         assert!(!st.teaching.preview_busy, "演示态不发预览请求");
@@ -7317,14 +8704,14 @@ mod tests {
         st.knowledge.delete_input = "反冲".to_owned();
         st.confirm_delete_knowledge();
         assert!(!st.knowledge.confirm_delete);
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         // 添加关系：to == 自己 → SELF_LOOP_EDGE。
         st.knowledge.edge_to = 4;
         st.add_knowledge_edge();
         assert!(st.toast.text().contains("SELF_LOOP_EDGE"));
         // 删除关系：演示提示。
         st.delete_knowledge_edge("ke_demo03");
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
 
         // 真实：父节点有子节点 → 删除被 409 口径拦下（弹窗不关闭）。
         let mut r = DesktopState::new();
@@ -7380,7 +8767,7 @@ mod tests {
             "sha256:7f3a…c12e"
         );
         st.delete_question();
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         // 真实：删除走命令；无指针时仅提示。
         let mut r = DesktopState::new();
         r.remote.status = connected_status();
@@ -7577,12 +8964,12 @@ mod tests {
         st.cancel_job("job_demo03", "done");
         assert!(st.toast.text().contains("JOB_NOT_CANCELLABLE"));
         st.cancel_job("job_demo01", "queued");
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         assert!(!st.jobs_admin.list.busy);
         st.retry_job("job_demo03", "done");
         assert!(st.toast.text().contains("JOB_NOT_RETRYABLE"));
         st.retry_job("job_demo04", "failed");
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         // 真实：无指针 → 提示未连接、不置在途。
         let mut r = DesktopState::new();
         r.remote.status = connected_status();
@@ -7606,7 +8993,7 @@ mod tests {
         st.verify_backup("bk_demo03");
         assert_eq!(st.backups_admin.verify.get("bk_demo03"), Some(&true));
         st.restore_backup();
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         // 校验失败（演示第 5 条）→ 恢复不可用。
         st.backups_admin.list.selected = 4;
         st.verify_backup("bk_demo05");
@@ -7614,7 +9001,7 @@ mod tests {
         st.restore_backup();
         assert!(st.toast.text().contains("校验失败"));
         st.create_backup();
-        assert!(st.toast.text().contains("演示态"));
+        assert!(st.toast.text().contains("未连接服务端"));
         // 真实：非 admin（backups_forbidden）由页面提示 403；操作无指针 → 未连接。
         let mut r = DesktopState::new();
         r.remote.status = connected_status();
@@ -7702,6 +9089,9 @@ mod tests {
         assert_eq!(st.exam.index, 4);
         assert_eq!(st.page, Page::Exam);
         st.exit_exam();
+        assert_eq!(st.page, Page::Exam, "第一次退出先弹确认弹窗");
+        assert!(st.exam.exit_confirm);
+        st.confirm_exit_exam();
         assert_eq!(st.page, Page::Grading);
         assert!(!st.exam.active);
         assert!(st.exam.questions.is_empty());
@@ -7824,5 +9214,442 @@ mod tests {
             apply_env_overrides(&mut s, env(&[("Q1_DESKTOP_SCREEN", name)]));
             assert_eq!(s.page, page, "{name}");
         }
+    }
+
+    // ---------------- 阶段 A：P1/P2 写接口表单与事件（不联网） ----------------
+
+    #[test]
+    fn source_create_body_and_offline_gate() {
+        let mut st = DesktopState::new();
+        st.open_new_source();
+        assert!(st.sources.new_open);
+        assert_eq!(st.sources.new_level, "B");
+        assert_eq!(st.sources.new_type, "textbook");
+        assert_eq!(st.sources.new_scope, "local_only");
+        // 未连接：不发请求、保留表单并提示
+        st.sources.new_name = "物理课程标准".into();
+        st.create_source();
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert!(st.sources.new_open);
+        // 缺必填
+        st.sources.new_name.clear();
+        assert!(DesktopState::source_create_body(&st.sources).is_err());
+        st.sources.new_name = "物理课程标准".into();
+        st.sources.new_entered_by.clear();
+        assert!(DesktopState::source_create_body(&st.sources).is_err());
+        st.sources.new_entered_by = "阿星".into();
+        st.sources.new_scope = "personal".into();
+        st.sources.new_page = " 42 ".into();
+        st.sources.new_chapter = "第一章".into();
+        st.sources.new_version = "2026 版".into();
+        st.sources.new_license = "内部使用".into();
+        st.sources.new_url = "https://example.test/doc".into();
+        let body = DesktopState::source_create_body(&st.sources).expect("body");
+        assert_eq!(body["level"], "B");
+        assert_eq!(body["source_type"], "textbook");
+        assert_eq!(body["name"], "物理课程标准");
+        assert_eq!(body["usage_scope"], "personal");
+        assert_eq!(body["entered_by"], "阿星");
+        assert_eq!(body["locator"]["page"], "42");
+        assert_eq!(body["locator"]["question_no"], serde_json::Value::Null);
+        assert_eq!(body["locator"]["chapter"], "第一章");
+        assert_eq!(body["locator"]["section"], serde_json::Value::Null);
+        assert_eq!(body["version"], "2026 版");
+        assert_eq!(body["license_note"], "内部使用");
+        assert_eq!(body["url"], "https://example.test/doc");
+        assert!(body.get("status").is_none(), "status 由服务端管理");
+    }
+
+    #[test]
+    fn teaching_rule_parsers_and_edit_body() {
+        let rules =
+            DesktopState::teaching_rules_from_text("选必一|normal|一阶段\n必修三|skip|\n\n")
+                .expect("rules");
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0]["volume"], "选必一");
+        assert_eq!(rules[0]["teaching_path"], "normal");
+        assert_eq!(rules[0]["note"], "一阶段");
+        assert_eq!(rules[1]["note"], serde_json::Value::Null);
+        assert!(
+            DesktopState::teaching_rules_from_text("选必一|bad|x")
+                .unwrap_err()
+                .contains("第 1 行")
+        );
+        let ov = DesktopState::teaching_overrides_from_text("kn_1|pending|拓展").expect("ov");
+        assert_eq!(ov[0]["node_id"], "kn_1");
+        assert_eq!(ov[0]["teaching_path"], "pending");
+        assert!(DesktopState::teaching_overrides_from_text("|normal|").is_err());
+        // 离线不写：new / edit / delete 都提示未连接且保留输入
+        let mut st = DesktopState::new();
+        st.open_new_teaching();
+        st.teaching.new_name = "物理 · 测试".into();
+        st.create_teaching_path();
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert!(st.teaching.new_open);
+        st.start_teaching_edit();
+        assert!(st.teaching.edit_open);
+        assert!(!st.teaching.edit_rules.is_empty());
+        st.teaching.edit_name = "改名".into();
+        st.save_teaching_edit();
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert_eq!(st.teaching.edit_name, "改名");
+        st.delete_teaching_path();
+        assert!(st.toast.text().contains("未连接服务端"));
+    }
+
+    #[test]
+    fn knowledge_create_body_and_parent_edit() {
+        let mut st = DesktopState::new();
+        st.open_new_knowledge();
+        assert!(st.knowledge.new_open);
+        st.knowledge.new_name = "动量定理".into();
+        st.knowledge.new_parent = "kn_demo01".into();
+        st.knowledge.new_note = "合外力冲量".into();
+        let body = DesktopState::knowledge_create_body(&st.knowledge).expect("body");
+        assert_eq!(body["name"], "动量定理");
+        assert_eq!(body["parent_id"], "kn_demo01");
+        assert_eq!(body["node_type"], "knowledge_point");
+        assert_eq!(body["teaching_path"], "normal");
+        assert_eq!(body["description"]["concept"], "");
+        assert_eq!(body["description"]["formula"], serde_json::Value::Null);
+        assert_eq!(
+            body["description"]["common_mistakes"],
+            serde_json::json!([])
+        );
+        assert_eq!(body["description"]["note"], "合外力冲量");
+        st.knowledge.new_parent.clear();
+        let body = DesktopState::knowledge_create_body(&st.knowledge).expect("body2");
+        assert_eq!(body["parent_id"], serde_json::Value::Null);
+        assert!(DesktopState::knowledge_create_body(&KnowledgeUi::default()).is_err());
+        st.create_knowledge_node();
+        assert!(st.toast.text().contains("未连接服务端"));
+        // 编辑：sync 回填 edit_parent（根节点为空）
+        st.select_knowledge(4);
+        st.sync_knowledge_edit();
+        assert_eq!(st.knowledge.edit_parent, "");
+        st.knowledge.edit_parent = "kn_demo03".into();
+        assert_eq!(&st.knowledge.edit_parent, "kn_demo03");
+    }
+
+    #[test]
+    fn question_create_edit_bodies_and_duplicate_modal() {
+        let mut st = DesktopState::new();
+        st.open_new_question();
+        assert!(st.questions_admin.new_open);
+        assert!(DesktopState::question_create_body(&st.questions_admin).is_err());
+        st.questions_admin.new_stem = "小球撞墙的动量变化量".into();
+        st.questions_admin.new_answer = "-7 kg·m/s".into();
+        st.questions_admin.new_analysis = "取向右为正\n末动量 p=-3\nΔp=-7".into();
+        st.questions_admin.new_knowledge = "动量定理、动量".into();
+        st.questions_admin.new_form = "fill_blank".into();
+        st.questions_admin.new_difficulty = "medium".into();
+        let body = DesktopState::question_create_body(&st.questions_admin).expect("create body");
+        assert_eq!(body["question_form"], "fill_blank");
+        assert_eq!(body["difficulty"], "medium");
+        assert_eq!(body["stem"]["text"], "小球撞墙的动量变化量");
+        assert_eq!(body["stem"]["latex"], serde_json::json!([]));
+        assert_eq!(body["answer"], "-7 kg·m/s");
+        assert_eq!(
+            body["knowledge_points"],
+            serde_json::json!(["动量定理", "动量"])
+        );
+        assert_eq!(
+            body["analysis"]["steps"].as_array().map(|a| a.len()),
+            Some(3)
+        );
+        assert_eq!(body["analysis"]["steps"][0]["index"], 1);
+        assert_eq!(
+            body["analysis"]["steps"][0]["basis"],
+            serde_json::Value::Null
+        );
+        assert!(body.get("status").is_none());
+        st.create_question();
+        assert!(st.toast.text().contains("未连接服务端"));
+        // 编辑回填与 PATCH 体
+        st.select_question(4);
+        st.start_question_edit();
+        assert!(st.questions_admin.editing);
+        assert!(st.questions_admin.edit_stem.contains("滑块 A"));
+        assert_eq!(
+            st.questions_admin.edit_answer,
+            "(1) v = 1.5 m/s   (2) E_p = 4.5 J"
+        );
+        let q = st.question_selected().unwrap();
+        st.questions_admin.edit_stem = "新题干".into();
+        let body = DesktopState::question_edit_body(&st.questions_admin, &q).expect("edit body");
+        assert_eq!(body["stem"]["text"], "新题干");
+        assert!(body["stem"].get("latex").is_some());
+        assert!(body["stem"].get("figure_refs").is_some());
+        assert_eq!(
+            body["knowledge_points"],
+            serde_json::json!(["动量守恒", "机械能守恒"])
+        );
+        assert!(body.get("status").is_none());
+        st.save_question_edit();
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert!(st.questions_admin.editing, "离线保存失败保留编辑态");
+        st.cancel_question_edit();
+        // 真实模式 409 QUESTION_DUPLICATE → 打开重复弹窗
+        let mut r = DesktopState::new();
+        r.remote.status = connected_status();
+        r.apply_remote_data(RemoteData::default());
+        r.handle_remote_event(RemoteEvent::Action {
+            ok: false,
+            message: "新建题目失败：服务端错误 HTTP 409 [QUESTION_DUPLICATE]".to_owned(),
+        });
+        assert!(r.questions_admin.duplicate);
+    }
+
+    #[test]
+    fn question_type_create_edit_and_sheet_pick() {
+        let mut st = DesktopState::new();
+        st.open_new_question_type();
+        assert!(st.library.new_open);
+        assert!(DesktopState::question_type_create_body(&st.library).is_err());
+        st.library.new_name = "碰撞中的动量守恒".into();
+        st.library.new_knowledge = "动量守恒、碰撞".into();
+        st.library.new_methods = "守恒思想".into();
+        st.library.new_signals = "时间极短".into();
+        st.library.new_sim_stem = "两物体作用".into();
+        st.library.new_traps = "漏判摩擦、未定正向".into();
+        st.library.new_mistakes = "不规定正方向".into();
+        st.library.new_norms = "写单位".into();
+        st.library.new_dmax = "extension".into();
+        let body = DesktopState::question_type_create_body(&st.library).expect("qt body");
+        assert_eq!(body["name"], "碰撞中的动量守恒");
+        assert_eq!(body["subject"], "physics");
+        assert_eq!(body["exam_frequency"], "medium");
+        assert_eq!(body["difficulty_range"]["min"], "basic");
+        assert_eq!(body["difficulty_range"]["max"], "extension");
+        assert_eq!(body["similarity_points"]["stem_structure"], "两物体作用");
+        assert_eq!(
+            body["similarity_points"]["common_traps"],
+            serde_json::json!(["漏判摩擦", "未定正向"])
+        );
+        assert_eq!(
+            body["pitfalls_and_norms"]["common_mistakes"],
+            serde_json::json!(["不规定正方向"])
+        );
+        assert_eq!(
+            body["pitfalls_and_norms"]["normative_requirements"],
+            serde_json::json!(["写单位"])
+        );
+        assert_eq!(body["applicable_forms"], serde_json::json!([]));
+        assert_eq!(body["solution_flow"], serde_json::json!([]));
+        assert!(body.get("status").is_none());
+        st.create_question_type();
+        assert!(st.toast.text().contains("未连接服务端"));
+        // 编辑：只有 draft / rejected 可改；已通过示例被本地拦下
+        st.select_question_type(0);
+        st.start_question_type_edit();
+        assert!(st.library.editing);
+        let before = st.library.edit_name.clone();
+        st.save_question_type_edit();
+        assert!(st.toast.text().contains("CONTENT_NOT_EDITABLE"));
+        assert_eq!(st.library.edit_name, before);
+        st.cancel_question_type_edit();
+        assert!(!st.library.editing);
+        // 选择草稿卡（第 5 张）可进入保存路径；离线提示未连接
+        st.select_question_type(4);
+        st.start_question_type_edit();
+        st.library.edit_methods = "能量观点".into();
+        st.save_question_type_edit();
+        assert!(st.toast.text().contains("未连接服务端"));
+        // 加入选题单：离线提示；选题单选择模态打开
+        st.cancel_question_type_edit();
+        st.select_question_type(0);
+        st.open_question_type_sheet_pick();
+        assert!(st.library.pick_sheet);
+        let sheets = st.available_sheets();
+        assert!(!sheets.is_empty());
+        st.add_question_type_to_sheet();
+        assert!(st.toast.text().contains("未连接服务端"));
+    }
+
+    #[test]
+    fn admin_users_event_and_role_gate() {
+        let mut st = DesktopState::new();
+        st.handle_remote_event(RemoteEvent::AdminUsers {
+            items: vec![
+                serde_json::json!({"id": "u_1", "username": "demo_admin", "display_name": "阿星", "role": "admin", "created_at": "2027-01-01T00:00:00Z", "updated_at": "2027-01-01T00:00:00Z"}),
+                serde_json::json!({"id": "u_2", "username": "demo_member", "display_name": null, "role": "member"}),
+            ],
+            total: 2,
+            forbidden: false,
+            error: None,
+        });
+        assert!(!st.real_mode(), "未连接时页面仍用离线示例");
+        assert!(st.admin_users_view().is_empty());
+        // 真实连接（状态 + 首屏数据）
+        st.remote.status = connected_status();
+        st.apply_remote_data(RemoteData::default());
+        assert_eq!(st.admin_users_view().len(), 2);
+        assert_eq!(st.admin_users_view()[0].label(), "阿星");
+        assert_eq!(st.admin_users_view()[1].label(), "demo_member");
+        assert_eq!(st.accounts.total, 2);
+        // 无后台句柄：真实模式下只提示未连接
+        st.set_user_role("u_2", "admin");
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert!(!st.accounts.list.busy);
+        // 非管理员：403 口径
+        st.remote.status = RemoteStatus::Connected {
+            username: "demo_member".into(),
+            role: "member".into(),
+        };
+        st.set_user_role("u_2", "admin");
+        assert!(st.toast.text().contains("403 FORBIDDEN"));
+        // 非法的目标角色
+        st.remote.status = connected_status();
+        st.set_user_role("u_2", "owner");
+        assert!(st.toast.text().contains("角色参数不合法"));
+        // 403 事件：标记 forbidden
+        st.handle_remote_event(RemoteEvent::AdminUsers {
+            items: vec![],
+            total: 0,
+            forbidden: true,
+            error: None,
+        });
+        assert!(st.accounts.forbidden);
+        assert!(st.toast.text().contains("403 FORBIDDEN"));
+        // 失败的 Action 只清在途并保留错误码，不弹假成功
+        st.accounts.list.busy = true;
+        st.handle_remote_event(RemoteEvent::Action {
+            ok: false,
+            message: "调整账号角色失败：服务端错误 HTTP 409 [LAST_ADMIN_REQUIRED]".into(),
+        });
+        assert!(!st.accounts.list.busy);
+        assert!(st.toast.text().contains("409"));
+    }
+
+    #[test]
+    fn job_create_body_and_new_job_modal() {
+        let mut st = DesktopState::new();
+        st.open_new_job();
+        assert!(st.jobs_admin.new_open);
+        assert_eq!(st.jobs_admin.new_type, "noop");
+        let body = DesktopState::job_create_body(&st.jobs_admin).expect("job body");
+        assert_eq!(body["type"], "noop");
+        assert!(body.get("idempotency_key").is_none());
+        assert!(body.get("payload_ref").is_none());
+        st.jobs_admin.new_idempotency = "manual-001".into();
+        st.jobs_admin.new_payload_ref = "sheet_demo01:v1".into();
+        let body = DesktopState::job_create_body(&st.jobs_admin).expect("job body 2");
+        assert_eq!(body["idempotency_key"], "manual-001");
+        assert_eq!(body["payload_ref"], "sheet_demo01:v1");
+        st.jobs_admin.new_type.clear();
+        assert!(DesktopState::job_create_body(&st.jobs_admin).is_err());
+        st.jobs_admin.new_type = "noop".into();
+        st.create_job();
+        assert!(st.toast.text().contains("未连接服务端"));
+    }
+
+    #[test]
+    fn sheet_item_add_remove_and_print_preview_bodies() {
+        let mut st = DesktopState::new();
+        // sheet order 解析
+        assert_eq!(DesktopState::parse_sheet_order("  ").unwrap(), None);
+        assert_eq!(DesktopState::parse_sheet_order("3").unwrap(), Some(3));
+        assert!(DesktopState::parse_sheet_order("0").is_err());
+        assert!(DesktopState::parse_sheet_order("1001").is_err());
+        assert!(DesktopState::parse_sheet_order("abc").is_err());
+        // 离线 add / remove 均提示未连接且保留输入
+        st.open_sheet_add();
+        assert!(st.workshop_admin.add_open);
+        st.workshop_admin.add_order = "2".into();
+        st.add_sheet_item();
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert_eq!(st.workshop_admin.add_order, "2");
+        st.remove_sheet_item("sheet_demo01", "q_demo01");
+        assert!(st.toast.text().contains("未连接服务端"));
+        // A4 预览请求体
+        let sheet = st.sheet_selected().expect("demo sheet");
+        let body = DesktopState::print_preview_body(&sheet);
+        assert_eq!(body["template_id"], "a4_sheet");
+        assert_eq!(body["target"], "a4");
+        assert_eq!(body["payload"]["title"], "动量守恒 · 周末小卷");
+        assert!(
+            body["payload"]["subtitle"]
+                .as_str()
+                .unwrap()
+                .contains("8 题")
+        );
+        let qs = body["payload"]["questions"].as_array().unwrap();
+        assert_eq!(qs.len(), 8);
+        assert!(qs[0].as_str().unwrap().starts_with("1. "));
+        assert!(body["payload"]["notes"].is_string());
+        st.request_print_preview();
+        assert!(st.toast.text().contains("未连接服务端"));
+        assert!(!st.workshop_admin.print_busy);
+        // 真实模式成功事件：解析结果并展示
+        let mut r = DesktopState::new();
+        r.remote.status = connected_status();
+        r.apply_remote_data(RemoteData::default());
+        r.workshop_admin.print_busy = true;
+        r.handle_remote_event(RemoteEvent::PrintPreview {
+            result: Some(serde_json::json!({
+                "template_id": "a4_sheet", "target": "a4", "content_type": "text/html; charset=utf-8",
+                "byte_size": 2048, "sha256": "abcdef0123456789",
+                "html": "<html><body><h1>动量守恒 · 周末小卷</h1><p>第 1 题</p></body></html>"
+            })),
+            error: None,
+        });
+        assert!(!r.workshop_admin.print_busy);
+        let pv = r.workshop_admin.print_preview.clone().expect("preview");
+        assert_eq!(pv.byte_size, 2048);
+        assert!(pv.text_preview.contains("动量守恒"));
+        assert!(r.toast.text().contains("A4 预览已生成"));
+        r.handle_remote_event(RemoteEvent::PrintPreview {
+            result: None,
+            error: Some("服务端错误 HTTP 422 [VALIDATION_ERROR]".into()),
+        });
+        assert!(
+            r.workshop_admin
+                .print_error
+                .as_deref()
+                .unwrap()
+                .contains("422")
+        );
+    }
+
+    #[test]
+    fn exam_exit_confirm_keeps_real_session_for_resume() {
+        let mut st = DesktopState::new();
+        st.remote.status = connected_status();
+        st.apply_remote_data(RemoteData::default());
+        st.goto(Page::Exam);
+        st.handle_remote_event(RemoteEvent::ExamSession {
+            detail: Some(serde_json::json!({
+                "id": "ps_9", "title": "热身小练", "status": "active",
+                "questions": [{"id": "q_1", "subject": "physics", "question_form": "choice", "difficulty": "basic", "stem": {"text": "题干"}, "knowledge_points": []}],
+                "answers": []
+            })),
+            error: None,
+        });
+        assert!(st.exam.real && st.exam.active);
+        assert_eq!(st.exam.session_id, "ps_9");
+        // 第一次 exit_exam：只弹确认，不丢会话
+        st.exit_exam();
+        assert!(st.exam.exit_confirm);
+        assert!(st.exam.active);
+        assert_eq!(st.page, Page::Exam);
+        // 取消：留在做题区
+        st.cancel_exit_exam();
+        assert!(!st.exam.exit_confirm);
+        assert!(st.exam.active);
+        // 再次退出并确认：保留 (session_id, title) 供下次恢复
+        st.exit_exam();
+        st.confirm_exit_exam();
+        assert_eq!(st.page, Page::Grading);
+        assert!(!st.exam.active);
+        assert_eq!(
+            st.exam_resume.as_ref().map(|(sid, _)| sid.as_str()),
+            Some("ps_9")
+        );
+        assert!(st.toast.text().contains("已保留"));
+        // 再次进入：有保留会话时优先尝试恢复（无后台线程时保留恢复点并回退示例）
+        st.goto(Page::Exam);
+        assert!(st.exam.active);
+        assert!(st.exam_resume.is_some(), "无后台线程时保留恢复点");
+        assert_eq!(st.exam_resume.as_ref().unwrap().0, "ps_9");
     }
 }

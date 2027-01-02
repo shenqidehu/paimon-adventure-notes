@@ -1246,8 +1246,8 @@ def memory_list(
     confirmation: str | None = None,
     limit: int = 50,
     cursor: str | None = None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    """列出本人记忆 + 项目级种子（``id`` 升序游标分页）。"""
+) -> tuple[list[dict[str, Any]], str | None, int]:
+    """列出本人记忆 + 项目级种子（``id`` 升序游标分页），返回 ``(items, next_cursor, total)``。"""
     clauses = [_MEMORY_VISIBLE]
     params: list[Any] = [owner_account_id]
     if scope is not None:
@@ -1262,6 +1262,10 @@ def memory_list(
     if confirmation is not None:
         clauses.append("COALESCE(c.state, 'confirmed') = ?")
         params.append(confirmation)
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n{_MEMORY_FROM} WHERE {' AND '.join(clauses)}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         clauses.append("m.id > ?")
         params.append(cursor)
@@ -1270,7 +1274,7 @@ def memory_list(
     rows = conn.execute(sql, params).fetchall()
     items = [_decode_memory_row(row) for row in rows[:limit]]
     next_cursor = items[-1]["id"] if len(rows) > limit and items else None
-    return items, next_cursor
+    return items, next_cursor, total
 
 
 def memory_confirm(
@@ -1606,8 +1610,8 @@ class SqliteMemoryStore:
         confirmation: str | None = None,
         limit: int = 50,
         cursor: str | None = None,
-    ) -> tuple[list[dict[str, Any]], str | None]:
-        """列出本人记忆与项目种子（``id`` 升序游标分页）。"""
+    ) -> tuple[list[dict[str, Any]], str | None, int]:
+        """列出本人记忆与项目种子（``id`` 升序游标分页），返回 ``(items, next_cursor, total)``。"""
         return memory_list(
             self._conn,
             owner_account_id,

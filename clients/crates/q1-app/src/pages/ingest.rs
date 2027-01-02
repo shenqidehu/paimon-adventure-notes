@@ -96,7 +96,7 @@ fn draw_batch_and_mock(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, 
         if st.ingest.real.is_some() {
             st.toast.show("真实批次：最近一个录入批次（只读）");
         } else {
-            st.toast.show("演示批次：仅 1 个（真实批次连接后只读显示）");
+            st.toast.show("示例批次：仅 1 个（真实批次连接后只读显示）");
         }
     }
     let new_btn = widgets::button(
@@ -108,8 +108,7 @@ fn draw_batch_and_mock(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, 
         true,
     );
     if new_btn.clicked() {
-        st.toast
-            .show("手机端本轮不接真实上传 / 识别：新建批次请在电脑端录入页");
+        st.toast.show("新建批次请在电脑端录入页操作");
     }
 
     // mock 识别器提示条（info）。
@@ -127,7 +126,7 @@ fn draw_batch_and_mock(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, 
         26.0,
         120.0,
         338.0,
-        "识别器：mock · 置信度 0.00　当前为占位识别器，文本需人工校对。",
+        "识别器：mock · 置信度 0.00　识别文本需人工校对。",
         11.0,
         with_alpha(SKY, 235),
         15.5,
@@ -218,8 +217,7 @@ fn bottom_bar(ui: &mut Ui, c: &Canvas, p: &Painter, st: &mut AppState, fail: boo
             true,
         );
         if album.clicked() || next.clicked() {
-            st.toast
-                .show("演示样例 · 手机端本轮不接真实相机与上传（不假装识别）");
+            st.toast.show("示例批次 · 尚未连接服务端，未上传与识别");
         }
     }
 }
@@ -231,7 +229,7 @@ fn draw_demo_pages(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         p,
         c.pt(18.0, 177.0),
         Align2::LEFT_CENTER,
-        "本批页面 · 3 页（演示样例 · 自编示例）",
+        "本批页面 · 3 页（示例）",
         c.px(10.5),
         MUTED,
     );
@@ -252,7 +250,7 @@ fn draw_demo_pages(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         st,
         p,
         y,
-        "第 1 页 · 物理练习（自编示例）",
+        "第 1 页 · 物理练习",
         "1.2 MiB",
         "sha256 7f3a…9c21",
     );
@@ -292,7 +290,7 @@ fn draw_demo_pages(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         p,
         c.pt(362.0, y + 18.0),
         Align2::RIGHT_CENTER,
-        "queued / recognizing 为概念扩展",
+        "queued / recognizing 为过渡状态",
         c.px(10.5),
         MUTED,
     );
@@ -335,7 +333,7 @@ fn draw_demo_pages(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         28.0,
         y + 88.0,
         318.0,
-        "当前同步识别：uploaded 后直接 recognized，\n不会停留 queued / recognizing\n（按五值画全，仅作概念扩展）。",
+        "同步识别：uploaded 后直接 recognized，\n通常不会停留 queued / recognizing。",
         11.0,
         MUTED,
         16.0,
@@ -444,8 +442,7 @@ fn draw_recognized_card(
         true,
     );
     if btn.clicked() {
-        st.toast
-            .show("演示：去校对为电脑端录入校对页 · 手机端弱化入口不接真实上传 / 识别");
+        st.toast.show("去校对请在电脑端录入页操作");
     }
     y + h
 }
@@ -508,8 +505,7 @@ fn draw_reused_card(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter, y: 
         true,
     );
     if btn.clicked() {
-        st.toast
-            .show("演示：去校对为电脑端录入校对页 · 手机端弱化入口不接真实上传 / 识别");
+        st.toast.show("去校对请在电脑端录入页操作");
     }
     y + h
 }
@@ -666,7 +662,7 @@ fn draw_real_pages(
         28.0,
         y + 88.0,
         318.0,
-        "手机端只读：本轮不接真实上传与识别；失败页的重试识别请在电脑端录入页操作。",
+        "最近录入批次 · 失败页可直接在手机上重试识别",
         10.5,
         MUTED,
         15.0,
@@ -791,7 +787,7 @@ fn draw_real_page_card(
             true,
         );
         if retry.clicked() {
-            st.ingest_retry_failed();
+            st.ingest_retry_page(&page.id.clone());
         }
     } else {
         text(
@@ -801,7 +797,7 @@ fn draw_real_page_card(
             if page.status == "recognized" {
                 "已识别 · 校对请在电脑端录入页"
             } else {
-                "同步识别直接 recognized；queued / recognizing 为概念扩展"
+                "同步识别直接 recognized；queued / recognizing 为过渡状态"
             },
             c.px(10.5),
             MUTED,
@@ -895,8 +891,7 @@ fn draw_fail(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
         true,
     );
     if reshoot.clicked() {
-        st.toast
-            .show("演示：重新拍摄不接真实相机（本轮不做真实上传）");
+        st.toast.show("重新拍摄请在电脑端录入页操作");
     }
     let proof = widgets::button(
         ui,
@@ -908,7 +903,7 @@ fn draw_fail(ui: &mut Ui, c: &Canvas, st: &mut AppState, p: &Painter) {
     );
     if proof.clicked() {
         st.toast
-            .show("演示：去校对为电脑端录入校对页 · 第 1 页已识别 3 条");
+            .show("去校对请在电脑端录入页操作 · 本页已识别 3 条");
     }
     let retry = widgets::button(
         ui,
@@ -1060,7 +1055,7 @@ mod tests {
         st.ingest_retry_failed();
         assert!(st.ingest.demo_retried);
         assert!(!st.ingest.shows_fail());
-        assert!(st.toast.text().contains("演示"));
-        assert!(st.remote.data.is_none(), "离线演示不产生任何网络数据");
+        assert!(st.toast.text().contains("已重试该页"));
+        assert!(st.remote.data.is_none(), "离线示例不产生任何网络数据");
     }
 }

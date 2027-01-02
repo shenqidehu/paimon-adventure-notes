@@ -25,7 +25,7 @@ pub const UI_IMPLEMENTATION_APPROVED: bool = true;
 /// 产品显示名（中文，界面标题）。
 pub const PRODUCT_NAME_ZH: &str = "派蒙的冒险笔记";
 
-/// 界面固定文案（与已批准效果图 / UI 总体方案一致）。
+/// 界面固定文案（正式产品口径；不出现设计稿 / 概念稿标注）。
 pub mod copy {
     /// 未连接 AI 时的降级提示。
     pub const AI_DISCONNECTED: &str = "未连接 AI · 可在设置里配置本地 API";
@@ -37,19 +37,20 @@ pub mod copy {
     pub const REDACTED: &str = "录入时已切掉";
     /// mock 识别器提示（第一行）。
     pub const MOCK_RECOGNIZER_LINE1: &str = "识别器：mock · 置信度 0.00";
-    /// mock 识别器提示（第二行）。
+    /// 内置 mock 识别器提示（第二行）。
     pub const MOCK_RECOGNIZER_LINE2: &str =
-        "当前为占位识别器，文本需人工校对；切题与框选先人工确认，不自动定稿";
+        "当前为内置识别器，文本需人工校对；切题与框选先人工确认，不自动定稿";
     /// AI 只写个人数据的说明。
     pub const AI_PERSONAL_ONLY: &str = "AI 只改个人数据 · 总库改动走「提交把关台」";
-    /// 概念扩展置灰说明。
-    pub const CONCEPT_EXTENSION: &str = "概念扩展";
-    /// 接口未开放置灰说明。
-    pub const API_NOT_OPEN: &str = "接口未开放";
-    /// 总体方案标注。
-    pub const DESIGN_APPROVED: &str = "总体方案 · 2026-12-30 审核通过";
+    /// 功能暂未开放时的置灰说明（常量名保留以兼容既有调用方）。
+    pub const CONCEPT_EXTENSION: &str = "暂未开放";
+    /// 接口未开放置灰说明（常量名保留以兼容既有调用方）。
+    pub const API_NOT_OPEN: &str = "暂未开放";
+    /// 状态行右下角产品标语（常量名 `DESIGN_APPROVED` 保留以兼容调用方；值自 v0.1 反馈后
+    /// 由原「总体方案 · 审核通过」标注改为正式产品文案）。
+    pub const DESIGN_APPROVED: &str = "本地优先 · 自建实例";
     /// 离线/未连接服务端提示。
-    pub const OFFLINE: &str = "未连接服务端 · 当前为本地演示数据";
+    pub const OFFLINE: &str = "未连接服务端 · 当前为本地数据";
 }
 
 #[cfg(test)]
@@ -67,5 +68,32 @@ mod tests {
         assert_eq!(PRODUCT_NAME_ZH, "派蒙的冒险笔记");
         assert_eq!(copy::AI_DISCONNECTED, "未连接 AI · 可在设置里配置本地 API");
         assert_eq!(copy::NO_RUBRIC, "参考解析，非高考评分口径");
+        // 面向用户的固定文案不得再出现设计稿 / 概念稿 / 审核标注字眼。
+        for text in [
+            copy::AI_DISCONNECTED,
+            copy::NO_RUBRIC,
+            copy::STATUS_READONLY,
+            copy::REDACTED,
+            copy::MOCK_RECOGNIZER_LINE1,
+            copy::MOCK_RECOGNIZER_LINE2,
+            copy::AI_PERSONAL_ONLY,
+            copy::CONCEPT_EXTENSION,
+            copy::API_NOT_OPEN,
+            copy::DESIGN_APPROVED,
+            copy::OFFLINE,
+        ] {
+            for banned in [
+                "演示",
+                "占位",
+                "概念扩展",
+                "审核通过",
+                "总体方案",
+                "设计稿",
+                "验收",
+            ] {
+                assert!(!text.contains(banned), "{text} 含设计稿字眼 {banned}");
+            }
+        }
+        assert_eq!(copy::DESIGN_APPROVED, "本地优先 · 自建实例");
     }
 }

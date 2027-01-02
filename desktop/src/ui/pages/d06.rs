@@ -14,13 +14,25 @@ use crate::ui::remote;
 use crate::ui::state::{DesktopState, INNER_X0, ItemState, Page};
 
 const BODY_Y: f32 = 108.0;
-const BODY_H: f32 = 764.0;
-const COL1_X: f32 = INNER_X0;
-const COL1_W: f32 = 318.0;
-const COL2_X: f32 = COL1_X + COL1_W + 14.0;
-const COL2_W: f32 = 538.0;
-const COL3_X: f32 = COL2_X + COL2_W + 14.0;
-const COL3_W: f32 = 300.0;
+/// 三栏（原图对照 / 结构化字段 / 校验提示）宽度比例：1440 宽时为 318 / 538 / 300。
+const COL_RATIOS: [f32; 3] = [318.0 / 1156.0, 538.0 / 1156.0, 300.0 / 1156.0];
+
+/// 响应式三栏：按可用宽等比例分配，列间隔 14。
+fn cols(c: &Canvas) -> (f32, f32, f32, f32, f32, f32) {
+    let avail = (c.inner_w() - 28.0).max(700.0);
+    let w1 = avail * COL_RATIOS[0];
+    let w2 = avail * COL_RATIOS[1];
+    let w3 = avail - w1 - w2;
+    let x1 = INNER_X0;
+    let x2 = x1 + w1 + 14.0;
+    let x3 = x2 + w2 + 14.0;
+    (x1, w1, x2, w2, x3, w3)
+}
+
+/// 三栏面板高度：到主内容底部（1440×900 时 744）。
+fn body_h(c: &Canvas) -> f32 {
+    (c.bottom() - BODY_Y).max(360.0)
+}
 
 /// 绘制 D-06。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -31,6 +43,8 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     }
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let (col1_x, col1_w, col2_x, col2_w, col3_x, col3_w) = cols(c);
+    let body_h = body_h(c);
 
     // ---------- 流程条（位置指示，当前站 7s 呼吸） ----------
     kit::staggered(ui, c, elapsed, reduce, 0, |ui, c| {
@@ -40,7 +54,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             INNER_X0,
             82.0,
-            1184.0,
+            c.inner_w(),
             &demo::PROOF_FLOW,
             st.time,
             reduce,
@@ -50,9 +64,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 左栏：原图对照 ----------
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL1_X, BODY_Y, COL1_W, BODY_H), 15.0);
-        let ix = COL1_X + 14.0;
-        let iw = COL1_W - 28.0;
+        kit::panel_dense(&p, c.rect(col1_x, BODY_Y, col1_w, body_h), 15.0);
+        let ix = col1_x + 14.0;
+        let iw = col1_w - 28.0;
         kit::section(
             &p,
             c,
@@ -168,9 +182,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let state_now = st.item_state();
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL2_X, BODY_Y, COL2_W, BODY_H), 15.0);
-        let ix = COL2_X + 14.0;
-        let iw = COL2_W - 28.0;
+        kit::panel_dense(&p, c.rect(col2_x, BODY_Y, col2_w, body_h), 15.0);
+        let ix = col2_x + 14.0;
+        let iw = col2_w - 28.0;
         kit::section(
             &p,
             c,
@@ -422,7 +436,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             ix,
             y + 9.0,
-            "A 级 · 自编示例 · 定位：第 2 页 / 题 2",
+            "A 级 · 自建内容 · 定位：第 2 页 / 题 2",
             SKY,
             with_alpha(SKY, 20),
             Some(with_alpha(SKY, 90)),
@@ -462,9 +476,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let can_submit = st.proof_can_submit();
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL3_X, BODY_Y, COL3_W, BODY_H), 15.0);
-        let ix = COL3_X + 14.0;
-        let iw = COL3_W - 28.0;
+        kit::panel_dense(&p, c.rect(col3_x, BODY_Y, col3_w, body_h), 15.0);
+        let ix = col3_x + 14.0;
+        let iw = col3_w - 28.0;
         kit::section(&p, c, ix, BODY_Y + 24.0, iw, "校验提示", "两组分开");
         let mut y = BODY_Y + 44.0;
         kit::klabel(&p, c, ix, y, "服务端会拦（现状已有）");
@@ -491,7 +505,7 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y += 40.0;
         }
         y += 4.0;
-        kit::klabel(&p, c, ix, y, "本地预检（概念扩展，服务端尚无）");
+        kit::klabel(&p, c, ix, y, "本地预检（服务端尚未提供）");
         y += 12.0;
         for (title, desc) in demo::PROOF_LOCAL_CHECKS {
             widgets::dot_label(&p, c.pt(ix + 4.0, y + 10.0), SKY, "", c.px(10.5), SKY);
@@ -641,6 +655,8 @@ fn field_label(
 fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let reduce = st.reduce_motion;
     let elapsed = st.screen_elapsed;
+    let (col1_x, col1_w, col2_x, col2_w, col3_x, col3_w) = cols(c);
+    let body_h = body_h(c);
     let items = st.real_ingest_items();
     let idx = if items.is_empty() {
         0
@@ -667,7 +683,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             c,
             INNER_X0,
             82.0,
-            1184.0,
+            c.inner_w(),
             &demo::PROOF_FLOW,
             st.time,
             reduce,
@@ -677,9 +693,9 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 左栏：真实条目列表 ----------
     kit::staggered(ui, c, elapsed, reduce, 1, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL1_X, BODY_Y, COL1_W, BODY_H), 15.0);
-        let ix = COL1_X + 14.0;
-        let iw = COL1_W - 28.0;
+        kit::panel_dense(&p, c.rect(col1_x, BODY_Y, col1_w, body_h), 15.0);
+        let ix = col1_x + 14.0;
+        let iw = col1_w - 28.0;
         kit::section(
             &p,
             c,
@@ -702,7 +718,7 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             return;
         }
         for (i, it) in items.iter().enumerate() {
-            if y + 46.0 > BODY_Y + BODY_H - 110.0 {
+            if y + 46.0 > BODY_Y + body_h - 110.0 {
                 break;
             }
             let rr = c.rect(ix, y, iw, 42.0);
@@ -749,15 +765,15 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
             y += 44.0;
         }
         let why = "点条目把真实 payload 回填到中栏；题干与答案可改，右栏「保存校对」走 PATCH /ingest/items/{id}（成功 status=edited、version+1），「提交审核」走 POST …/submit。其余字段只读。";
-        kit::para(&p, c, ix, BODY_Y + BODY_H - 76.0, iw, why, 10.5, DIM, 16.5);
+        kit::para(&p, c, ix, BODY_Y + body_h - 76.0, iw, why, 10.5, DIM, 16.5);
     });
 
     // ---------- 中栏：结构化字段（只读） ----------
     kit::staggered(ui, c, elapsed, reduce, 2, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL2_X, BODY_Y, COL2_W, BODY_H), 15.0);
-        let ix = COL2_X + 14.0;
-        let iw = COL2_W - 28.0;
+        kit::panel_dense(&p, c.rect(col2_x, BODY_Y, col2_w, body_h), 15.0);
+        let ix = col2_x + 14.0;
+        let iw = col2_w - 28.0;
         kit::section(
             &p,
             c,
@@ -981,9 +997,9 @@ fn draw_real(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     // ---------- 右栏：提交审核 ----------
     kit::staggered(ui, c, elapsed, reduce, 3, |ui, c| {
         let p = ui.painter().clone();
-        kit::panel_dense(&p, c.rect(COL3_X, BODY_Y, COL3_W, BODY_H), 15.0);
-        let ix = COL3_X + 14.0;
-        let iw = COL3_W - 28.0;
+        kit::panel_dense(&p, c.rect(col3_x, BODY_Y, col3_w, body_h), 15.0);
+        let ix = col3_x + 14.0;
+        let iw = col3_w - 28.0;
         kit::section(
             &p,
             c,

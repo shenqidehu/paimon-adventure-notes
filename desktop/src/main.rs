@@ -1,8 +1,9 @@
 //! q1-desktop —— Windows 控制中心（Rust 原生；egui/eframe + 自研 UI；无 Tauri/WebView2/Vue/TS/pywebview）。
 //!
 //! S3-D2 桌面端 P0 生产 UI（2026-12-31，P0 效果图已批准）：
-//! - 窗口：1440×900（可缩放，最小 1100×700）；逻辑画布 1440×900 等比缩放居中；
-//!   全屏星空底（`q1_ui::starfield`）+ 左侧导航 216 + 顶栏 56 + 主内容区 + 状态行 28；
+//! - 窗口：默认 1440×900（可缩放，最小 960×560，首帧按显示器尺寸自适应）；响应式逻辑画布
+//!   `scale = clamp(min(w/1440, h/900), 0.3, 3.0)`、逻辑尺寸 `vw × vh`（≥ 1440×900，长边随窗口
+//!   铺满，无黑边）；全屏星空底（`q1_ui::starfield`）+ 左侧导航 216 + 顶栏 56 + 主内容区 + 状态行 28；
 //! - 页面（`ui/` 模块）：D-01 控制中心总览、D-02 知识星图工作台、D-03 电脑端笔记页、
 //!   D-04 问派蒙侧栏、D-05 数据上传 / 导入、D-06 录入校对工位、D-07 把关台审核、D-08 批阅台，
 //!   以及设置（验收开关）与 6 个 P1/P2 占位页；动效全部时间驱动（`q1_ui::motion`），
@@ -24,6 +25,7 @@ mod local_data;
 mod service;
 mod tray;
 mod ui;
+mod win_ime;
 
 use std::process::ExitCode;
 
@@ -260,13 +262,13 @@ impl eframe::App for DesktopApp {
     }
 
     fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
-        // 桌面端生产 UI：全屏星空底 + 1440×900 逻辑画布（等比缩放居中）+ 左侧导航 + 顶栏 + 页面。
+        // 桌面端生产 UI：全屏星空底 + 响应式逻辑画布（vw×vh 铺满窗口）+ 左侧导航 + 顶栏 + 页面。
         self.ui.frame(ui);
     }
 }
 
 /// 打开原生窗口（eframe/egui，默认 1440×900，可缩放，最小 960×560；首帧按显示器尺寸自适应，
-/// 不超出屏幕）；托盘初始化失败只记录，不阻塞窗口。
+/// 不超出屏幕）；界面按窗口比例响应式铺满（无黑边）；托盘初始化失败只记录，不阻塞窗口。
 fn run_gui(
     managed: Option<service::ManagedServer>,
     base_url: &str,

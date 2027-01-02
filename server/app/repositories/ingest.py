@@ -495,8 +495,8 @@ def list_batches(
     subject: str | None = None,
     limit: int = 50,
     cursor: str | None = None,
-) -> tuple[list[dict[str, object]], str | None]:
-    """列出录入批次（``id`` 升序、游标分页），返回 ``(items, next_cursor)``。"""
+) -> tuple[list[dict[str, object]], str | None, int]:
+    """列出录入批次（``id`` 升序、游标分页），返回 ``(items, next_cursor, total)``。"""
     if limit < 1:
         raise ValueError("limit must be >= 1")
     filters: list[str] = []
@@ -505,6 +505,11 @@ def list_batches(
         if value is not None:
             filters.append(f"{column} = ?")
             params.append(value)
+    count_where = f" WHERE {' AND '.join(filters)}" if filters else ""
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM ingest_batches{count_where}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor is not None:
         filters.append("id > ?")
         params.append(cursor)
@@ -515,9 +520,9 @@ def list_batches(
     ).fetchall()
     items = [_decode_batch(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 # ---------------------------------------------------------------------------

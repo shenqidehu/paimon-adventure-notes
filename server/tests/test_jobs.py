@@ -588,7 +588,7 @@ def test_job_out_keeps_timestamp_strings_verbatim() -> None:
 def test_job_list_out_defaults_and_strictness() -> None:
     empty = JobListOut(items=[])
     assert empty.next_cursor is None
-    assert empty.model_dump(mode="json") == {"items": [], "next_cursor": None}
+    assert empty.model_dump(mode="json") == {"items": [], "next_cursor": None, "total": 0}
     listed = JobListOut(items=[JobOut.model_validate(_sample_job_payload())], next_cursor="c1")
     assert listed.next_cursor == "c1"
     with pytest.raises(ValidationError):
@@ -672,7 +672,7 @@ def test_repo_create_job_idempotent_returns_existing_without_reset(
     assert second["attempts"] == 1
     assert second["type"] == "noop"
     assert second["payload_ref"] is None
-    items, next_cursor = list_jobs(db_conn, limit=50)
+    items, next_cursor, _total = list_jobs(db_conn, limit=50)
     assert len(items) == 1
     assert next_cursor is None
 
@@ -685,7 +685,7 @@ def test_repo_create_job_without_key_creates_each_time(db_conn: sqlite3.Connecti
         rows.append(row)
     assert len({row["id"] for row in rows}) == 3
     assert all(row["idempotency_key"] is None for row in rows)
-    items, _ = list_jobs(db_conn, limit=50)
+    items, _, _total = list_jobs(db_conn, limit=50)
     assert len(items) == 3
 
 
@@ -711,7 +711,7 @@ def test_repo_create_job_duplicate_id_fallback_returns_conflict(
     assert error.details == {}
     assert error.message == "Job already exists"
     assert "UNIQUE" not in error.message
-    items, _ = list_jobs(db_conn, limit=50)
+    items, _, _total = list_jobs(db_conn, limit=50)
     assert [item["id"] for item in items] == [fixed_id]
     assert db_conn.in_transaction is False
 
@@ -772,14 +772,14 @@ def test_repo_list_jobs_filters_and_pagination(db_conn: sqlite3.Connection) -> N
             type="ocr" if number % 2 else "noop",
             status="queued" if number <= 5 else "done",
         )
-    all_items, next_cursor = list_jobs(db_conn, limit=50)
+    all_items, next_cursor, _total = list_jobs(db_conn, limit=50)
     assert [item["id"] for item in all_items] == [_fixed_id(n) for n in range(1, 8)]
     assert next_cursor is None
 
-    queued_items, _ = list_jobs(db_conn, status="queued", limit=50)
+    queued_items, _, _total = list_jobs(db_conn, status="queued", limit=50)
     assert [item["id"] for item in queued_items] == [_fixed_id(n) for n in range(1, 6)]
 
-    ocr_items, _ = list_jobs(db_conn, type="ocr", limit=50)
+    ocr_items, _, _total = list_jobs(db_conn, type="ocr", limit=50)
     assert [item["id"] for item in ocr_items] == [
         _fixed_id(1),
         _fixed_id(3),
@@ -787,19 +787,19 @@ def test_repo_list_jobs_filters_and_pagination(db_conn: sqlite3.Connection) -> N
         _fixed_id(7),
     ]
 
-    combined, _ = list_jobs(db_conn, status="done", type="ocr", limit=50)
+    combined, _, _total = list_jobs(db_conn, status="done", type="ocr", limit=50)
     assert [item["id"] for item in combined] == [_fixed_id(7)]
 
-    none_items, none_cursor = list_jobs(db_conn, status="cancelled", limit=50)
+    none_items, none_cursor, _total = list_jobs(db_conn, status="cancelled", limit=50)
     assert none_items == [] and none_cursor is None
 
-    empty_type_items, _ = list_jobs(db_conn, type="", limit=50)
+    empty_type_items, _, _total = list_jobs(db_conn, type="", limit=50)
     assert empty_type_items == []
 
     seen: list[str] = []
     cursor: str | None = None
     while True:
-        page, cursor = list_jobs(db_conn, limit=3, cursor=cursor)
+        page, cursor, _total = list_jobs(db_conn, limit=3, cursor=cursor)
         assert len(page) <= 3
         seen.extend(str(item["id"]) for item in page)
         if cursor is None:
@@ -807,16 +807,16 @@ def test_repo_list_jobs_filters_and_pagination(db_conn: sqlite3.Connection) -> N
     assert seen == [_fixed_id(n) for n in range(1, 8)]
     assert len(set(seen)) == 7
 
-    page1, cursor1 = list_jobs(db_conn, type="ocr", limit=2)
+    page1, cursor1, _total = list_jobs(db_conn, type="ocr", limit=2)
     assert [item["id"] for item in page1] == [_fixed_id(1), _fixed_id(3)]
     assert cursor1 == _fixed_id(3)
-    page2, cursor2 = list_jobs(db_conn, type="ocr", limit=2, cursor=cursor1)
+    page2, cursor2, _total = list_jobs(db_conn, type="ocr", limit=2, cursor=cursor1)
     assert [item["id"] for item in page2] == [_fixed_id(5), _fixed_id(7)]
     assert cursor2 is None
 
-    from_empty_cursor, _ = list_jobs(db_conn, limit=50, cursor="")
+    from_empty_cursor, _, _total = list_jobs(db_conn, limit=50, cursor="")
     assert len(from_empty_cursor) == 7
-    beyond, beyond_cursor = list_jobs(db_conn, limit=50, cursor=_fixed_id(999))
+    beyond, beyond_cursor, _total = list_jobs(db_conn, limit=50, cursor=_fixed_id(999))
     assert beyond == [] and beyond_cursor is None
 
 
@@ -1240,7 +1240,7 @@ def test_create_job_minimal_defaults(jobs_client: TestClient, tmp_path: Path) ->
     assert read.json() == payload
     listed = jobs_client.get(_JOBS_PATH)
     assert listed.status_code == 200
-    assert listed.json() == {"items": [payload], "next_cursor": None}
+    assert listed.json() == {"items": [payload], "next_cursor": None, "total": 1}
     assert _db_path(jobs_client).exists()
 
 
@@ -1289,7 +1289,7 @@ def test_create_job_rejects_unknown_fields(jobs_client: TestClient, field: str, 
     """客户端不能指定服务端管理字段或任意未知字段：422 且不落库。"""
     response = _post_job(jobs_client, {"type": "noop", field: value})
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert jobs_client.get(_JOBS_PATH).json() == {"items": [], "next_cursor": None}
+    assert jobs_client.get(_JOBS_PATH).json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -1313,7 +1313,7 @@ def test_create_job_rejects_unknown_fields(jobs_client: TestClient, field: str, 
 def test_create_job_rejects_invalid_body(jobs_client: TestClient, body: dict[str, Any]) -> None:
     response = _post_job(jobs_client, body)
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert jobs_client.get(_JOBS_PATH).json() == {"items": [], "next_cursor": None}
+    assert jobs_client.get(_JOBS_PATH).json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize("content", [b"[]", b'"noop"', b"null", b"{", b"not json", b""])
@@ -1322,7 +1322,7 @@ def test_create_job_rejects_malformed_json(jobs_client: TestClient, content: byt
         _JOBS_PATH, content=content, headers={"Content-Type": "application/json"}
     )
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert jobs_client.get(_JOBS_PATH).json() == {"items": [], "next_cursor": None}
+    assert jobs_client.get(_JOBS_PATH).json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_create_job_accepts_boundary_lengths(jobs_client: TestClient) -> None:
@@ -1350,7 +1350,7 @@ def test_create_job_accepts_boundary_lengths(jobs_client: TestClient) -> None:
 def test_list_jobs_empty(jobs_client: TestClient) -> None:
     response = jobs_client.get(_JOBS_PATH)
     assert response.status_code == 200
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_list_jobs_filters_status_and_type(jobs_client: TestClient) -> None:
@@ -1442,7 +1442,7 @@ def test_list_jobs_type_filter_empty_string(jobs_client: TestClient) -> None:
     assert _post_job(jobs_client, {"type": "noop"}).status_code == 201
     response = jobs_client.get(f"{_JOBS_PATH}?type=")
     assert response.status_code == 200
-    assert response.json() == {"items": [], "next_cursor": None}
+    assert response.json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_list_jobs_default_limit_50(jobs_client: TestClient) -> None:
@@ -1504,7 +1504,7 @@ def test_list_jobs_cursor_pagination_no_duplicate_no_missing(jobs_client: TestCl
     first_from_empty_cursor = jobs_client.get(_JOBS_PATH, params={"limit": 2, "cursor": ""}).json()
     assert [item["id"] for item in first_from_empty_cursor["items"]] == collected[:2]
     beyond = jobs_client.get(_JOBS_PATH, params={"cursor": "job_" + "f" * 32}).json()
-    assert beyond == {"items": [], "next_cursor": None}
+    assert beyond == {"items": [], "next_cursor": None, "total": 7}
 
 
 def test_get_job_ok_and_missing(jobs_client: TestClient) -> None:
@@ -1638,7 +1638,7 @@ def test_idempotency_same_key_second_post_returns_200_same_job(
     assert second.status_code == 200, second.text
     assert second.json() == first_job
     listed = jobs_client.get(_JOBS_PATH).json()
-    assert listed == {"items": [first_job], "next_cursor": None}
+    assert listed == {"items": [first_job], "next_cursor": None, "total": 1}
     assert jobs_client.get(f"{_JOBS_PATH}/{first_job['id']}").json() == first_job
 
 
@@ -3156,7 +3156,7 @@ def test_sql_injection_strings_stored_verbatim(jobs_client: TestClient, injected
     assert again.status_code == 200, again.text
     assert again.json()["id"] == job["id"]
     listed = jobs_client.get(_JOBS_PATH).json()
-    assert listed == {"items": [job], "next_cursor": None}
+    assert listed == {"items": [job], "next_cursor": None, "total": 1}
     conn = connect(_db_path(jobs_client))
     try:
         assert conn.execute("SELECT COUNT(*) AS n FROM jobs").fetchone()["n"] == 1
@@ -3798,12 +3798,12 @@ def test_repo_create_job_empty_string_key_is_idempotent(db_conn: sqlite3.Connect
     )
     assert created_second is False
     assert second == first
-    items, _ = list_jobs(db_conn, limit=50)
+    items, _, _total = list_jobs(db_conn, limit=50)
     assert len(items) == 1
     assert items[0]["idempotency_key"] == ""
     null_row, created_null = create_job(db_conn, {"type": "noop", "idempotency_key": None})
     assert created_null is True
     assert null_row["id"] != first["id"]
     assert null_row["idempotency_key"] is None
-    items, _ = list_jobs(db_conn, limit=50)
+    items, _, _total = list_jobs(db_conn, limit=50)
     assert len(items) == 2

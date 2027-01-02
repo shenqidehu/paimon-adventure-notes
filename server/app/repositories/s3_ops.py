@@ -190,7 +190,7 @@ def list_print_jobs(
     target: str | None = None,
     limit: int,
     cursor: str | None = None,
-) -> tuple[list[dict[str, Any]], str | None]:
+) -> tuple[list[dict[str, Any]], str | None, int]:
     """列出打印任务摘要（``id`` 升序、游标分页）；member 仅见自己创建的任务。"""
     if limit < 1:
         raise ValueError("limit must be >= 1")
@@ -208,6 +208,11 @@ def list_print_jobs(
     if target is not None:
         filters.append("target = ?")
         params.append(target)
+    count_where = f" WHERE {' AND '.join(filters)}" if filters else ""
+    count_row = conn.execute(
+        f"SELECT COUNT(*) AS n FROM print_jobs{count_where}", params
+    ).fetchone()
+    total = int(count_row["n"]) if count_row is not None else 0
     if cursor:
         filters.append("id > ?")
         params.append(cursor)
@@ -218,9 +223,9 @@ def list_print_jobs(
     ).fetchall()
     items = [_decode_summary(row) for row in rows]
     if len(items) <= limit:
-        return items, None
+        return items, None, total
     page = items[:limit]
-    return page, str(page[-1]["id"])
+    return page, str(page[-1]["id"]), total
 
 
 def cancel_print_job(

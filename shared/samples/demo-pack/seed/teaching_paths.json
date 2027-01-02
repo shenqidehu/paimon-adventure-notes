@@ -1,0 +1,56 @@
+{
+  "owner": "admin",
+  "paths": [
+    {
+      "request": {
+        "name": "高二物理 · 匀变速直线运动教学路径",
+        "subject": "physics",
+        "stage": "senior",
+        "description": "按本班进度安排：加速度、速度与位移公式、v-t 图像和纸带实验按 normal 推进；平均速度与自由落体安排学生结合讲义自学（skip）；刹车与追及相遇专题待补充后再定（pending）。",
+        "volume_rules": [],
+        "node_overrides": [
+          {
+            "node_id": "demo_kn_phy_accel",
+            "teaching_path": "normal",
+            "note": "课堂重点讲解"
+          },
+          {
+            "node_id": "demo_kn_phy_vformula",
+            "teaching_path": "normal"
+          },
+          {
+            "node_id": "demo_kn_phy_xformula",
+            "teaching_path": "normal",
+            "note": "配合 v-t 图像面积法讲解"
+          },
+          {
+            "node_id": "demo_kn_phy_avgv",
+            "teaching_path": "skip",
+            "note": "概念已在复习课带过，课堂跳过"
+          },
+          {
+            "node_id": "demo_kn_phy_freefall",
+            "teaching_path": "skip",
+            "note": "安排学生结合讲义自学"
+          },
+          {
+            "node_id": "demo_kn_phy_vtgraph",
+            "teaching_path": "normal"
+          },
+          {
+            "node_id": "demo_kn_phy_chase",
+            "teaching_path": "pending",
+            "note": "待补充追及相遇专题后确定"
+          },
+          {
+            "node_id": "demo_kn_phy_tape",
+            "teaching_path": "normal",
+            "note": "安排实验课"
+          }
+        ],
+        "is_default": true
+      },
+      "apply": true
+    }
+  ]
+}

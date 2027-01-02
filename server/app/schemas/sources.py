@@ -295,10 +295,12 @@ class SourceOut(_StrictModel):
 
 
 class SourceListOut(_StrictModel):
-    """出处条目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null。"""
+    """出处条目列表响应：``items`` 按 id 升序；``next_cursor`` 为下一页游标或 null；
+    ``total`` 为过滤后的总条数（不受分页影响）。"""
 
     items: list[SourceOut]
     next_cursor: str | None = None
+    total: int = Field(default=0, ge=0)
 
 
 __all__ = [

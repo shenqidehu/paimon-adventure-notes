@@ -41,13 +41,17 @@ STATIC_DESCRIPTION = (
     "AI 配置/提示词版本/记忆/项目级基线；S3-D 增补回响四阶、练习会话、批阅台、"
     "选题单组卷与新题型落库；S3 收尾增补服务端受控 AI 对话 POST /api/v1/ai/chat"
     "（按任务路由调用管理员配置的 OpenAI 兼容 provider；密钥只在内存中）与管理员脱敏"
-    "用量查询 GET /api/v1/admin/ai/usage；S3-D 列表接口统一返回 total（COUNT(*) 全量"
-    "计数，不受分页影响），新题型公开读只返回审核通过类状态（创建者可见本人草稿、"
-    "管理员可见全部）；"
+    "用量查询 GET /api/v1/admin/ai/usage；S3-D 及 S3 后置收口：全部 cursor 分页列表"
+    "统一返回 total（COUNT(*) 全量计数，不受分页影响），待审列表附带提交人"
+    "（submitted_by / submitted_by_name），新题型公开读只返回审核通过类状态"
+    "（创建者可见本人草稿、管理员可见全部）；"
+    "S3-V 后置收口增补管理员账户管理 GET/PATCH /api/v1/admin/users；"
+    "AI 对话增加成本/并发/账号限流与出网 allowlist 默认拒绝、执行器整体 deadline、"
+    "已发布提示词模板与项目级基线注入；rubric 审核通过后回写引用题目的内联 rubric；"
     "与运行时 create_app().openapi() 的 paths × methods 完全一致）。\n"
-    "覆盖 20 组路由共 156 个 HTTP 操作：health/capabilities（meta）、sources、"
+    "覆盖 20 组路由共 158 个 HTTP 操作：health/capabilities（meta）、sources、"
     "knowledge（知识节点/关系、总结卡与聚合）、questions、rubrics、question-types、"
-    "reviews、jobs、auth、ingest（assets/figures/ingest）、teaching-paths、"
+    "reviews、jobs、auth（含 /admin/users 账户管理）、ingest（assets/figures/ingest）、teaching-paths、"
     "notes、backups、print、ai（admin/ai、/ai/baseline、/me/memories）、"
     "echo、practice、grading、selection-sheets、new-question-types；"
     "接口前缀 /api/v1。\n"
@@ -90,9 +94,18 @@ TAGS: list[dict[str, str]] = [
         "description": "录入管线：资产、题目图像、批次/页面/条目、识别、校对与提交",
     },
     {"name": "teaching-paths", "description": "教学路径配置：CRUD 与应用到知识节点"},
-    {"name": "notes", "description": "个人笔记与版本历史（按账号隔离；AI 修改降级草稿）"},
-    {"name": "backups", "description": "本地备份与恢复（仅 admin；备份仅本地；恢复需确认）"},
-    {"name": "print", "description": "打印任务与模板：58mm 热敏/ESC-POS 模拟器、A4 模板、任务幂等"},
+    {
+        "name": "notes",
+        "description": "个人笔记与版本历史（按账号隔离；AI 修改降级草稿）",
+    },
+    {
+        "name": "backups",
+        "description": "本地备份与恢复（仅 admin；备份仅本地；恢复需确认）",
+    },
+    {
+        "name": "print",
+        "description": "打印任务与模板：58mm 热敏/ESC-POS 模拟器、A4 模板、任务幂等",
+    },
     {
         "name": "ai",
         "description": (
@@ -102,10 +115,22 @@ TAGS: list[dict[str, str]] = [
             "（仅 admin）"
         ),
     },
-    {"name": "echo", "description": "回响：错题四阶重做（加入幂等、推进/回落、按账号隔离）"},
-    {"name": "practice", "description": "练习会话：热身小练/回响/专注（抽题、作答、交卷汇总）"},
-    {"name": "grading", "description": "批阅台：阅笺、逐采分点人工定夺、定稿与回写回响"},
-    {"name": "selection-sheets", "description": "卷轴工坊：选题单、条目与分类成套（组卷只读）"},
+    {
+        "name": "echo",
+        "description": "回响：错题四阶重做（加入幂等、推进/回落、按账号隔离）",
+    },
+    {
+        "name": "practice",
+        "description": "练习会话：热身小练/回响/专注（抽题、作答、交卷汇总）",
+    },
+    {
+        "name": "grading",
+        "description": "批阅台：阅笺、逐采分点人工定夺、定稿与回写回响",
+    },
+    {
+        "name": "selection-sheets",
+        "description": "卷轴工坊：选题单、条目与分类成套（组卷只读）",
+    },
     {
         "name": "new-question-types",
         "description": (
@@ -209,7 +234,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         current = out_path.read_bytes().decode("utf-8")
         if current != text:
-            print(f"OpenAPI check failed: {out_path} is out of date; rerun tools/gen_openapi.py")
+            print(
+                f"OpenAPI check failed: {out_path} is out of date; rerun tools/gen_openapi.py"
+            )
             return 1
         print(f"OpenAPI check passed: {out_path}")
         return 0

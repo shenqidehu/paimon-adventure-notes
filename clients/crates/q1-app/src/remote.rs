@@ -149,6 +149,18 @@ pub enum RemoteCommand {
     },
     /// 读取最近录入批次及其页面（M-17 拍照录入只读：`GET /ingest/batches` → `GET /ingest/batches/{id}`）。
     LoadIngest,
+    /// 重新识别某一页（M-17：`POST /ingest/pages/{page_id}/recognize`；成功后 worker 会重读最近批次）。
+    RecognizePage {
+        /// 页面 ID。
+        page_id: String,
+    },
+    /// 向选题单加入一道题（M-12：`POST /selection-sheets/{sheet_id}/items`，幂等；返回最新详情）。
+    AddSheetItem {
+        /// 选题单 ID。
+        sheet_id: String,
+        /// 题目 ID。
+        question_id: String,
+    },
     /// 读取本人的练习会话与批阅会话列表（M-15 我的行囊统计「已练 / 已批阅」，只读）。
     LoadBagActivity,
     /// 读取待审列表（M-18：`GET /reviews/pending?include_meta=true&limit=50`）。
@@ -274,6 +286,27 @@ pub enum RemoteEvent {
     },
     /// 录入批次读取失败（脱敏、截断；不影响连接状态）。
     IngestError(String),
+    /// 单页重新识别成功（M-17；随后会收到刷新后的 `IngestBatch`）。
+    PageRecognized {
+        /// 被识别的页面 ID。
+        page_id: String,
+    },
+    /// 单页重新识别失败（脱敏、截断；不影响连接状态）。
+    PageRecognizeError {
+        /// 被识别的页面 ID。
+        page_id: String,
+        /// 脱敏后的失败原因。
+        message: String,
+    },
+    /// 加入选题单成功（M-12；`detail` 为服务端返回的最新选题单详情 `SelectionSheetDetailOut`）。
+    SheetItemAdded {
+        /// 选题单 ID。
+        sheet_id: String,
+        /// 最新详情 JSON。
+        detail: Value,
+    },
+    /// 加入选题单失败（脱敏、截断；不影响连接状态）。
+    SheetItemError(String),
     /// 本人的练习 / 批阅会话列表（M-15 我的行囊客户端统计；失败的一边为空）。
     BagActivity {
         /// `GET /practice/sessions?limit=50` 的 items。
@@ -378,6 +411,8 @@ pub enum RemoteStatus {
 pub struct RemoteState {
     /// 当前状态。
     pub status: RemoteStatus,
+    /// 当前登录用户 ID（`Connected.user.id`；未连接为空串。M-18 判定「提交人就是自己」用）。
+    pub user_id: String,
     /// 最近一次拉取到的数据（未连接时为 None）。
     pub data: Option<RemoteData>,
     /// 设置页输入：服务端根地址。
@@ -407,6 +442,7 @@ impl Default for RemoteState {
     fn default() -> Self {
         Self {
             status: RemoteStatus::Offline,
+            user_id: String::new(),
             data: None,
             base_url: "http://127.0.0.1:8000".to_owned(),
             username: String::new(),
@@ -438,7 +474,7 @@ impl RemoteState {
     /// 状态行文案。
     pub fn status_text(&self) -> String {
         match &self.status {
-            RemoteStatus::Offline => "未连接 · 当前为演示数据".to_owned(),
+            RemoteStatus::Offline => "未连接 · 当前为示例数据".to_owned(),
             RemoteStatus::Connecting => "连接中…".to_owned(),
             RemoteStatus::Connected { username, role } => format!("已连接：{username}（{role}）"),
             RemoteStatus::Error(msg) => format!("连接失败：{msg}"),
@@ -842,6 +878,8 @@ pub struct RemotePendingReview {
     pub summary: Option<String>,
     /// 提交人（若服务端条目附带 `created_by`/`submitted_by`/`submitter` 才解析；当前 pending 不返回）。
     pub submitter: Option<String>,
+    /// 提交人显示名（服务端 `GET /reviews/pending?include_meta=true` 的 `submitted_by_name`；可为空）。
+    pub submitter_name: Option<String>,
 }
 
 /// 解析一条待审条目；缺 `target_type` 或 `target_id` 返回 None。
@@ -852,6 +890,11 @@ pub fn parse_pending_review(v: &Value) -> Option<RemotePendingReview> {
         return None;
     }
     let submitter = ["submitted_by", "created_by", "submitter"]
+        .iter()
+        .find_map(|k| opt_str(v, k))
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty());
+    let submitter_name = ["submitted_by_name", "created_by_name", "submitter_name"]
         .iter()
         .find_map(|k| opt_str(v, k))
         .map(|s| s.trim().to_owned())
@@ -880,6 +923,7 @@ pub fn parse_pending_review(v: &Value) -> Option<RemotePendingReview> {
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty()),
         submitter,
+        submitter_name,
     })
 }
 
@@ -1670,6 +1714,27 @@ fn c_decide(
         })
 }
 
+/// 读取最近录入批次详情（`GET /ingest/batches` 取 `updated_at` 最新的一条 → `GET /ingest/batches/{id}`）。
+///
+/// `Ok(None)` = 服务端暂无批次；`Err(脱敏原因)` = 请求失败或批次 ID 非法。
+fn fetch_latest_ingest(c: &ApiClient) -> Result<Option<Value>, String> {
+    let v = c
+        .get_raw::<Value, _>("/ingest/batches", Some(&json!({"limit": 20})))
+        .map_err(|e| short_client_error(&e))?;
+    let mut items = items_of(&v);
+    items.sort_by_key(|b| std::cmp::Reverse(str_at(b, "updated_at")));
+    let bid = items.first().map(|b| str_at(b, "id")).unwrap_or_default();
+    if bid.is_empty() {
+        return Ok(None);
+    }
+    if !safe_path_id(&bid) {
+        return Err("录入批次 ID 含非法字符，未发起请求".to_owned());
+    }
+    c.get_raw::<Value, _>(&format!("/ingest/batches/{bid}"), None::<&()>)
+        .map(Some)
+        .map_err(|e| short_client_error(&e))
+}
+
 fn worker(rx: Receiver<RemoteCommand>, tx: Sender<RemoteEvent>) {
     let mut client: Option<ApiClient> = None;
     // 当前练习 / 批阅会话（按会话串行：一个连接同一时间只有一个在做的练习与批阅）。
@@ -2122,35 +2187,82 @@ fn worker(rx: Receiver<RemoteCommand>, tx: Sender<RemoteEvent>) {
                     continue;
                 };
                 // 批次列表是公开读；取 updated_at 最新的一条，再读详情（含 pages + items）。
-                match c.get_raw::<Value, _>("/ingest/batches", Some(&json!({"limit": 20}))) {
-                    Ok(v) => {
-                        let mut items = items_of(&v);
-                        items.sort_by_key(|b| std::cmp::Reverse(str_at(b, "updated_at")));
-                        let bid = items.first().map(|b| str_at(b, "id")).unwrap_or_default();
-                        if bid.is_empty() {
-                            let _ = tx.send(RemoteEvent::IngestBatch { detail: None });
-                            continue;
-                        }
-                        if !safe_path_id(&bid) {
-                            let _ = tx.send(RemoteEvent::IngestError(
-                                "录入批次 ID 含非法字符，未发起请求".to_owned(),
-                            ));
-                            continue;
-                        }
-                        match c.get_raw::<Value, _>(&format!("/ingest/batches/{bid}"), None::<&()>)
-                        {
+                match fetch_latest_ingest(c) {
+                    Ok(detail) => {
+                        let _ = tx.send(RemoteEvent::IngestBatch { detail });
+                    }
+                    Err(msg) => {
+                        let _ = tx.send(RemoteEvent::IngestError(msg));
+                    }
+                }
+            }
+            RemoteCommand::RecognizePage { page_id } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::PageRecognizeError {
+                        page_id,
+                        message: "尚未连接服务端".to_owned(),
+                    });
+                    continue;
+                };
+                if !safe_path_id(&page_id) {
+                    let _ = tx.send(RemoteEvent::PageRecognizeError {
+                        page_id,
+                        message: "页面 ID 含非法字符，未发起请求".to_owned(),
+                    });
+                    continue;
+                }
+                // 同步识别一页（Bearer；请求体可省略或为 `RecognizeRequest{recognizer?}`）。
+                let path = format!("/ingest/pages/{page_id}/recognize");
+                match c.post_raw::<Value, _>(&path, &json!({})) {
+                    Ok(_) => {
+                        let _ = tx.send(RemoteEvent::PageRecognized {
+                            page_id: page_id.clone(),
+                        });
+                        // 识别完成后重读最近批次，页面状态（recognized/failed）与条目数随详情刷新。
+                        match fetch_latest_ingest(c) {
                             Ok(detail) => {
-                                let _ = tx.send(RemoteEvent::IngestBatch {
-                                    detail: Some(detail),
-                                });
+                                let _ = tx.send(RemoteEvent::IngestBatch { detail });
                             }
-                            Err(e) => {
-                                let _ = tx.send(RemoteEvent::IngestError(short_client_error(&e)));
+                            Err(msg) => {
+                                let _ = tx.send(RemoteEvent::IngestError(msg));
                             }
                         }
                     }
                     Err(e) => {
-                        let _ = tx.send(RemoteEvent::IngestError(short_client_error(&e)));
+                        let _ = tx.send(RemoteEvent::PageRecognizeError {
+                            page_id,
+                            message: short_client_error(&e),
+                        });
+                    }
+                }
+            }
+            RemoteCommand::AddSheetItem {
+                sheet_id,
+                question_id,
+            } => {
+                let Some(c) = client.as_ref() else {
+                    let _ = tx.send(RemoteEvent::SheetItemError("尚未连接服务端".to_owned()));
+                    continue;
+                };
+                if !safe_path_id(&sheet_id) {
+                    let _ = tx.send(RemoteEvent::SheetItemError(
+                        "选题单 ID 含非法字符，未发起请求".to_owned(),
+                    ));
+                    continue;
+                }
+                if !safe_path_id(&question_id) {
+                    let _ = tx.send(RemoteEvent::SheetItemError(
+                        "题目 ID 含非法字符，未发起请求".to_owned(),
+                    ));
+                    continue;
+                }
+                let body = json!({ "question_id": question_id });
+                match c.selection_sheet_add_item(&sheet_id, &body) {
+                    Ok(detail) => {
+                        let _ = tx.send(RemoteEvent::SheetItemAdded { sheet_id, detail });
+                    }
+                    Err(e) => {
+                        let _ = tx.send(RemoteEvent::SheetItemError(short_client_error(&e)));
                     }
                 }
             }
@@ -2659,10 +2771,10 @@ mod tests {
             "typical_question_ids": ["q_demo01", "q_demo03"],
             "status": "approved",
             "version": 2,
-            "sources": ["自编示例 · A 级"],
+            "sources": ["A 级"],
             "ai_info": {
                 "generated": true, "model": "demo-writer", "prompt_version": "demo-v1",
-                "generated_at": "2027-01-01T00:00:00Z", "validated": true, "notes": "演示样例"
+                "generated_at": "2027-01-01T00:00:00Z", "validated": true, "notes": "示例"
             },
             "created_at": "2027-01-01T00:00:00Z",
             "updated_at": "2027-01-01T01:00:00Z"
@@ -2701,12 +2813,12 @@ mod tests {
         assert_eq!(qt.typical_question_ids, vec!["q_demo01", "q_demo03"]);
         assert_eq!(qt.status, "approved");
         assert_eq!(qt.version, 2);
-        assert_eq!(qt.sources, vec!["自编示例 · A 级"]);
+        assert_eq!(qt.sources, vec!["A 级"]);
         assert!(qt.ai_generated);
         assert_eq!(qt.ai_model, "demo-writer");
         assert_eq!(qt.ai_prompt_version, "demo-v1");
         assert_eq!(qt.ai_validated, Some(true));
-        assert_eq!(qt.ai_notes, "演示样例");
+        assert_eq!(qt.ai_notes, "示例");
         assert_eq!(qt.created_at, "2027-01-01T00:00:00Z");
         assert_eq!(qt.updated_at, "2027-01-01T01:00:00Z");
     }
@@ -2905,12 +3017,21 @@ mod tests {
         assert_eq!(parsed[1].title, None);
         assert_eq!(parsed[1].summary, None);
         // 空字符串的 title/summary 视为 None（不显示空摘要）。
+        // S3 提交人字段：`submitted_by`（用户 id）与 `submitted_by_name`（显示名）都能解析。
         let blank = parse_pending_review(&json!({"target_type": "source", "target_id": "s_1",
-            "title": "  ", "summary": "", "submitted_by": "usr_9"}))
+            "title": "  ", "summary": "", "submitted_by": "usr_9",
+            "submitted_by_name": " 小光 "}))
         .expect("blank");
         assert!(blank.title.is_none());
         assert!(blank.summary.is_none());
         assert_eq!(blank.submitter.as_deref(), Some("usr_9"));
+        assert_eq!(blank.submitter_name.as_deref(), Some("小光"));
+        // 缺提交人字段（旧版服务端 / 未附带）：两者均 None → UI 走「点击后 403 再置灰」的兼容路径。
+        let no_submitter =
+            parse_pending_review(&json!({"target_type": "question", "target_id": "q_9"}))
+                .expect("no submitter");
+        assert_eq!(no_submitter.submitter, None);
+        assert_eq!(no_submitter.submitter_name, None);
         assert!(parse_pending_reviews(&[]).is_empty());
     }
 

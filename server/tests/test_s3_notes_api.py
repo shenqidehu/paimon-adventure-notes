@@ -391,7 +391,7 @@ def test_create_note_ai_confirmed_rejected(client: TestClient, alice: dict[str, 
         json={"content": "AI 不能自行确认。", "source": "ai", "status": "confirmed"},
     )
     _assert_error(response, 422, "AI_DRAFT_CONFIRM_REQUIRED")
-    assert _get_json(client, NOTES, alice) == {"items": [], "next_cursor": None}
+    assert _get_json(client, NOTES, alice) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_create_note_missing_node_returns_404(
@@ -402,7 +402,7 @@ def test_create_note_missing_node_returns_404(
         NOTES, headers=alice["headers"], json=_note_body(node_id="kn_missing_node")
     )
     _assert_error(response, 404, "KNOWLEDGE_NODE_NOT_FOUND")
-    assert _get_json(client, NOTES, alice) == {"items": [], "next_cursor": None}
+    assert _get_json(client, NOTES, alice) == {"items": [], "next_cursor": None, "total": 0}
     conn = _open_db(env)
     try:
         assert conn.execute("SELECT COUNT(*) AS c FROM notes").fetchone()["c"] == 0
@@ -437,7 +437,7 @@ def test_create_note_validation(
     """非法创建请求体一律 422 VALIDATION_ERROR，且不落库。"""
     response = client.post(NOTES, headers=alice["headers"], json=body)
     _assert_error(response, 422, "VALIDATION_ERROR")
-    assert _get_json(client, NOTES, alice) == {"items": [], "next_cursor": None}
+    assert _get_json(client, NOTES, alice) == {"items": [], "next_cursor": None, "total": 0}
 
 
 def test_get_note_not_found_and_list_isolation(
@@ -455,7 +455,7 @@ def test_get_note_not_found_and_list_isolation(
     _assert_error(missing, 404, "NOTE_NOT_FOUND")
 
     listed = _get_json(client, NOTES, alice)
-    assert set(listed) == {"items", "next_cursor"}
+    assert set(listed) == {"items", "next_cursor", "total"}
     assert listed["next_cursor"] is None
     ids = [item["id"] for item in listed["items"]]
     assert ids == sorted(ids)
@@ -476,6 +476,7 @@ def test_get_note_not_found_and_list_isolation(
     assert _get_json(client, NOTES, alice, node_id="kn_other") == {
         "items": [],
         "next_cursor": None,
+        "total": 0,
     }
 
     # 分页：limit=2 两页覆盖全部且按 id 升序、无重复。
@@ -489,8 +490,12 @@ def test_get_note_not_found_and_list_isolation(
     assert collected == sorted(ids)
 
     # 账号隔离：bob 的列表看不到 alice 的任何笔记（含按 node_id 过滤）。
-    assert _get_json(client, NOTES, bob) == {"items": [], "next_cursor": None}
-    assert _get_json(client, NOTES, bob, node_id=node_id) == {"items": [], "next_cursor": None}
+    assert _get_json(client, NOTES, bob) == {"items": [], "next_cursor": None, "total": 0}
+    assert _get_json(client, NOTES, bob, node_id=node_id) == {
+        "items": [],
+        "next_cursor": None,
+        "total": 0,
+    }
 
     # 非法查询参数 → 422。
     for params in (
@@ -846,7 +851,7 @@ def test_note_versions_list_get_and_pagination(client: TestClient, alice: dict[s
         assert response.status_code == 200, response.text
 
     listed = _get_json(client, f"{note_path}/versions", alice)
-    assert set(listed) == {"items", "next_cursor"}
+    assert set(listed) == {"items", "next_cursor", "total"}
     assert listed["next_cursor"] is None
     items = listed["items"]
     assert [item["version"] for item in items] == [4, 3, 2, 1]
@@ -886,7 +891,7 @@ def test_note_versions_list_get_and_pagination(client: TestClient, alice: dict[s
     assert page2["next_cursor"] is None
     # 无匹配（cursor=1 → version < 1）返回空列表。
     empty = _get_json(client, f"{note_path}/versions", alice, cursor="1")
-    assert empty == {"items": [], "next_cursor": None}
+    assert empty == {"items": [], "next_cursor": None, "total": 4}
 
     # 不存在的版本 → 404；非法版本号/游标/limit → 422。
     missing_version = client.get(f"{note_path}/versions/999", headers=alice["headers"])

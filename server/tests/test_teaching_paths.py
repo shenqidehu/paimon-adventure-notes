@@ -260,7 +260,7 @@ def _list_configs(env: SimpleNamespace, **params: Any) -> dict[str, Any]:
     response = env.client.get("/api/v1/teaching-paths", params=params)
     assert response.status_code == 200, response.text
     payload: dict[str, Any] = response.json()
-    assert set(payload) == {"items", "next_cursor"}
+    assert set(payload) == {"items", "next_cursor", "total"}
     ids = [item["id"] for item in payload["items"]]
     assert ids == sorted(ids)
     for item in payload["items"]:
@@ -1093,7 +1093,7 @@ def test_list_pagination_is_stable_id_ascending(
 
     # 末页之后：cursor 为最后一条 id → 空列表、next_cursor None。
     tail = _list_configs(env, cursor=sorted(created_ids)[-1])
-    assert tail == {"items": [], "next_cursor": None}
+    assert tail == {"items": [], "next_cursor": None, "total": 5}
     # limit 上下界：1 与 200 合法。
     assert len(_list_configs(env, limit=1)["items"]) == 1
     assert len(_list_configs(env, limit=200)["items"]) == 5
@@ -1167,7 +1167,7 @@ def test_list_query_validation_and_cursor_injection(
         response = env.client.get("/api/v1/teaching-paths", params={"cursor": cursor})
         assert response.status_code == 200, response.text
         payload = response.json()
-        assert set(payload) == {"items", "next_cursor"}
+        assert set(payload) == {"items", "next_cursor", "total"}
         for item in payload["items"]:
             _assert_config(item)
     assert _get_config(env, kept["id"]) == kept
@@ -2300,7 +2300,7 @@ def test_sql_injection_in_body_and_query_is_literal(
     cursor_response = env.client.get("/api/v1/teaching-paths", params={"cursor": "' OR '1'='1"})
     assert cursor_response.status_code == 200, cursor_response.text
     cursor_payload = cursor_response.json()
-    assert set(cursor_payload) == {"items", "next_cursor"}
+    assert set(cursor_payload) == {"items", "next_cursor", "total"}
     for item in cursor_payload["items"]:
         _assert_config(item)
     assert _get_config(env, created["id"])["name"] == injection_name
@@ -2365,20 +2365,20 @@ def test_repository_direct_operations(tmp_path: Path) -> None:
         assert tp_repo.get(conn, second["id"])["is_default"] is False
         assert tp_repo.get(conn, created["id"])["is_default"] is False
 
-        items, next_cursor = tp_repo.list(conn, limit=2)
+        items, next_cursor, _total = tp_repo.list(conn, limit=2)
         assert len(items) == 2
         assert next_cursor == items[-1]["id"]
-        page2, cursor2 = tp_repo.list(conn, limit=2, cursor=next_cursor)
+        page2, cursor2, _total = tp_repo.list(conn, limit=2, cursor=next_cursor)
         assert len(page2) == 1
         assert cursor2 is None
-        all_items, all_cursor = tp_repo.list(
+        all_items, all_cursor, _total = tp_repo.list(
             conn, subject="physics", stage="senior", status="draft", limit=50
         )
         assert [item["id"] for item in all_items] == sorted(
             [created["id"], second["id"], third["id"]]
         )
         assert all_cursor is None
-        assert tp_repo.list(conn, subject="math") == ([], None)
+        assert tp_repo.list(conn, subject="math") == ([], None, 0)
         for bad_limit in (0, -1, 201):
             with pytest.raises(ValueError):
                 tp_repo.list(conn, limit=bad_limit)
@@ -2413,9 +2413,9 @@ def test_repository_direct_operations(tmp_path: Path) -> None:
 
         # 仅测试 fixture：直接 SQL 置状态，验证 list 的 status 过滤。
         conn.execute("UPDATE teaching_paths SET status = 'active' WHERE id = ?", (created["id"],))
-        active, _ = tp_repo.list(conn, status="active", limit=10)
+        active, _, _total = tp_repo.list(conn, status="active", limit=10)
         assert [item["id"] for item in active] == [created["id"]]
-        assert tp_repo.list(conn, status="archived") == ([], None)
+        assert tp_repo.list(conn, status="archived") == ([], None, 0)
 
         with pytest.raises(NotFoundError) as exc_info:
             tp_repo.apply(conn, "tp_missing", "usr_direct")

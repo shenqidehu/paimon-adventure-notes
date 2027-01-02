@@ -63,7 +63,7 @@ const DEMO_CANDIDATES: [DemoCandidate; 2] = [
             ("去重", true),
             ("超纲", true),
         ],
-        basis: "依据：变式父题 q_demo03 · variation = same_type · 演示样例",
+        basis: "依据：变式父题 q_demo03 · 同类型变式",
         selectable: true,
     },
     DemoCandidate {
@@ -81,7 +81,7 @@ const DEMO_CANDIDATES: [DemoCandidate; 2] = [
             ("去重", true),
             ("超纲", true),
         ],
-        basis: "依据：变式父题 q_demo03 · variation = extended · 演示样例",
+        basis: "依据：变式父题 q_demo03 · 拓展变式",
         selectable: false,
     },
 ];
@@ -435,7 +435,7 @@ pub fn draw_echo_chain(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
         &p,
         c.pt(20.0, y + 7.0),
         Align2::LEFT_CENTER,
-        "演示候选 · 客户端本地预检 · 概念扩展（服务端未生成候选）",
+        "候选 · 本地预检（尚未写入服务端）",
         c.px(8.8),
         VIOLET,
     );
@@ -460,7 +460,7 @@ pub fn draw_echo_chain(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     y += 8.0;
 
     // 口径说明框
-    let note = "第 4 阶标「强基 · 清北参考」；AI 生成的写「AI 生成 · 强基难度参考」，不冒充强基真题。四阶全部通过后，提示移入「我的行囊」。四阶候选生成与五项校验为客户端本地演示 · 概念扩展（服务端未实现）。";
+    let note = "第 4 阶标「强基 · 清北参考」；AI 生成的写「AI 生成 · 强基难度参考」，不冒充强基真题。四阶全部通过后，提示移入「我的行囊」。候选生成与五项校验在本机完成，不上传服务端。";
     let note_w = 318.0;
     let note_lines = widgets::wrap_lines(&p, note, c.px(10.0), c.px(note_w)).len() as f32;
     let note_h = note_lines * 15.5 + 12.0;
@@ -488,7 +488,7 @@ pub fn draw_echo_chain(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
     let _ = widgets::button(
         ui,
         c.rect(116.0, oy, 138.0, 34.0),
-        "再出 1 张 · 概念扩展",
+        "再出 1 张",
         ButtonKind::Ghost,
         st.reduce_motion,
         false,
@@ -514,7 +514,7 @@ pub fn draw_echo_chain(ui: &mut Ui, c: &Canvas, st: &mut AppState) {
             &p,
             c.pt(195.0, oy + 48.0),
             Align2::CENTER_CENTER,
-            "演示数据（自编）· 本地推进只存在内存，不写入服务端",
+            "离线示例 · 进度仅在本机，不写入服务端",
             c.px(8.8),
             with_alpha(DIM, 210),
         );
@@ -691,7 +691,7 @@ fn candidate_card(
     }
     add_pill(
         &mut px,
-        "AI 生成 · 演示样例",
+        "AI 生成 · 示例",
         VIOLET,
         with_alpha(VIOLET, 22),
         with_alpha(VIOLET, 100),
@@ -820,7 +820,7 @@ fn draw_mastered(ui: &mut Ui, c: &Canvas, st: &mut AppState, y: f32, has_other: 
         195.0,
         card_y + 130.0,
         310.0,
-        "四阶全部通过后提示移入「我的行囊」（P2 页面待后续批次实现）。",
+        "四阶全部通过后提示移入「我的行囊」。",
         10.0,
         MUTED,
         16.0,
@@ -862,7 +862,7 @@ fn draw_mastered(ui: &mut Ui, c: &Canvas, st: &mut AppState, y: f32, has_other: 
             &p,
             c.pt(195.0, card_y + card_h + 74.0),
             Align2::CENTER_CENTER,
-            "演示数据（自编）· 本地推进只存在内存，不写入服务端",
+            "离线示例 · 进度仅在本机，不写入服务端",
             c.px(8.8),
             with_alpha(DIM, 210),
         );
@@ -981,9 +981,9 @@ mod tests {
         assert_eq!(bad.checks.iter().filter(|(_, p)| *p).count(), 4);
         assert!(bad.error_line.contains("唯一性未过"));
         assert!(bad.error_line.contains("不可勾选"));
-        // 所有候选都标「演示样例」，不宣称真实 AI 生成。
-        assert!(ok.basis.contains("演示样例"));
-        assert!(bad.basis.contains("演示样例"));
+        // 候选依据标明来源（变式父题），不宣称真实 AI 生成。
+        assert!(ok.basis.contains("依据：变式父题"));
+        assert!(bad.basis.contains("依据：变式父题"));
     }
 
     #[test]

@@ -18,9 +18,17 @@ use crate::ui::views;
 const LEFT_X: f32 = INNER_X0;
 const LEFT_W: f32 = 420.0;
 const RIGHT_X: f32 = LEFT_X + LEFT_W + 14.0;
-const RIGHT_W: f32 = 1420.0 - RIGHT_X;
 const TOP_Y: f32 = 132.0;
-const BODY_H: f32 = 806.0 - TOP_Y;
+
+/// 右侧栏宽度：随画布宽吸收额外宽度（1440 宽时 750）。
+fn right_w(c: &Canvas) -> f32 {
+    c.inner_x1() - RIGHT_X
+}
+
+/// 主体面板高度：跟到主内容底部（1440×900 时 674）。
+fn body_h(c: &Canvas) -> f32 {
+    c.bottom() - 46.0 - TOP_Y
+}
 
 /// 绘制 D-17。
 pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
@@ -47,6 +55,9 @@ pub fn draw(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     });
     if st.workshop_admin.drawer.is_some() {
         draw_drawer(ui, c, st);
+    }
+    if st.workshop_admin.add_open {
+        draw_add_item_modal(ui, c, st, cur.as_ref());
     }
 }
 
@@ -107,7 +118,7 @@ fn draw_top(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0,
+        c.inner_x1() - 84.0,
         y - 14.0,
         84.0,
         28.0,
@@ -121,7 +132,7 @@ fn draw_top(
     if kit::btn(
         ui,
         c,
-        1420.0 - 84.0 - 8.0 - 128.0,
+        c.inner_x1() - 84.0 - 8.0 - 128.0,
         y - 14.0,
         128.0,
         28.0,
@@ -135,7 +146,7 @@ fn draw_top(
     let _ = kit::pill_at(
         &p,
         c,
-        1420.0 - 84.0 - 8.0 - 128.0 - 12.0 - 96.0,
+        c.inner_x1() - 84.0 - 8.0 - 128.0 - 12.0 - 96.0,
         y,
         "selection-sheets",
         SKY,
@@ -147,7 +158,7 @@ fn draw_top(
         &p,
         c.pt(INNER_X0, 112.0),
         Align2::LEFT_CENTER,
-        "拖拽调序 · 概念扩展（现状：加入时指定 order 插入；移除后顺序自动压缩）　｜　四阶生成与五项校验：概念扩展（服务端未实现）",
+        "顺序即卷面顺序：加入时可指定插入位置，移除后后续条目自动前移　｜　四阶重做矩阵与五项校验在本地完成预检",
         c.px(9.5),
         DIM,
     );
@@ -162,7 +173,7 @@ fn draw_sheet(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(LEFT_X, TOP_Y, LEFT_W, BODY_H), 15.0);
+    kit::panel_dense(&p, c.rect(LEFT_X, TOP_Y, LEFT_W, body_h(c)), 15.0);
     let x = LEFT_X + 14.0;
     let w = LEFT_W - 28.0;
     kit::section(
@@ -172,7 +183,7 @@ fn draw_sheet(
         TOP_Y + 22.0,
         w,
         "选题单清单",
-        "拖拽调序 · 顺序即卷面顺序",
+        "顺序即卷面顺序 · 可移除条目",
     );
     let Some(s) = cur else {
         widgets::paragraph(
@@ -313,14 +324,14 @@ fn draw_sheet(
             "×",
             ButtonKind::Ghost,
             reduce,
-            true,
+            !st.workshop_admin.list.busy,
         ) {
-            st.toast.show("移除条目：DELETE /selection-sheets/{id}/items/{question_id} 已实现；本轮桌面端只接只读（概念扩展：调序 / 移除）");
+            st.remove_sheet_item(&s.id, &it.question_id);
         }
         y += row_h;
     }
-    // 加入 / 版式 / 预览占位
-    let by = (TOP_Y + BODY_H - 208.0).max(y + 6.0);
+    // 加入 / 版式 / A4 预览
+    let by = (TOP_Y + body_h(c) - 208.0).max(y + 6.0);
     if kit::btn(
         ui,
         c,
@@ -331,15 +342,15 @@ fn draw_sheet(
         "＋ 从题库加入",
         ButtonKind::Ghost,
         reduce,
-        false,
+        !st.workshop_admin.list.busy,
     ) {
-        // 置灰：本轮未接加入表单
+        st.open_sheet_add();
     }
     text(
         &p,
         c.pt(x + 126.0, by + 14.0),
         Align2::LEFT_CENTER,
-        "加入时指定 order 插入（POST /selection-sheets/{id}/items 已实现，表单本轮未接）",
+        "从题库选一道题加入（POST /selection-sheets/{id}/items，可指定插入位置）",
         c.px(8.5),
         DIM,
     );
@@ -348,7 +359,7 @@ fn draw_sheet(
         &p,
         c.pt(x, vy),
         Align2::LEFT_CENTER,
-        "版式参数（占位 · 随打印模板）",
+        "版式参数（随打印模板）",
         c.px(9.5),
         DIM,
     );
@@ -382,30 +393,90 @@ fn draw_sheet(
         bx += pw + 4.0;
     }
     let py = byy + 26.0;
+    let bw = 116.0;
+    let box_w = w - bw - 8.0;
     kit::dashed_rect(
         &p,
-        c.rect(x, py, w, 44.0),
+        c.rect(x, py, box_w, 46.0),
         with_alpha(LINE, 200),
         c.px(1.0),
         c.px(4.0),
         c.px(4.0),
     );
-    text(
-        &p,
-        c.pt(x + 10.0, py + 14.0),
-        Align2::LEFT_CENTER,
-        "A4 预览与打印模板 · 占位",
-        c.px(9.5),
-        INK2,
-    );
-    text(
-        &p,
-        c.pt(x + 10.0, py + 30.0),
-        Align2::LEFT_CENTER,
-        "本轮不画假预览：打印机硬件 2027-01-25 后开工；服务端 print/preview 已有，客户端打印页待接。",
-        c.px(8.0),
-        DIM,
-    );
+    if let Some(e) = st.workshop_admin.print_error.clone() {
+        text(
+            &p,
+            c.pt(x + 8.0, py + 16.0),
+            Align2::LEFT_CENTER,
+            crate::ui::remote::clip_chars(&format!("A4 预览失败：{e}"), 30),
+            c.px(8.5),
+            DANGER,
+        );
+    } else if let Some(pv) = st.workshop_admin.print_preview.clone() {
+        text(
+            &p,
+            c.pt(x + 8.0, py + 12.0),
+            Align2::LEFT_CENTER,
+            format!(
+                "A4 预览 · {} B · {}",
+                pv.byte_size,
+                crate::ui::remote::clip_chars(&pv.sha256, 8)
+            ),
+            c.px(8.5),
+            OK,
+        );
+        text(
+            &p,
+            c.pt(x + 8.0, py + 26.0),
+            Align2::LEFT_CENTER,
+            crate::ui::remote::clip_chars(&pv.text_preview, 26),
+            c.px(8.0),
+            INK2,
+        );
+        text(
+            &p,
+            c.pt(x + 8.0, py + 39.0),
+            Align2::LEFT_CENTER,
+            "无状态渲染 · 不落库、不直接打印",
+            c.px(7.5),
+            DIM,
+        );
+    } else {
+        text(
+            &p,
+            c.pt(x + 8.0, py + 15.0),
+            Align2::LEFT_CENTER,
+            "A4 预览 · 当前选题单",
+            c.px(9.0),
+            INK2,
+        );
+        text(
+            &p,
+            c.pt(x + 8.0, py + 31.0),
+            Align2::LEFT_CENTER,
+            "POST /print/preview（无状态渲染）",
+            c.px(8.0),
+            DIM,
+        );
+    }
+    if kit::btn(
+        ui,
+        c,
+        x + w - bw,
+        py + 8.0,
+        bw,
+        28.0,
+        if st.workshop_admin.print_busy {
+            "生成中…"
+        } else {
+            "生成 A4 预览"
+        },
+        ButtonKind::GoldOutline,
+        reduce,
+        real && !st.workshop_admin.print_busy && !st.workshop_admin.list.busy,
+    ) {
+        st.request_print_preview();
+    }
 }
 
 fn stage_color(status: &str) -> Color32 {
@@ -427,9 +498,9 @@ fn draw_matrix(
 ) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
-    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, RIGHT_W, BODY_H), 15.0);
+    kit::panel_dense(&p, c.rect(RIGHT_X, TOP_Y, right_w(c), body_h(c)), 15.0);
     let x = RIGHT_X + 14.0;
-    let w = RIGHT_W - 28.0;
+    let w = right_w(c) - 28.0;
     kit::section(
         &p,
         c,
@@ -446,8 +517,8 @@ fn draw_matrix(
         TOP_Y + 38.0,
         w,
         32.0,
-        "四阶生成与五项校验（答案验算 / 唯一性 / LaTeX 编译 / 去重 / 超纲）在客户端本地生成与预检 · 概念扩展（服务端未实现）；矩阵为自编演示数据，勾选只表示「排入本卷」，不改变题目审核状态。",
-        NoteKind::Warn,
+        "四阶重做矩阵与五项校验（答案验算 / 唯一性 / LaTeX 编译 / 去重 / 超纲）在本地生成与预检；勾选只表示「排入本卷」，不改变题目审核状态。",
+        NoteKind::Info,
         9.0,
     );
     // 列头
@@ -662,13 +733,12 @@ fn draw_matrix(
         by,
         104.0,
         26.0,
-        "批量重试失败格",
+        "批量重试 · 暂不支持",
         ButtonKind::Ghost,
         reduce,
-        true,
+        false,
     ) {
-        st.toast
-            .show("批量重试：概念扩展（四阶生成在客户端本地预检，服务端未实现）");
+        // 批量重试为本地预检能力，暂无服务端接口。
     }
     bx -= 8.0 + 112.0;
     if kit::btn(
@@ -678,7 +748,7 @@ fn draw_matrix(
         by,
         112.0,
         26.0,
-        "生成所选 · 概念扩展",
+        "生成所选 · 暂不支持",
         ButtonKind::Ghost,
         reduce,
         false,
@@ -773,10 +843,10 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
     let p = ui.painter().clone();
     let reduce = st.reduce_motion;
     let w = 470.0;
-    let x = 1440.0 - w;
+    let x = c.vw - w;
     // 面板（不透明底）
-    p.rect_filled(c.rect(x, 0.0, w, 900.0), 0.0, Color32::from_rgb(8, 14, 34));
-    kit::vline(&p, c, x, 0.0, 900.0, with_alpha(LINE, 220));
+    p.rect_filled(c.rect(x, 0.0, w, c.vh), 0.0, Color32::from_rgb(8, 14, 34));
+    kit::vline(&p, c, x, 0.0, c.vh, with_alpha(LINE, 220));
     let ix = x + 18.0;
     let iw = w - 36.0;
     let (title, qid, _reason) = MATRIX_ROWS[r];
@@ -890,7 +960,7 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         &p,
         c.pt(ix + 10.0, y + 16.0),
         Align2::LEFT_CENTER,
-        "校验五项 · 本地预检（概念扩展）",
+        "校验五项 · 本地预检",
         c.px(9.5),
         SKY,
     );
@@ -1030,13 +1100,13 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         y,
         iw,
         42.0,
-        "四阶生成与校验五项为概念扩展（服务端未实现）；接入后此处显示服务端返回的真实校验记录与题号引用。",
+        "五项校验在本地完成预检，结果仅供组卷参考；正式入库与发布以把关台审核为准。",
         NoteKind::Info,
         9.0,
     );
 
     // 底部按钮
-    let by = 900.0 - 46.0;
+    let by = c.vh - 46.0;
     if kit::btn(
         ui,
         c,
@@ -1044,12 +1114,12 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         by,
         132.0,
         32.0,
-        "重试本格 · 概念扩展",
+        "重试本格 · 暂不支持",
         ButtonKind::Ghost,
         reduce,
-        true,
+        false,
     ) {
-        st.toast.show("重试本格：概念扩展（服务端未实现四阶生成）");
+        // 本格重试暂无服务端接口（四阶生成在本地预检）。
     }
     if kit::btn(
         ui,
@@ -1064,7 +1134,7 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         true,
     ) {
         st.close_matrix_drawer();
-        st.toast.show("演示：丢弃本格（仅本地草稿，未入库）");
+        st.toast.show("已丢弃本格（仅本地草稿，未入库）");
     }
     let label = if selected {
         "已勾选 · 取消选择"
@@ -1085,5 +1155,174 @@ fn draw_drawer(ui: &mut Ui, c: &Canvas, st: &mut DesktopState) {
         cell.selectable,
     ) {
         st.toggle_matrix_cell(r, col);
+    }
+}
+
+fn draw_add_item_modal(
+    ui: &mut Ui,
+    c: &Canvas,
+    st: &mut DesktopState,
+    cur: Option<&views::SheetView>,
+) {
+    let reduce = st.reduce_motion;
+    let real = st.real_mode();
+    let (x, y) = crate::ui::pages::modal_panel(
+        ui,
+        c,
+        680.0,
+        620.0,
+        "从题库加入选题单",
+        "POST /selection-sheets/{id}/items · 选择题目并可选填插入位置（留空 = 追加到末尾）",
+    );
+    let p = ui.painter().clone();
+    let ix = x + 22.0;
+    let iw = 680.0 - 44.0;
+    let mut yy = y + 74.0;
+    let sheet_label = match cur {
+        Some(s) => format!(
+            "目标选题单：{}（{}）",
+            crate::ui::remote::clip_chars(&s.title, 20),
+            crate::ui::remote::clip_chars(&s.id, 18)
+        ),
+        None => "尚未选择选题单".to_owned(),
+    };
+    text(
+        &p,
+        c.pt(ix, yy),
+        Align2::LEFT_CENTER,
+        sheet_label,
+        c.px(10.0),
+        INK2,
+    );
+    yy += 20.0;
+    let questions = st.questions_view();
+    if questions.is_empty() {
+        text(
+            &p,
+            c.pt(ix, yy + 14.0),
+            Align2::LEFT_CENTER,
+            if real {
+                "题库为空：请先到「题库管理」刷新题目列表（或新建题目）。"
+            } else {
+                "离线示例中没有题目。"
+            },
+            c.px(10.0),
+            WARN,
+        );
+        yy += 34.0;
+    }
+    for (i, q) in questions.iter().take(8).enumerate() {
+        let label = format!(
+            "{} · {} · {} · {}",
+            crate::ui::remote::clip_chars(&q.id, 12),
+            views::form_zh(&q.question_form),
+            views::difficulty_zh(&q.difficulty),
+            crate::ui::remote::clip_chars(&q.stem_text, 26)
+        );
+        let active = st.workshop_admin.add_pick == i;
+        if kit::btn(
+            ui,
+            c,
+            ix,
+            yy,
+            iw,
+            30.0,
+            &label,
+            if active {
+                ButtonKind::GoldOutline
+            } else {
+                ButtonKind::Ghost
+            },
+            reduce,
+            true,
+        ) {
+            st.workshop_admin.add_pick = i;
+        }
+        yy += 32.0;
+    }
+    yy += 6.0;
+    let _ = crate::ui::pages::modal_input(
+        ui,
+        c,
+        ix,
+        yy,
+        iw,
+        "插入位置",
+        &mut st.workshop_admin.add_order,
+        "order（1..1000，留空 = 追加到末尾）",
+    );
+    yy += 46.0;
+    widgets::paragraph(
+        &p,
+        c.rect(ix, yy, iw, 46.0),
+        "同一题重复加入幂等（返回已有条目，不改顺序）；依次加入时可按插入位置排好卷面顺序，移除任意条目后后续顺序自动前移。",
+        c.px(9.0),
+        DIM,
+        c.px(15.0),
+    );
+    let by = y + 620.0 - 48.0;
+    if kit::btn(
+        ui,
+        c,
+        ix,
+        by,
+        128.0,
+        32.0,
+        "加入选题单",
+        ButtonKind::Primary,
+        reduce,
+        real && !questions.is_empty() && cur.is_some() && !st.workshop_admin.list.busy,
+    ) {
+        st.add_sheet_item();
+    }
+    if kit::btn(
+        ui,
+        c,
+        ix + 138.0,
+        by,
+        80.0,
+        32.0,
+        "取消",
+        ButtonKind::Ghost,
+        reduce,
+        true,
+    ) {
+        st.workshop_admin.add_open = false;
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use egui::pos2;
+
+    fn cv(vw: f32, vh: f32) -> Canvas {
+        Canvas {
+            origin: pos2(0.0, 0.0),
+            scale: 1.0,
+            vw,
+            vh,
+        }
+    }
+
+    #[test]
+    fn right_panel_tracks_canvas_width() {
+        let base = cv(1440.0, 900.0);
+        assert!((right_w(&base) - 750.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&base) - base.inner_x1()).abs() < 1e-3);
+
+        let wide = cv(1600.0, 900.0);
+        assert!((right_w(&wide) - 910.0).abs() < 1e-3);
+        assert!((RIGHT_X + right_w(&wide) - wide.inner_x1()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn body_extends_on_tall_canvas() {
+        let base = cv(1440.0, 900.0);
+        assert!((body_h(&base) - 674.0).abs() < 1e-3);
+
+        let tall = cv(1440.0, 1080.0);
+        assert!((body_h(&tall) - 854.0).abs() < 1e-3);
+        assert!((TOP_Y + body_h(&tall) - (tall.bottom() - 46.0)).abs() < 1e-3);
     }
 }

@@ -52,7 +52,7 @@ def list_question_types(
     ``next_cursor`` 为 null。非法枚举、越界 ``limit`` 由请求校验返回 422
     ``VALIDATION_ERROR``。只读接口，不修改任何数据。
     """
-    rows, next_cursor = repo.list_question_types(
+    rows, next_cursor, total = repo.list_question_types(
         db,
         status=status.value if status is not None else None,
         limit=limit,
@@ -61,6 +61,7 @@ def list_question_types(
     return QuestionTypeListOut(
         items=[QuestionTypeOut.model_validate(row) for row in rows],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

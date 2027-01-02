@@ -1,0 +1,60 @@
+[
+  {
+    "owner": "admin",
+    "node_id": "demo_kn_phy_chase",
+    "title": "刹车问题：先判断停止时间",
+    "content": "刹车类问题不能拿到时间就直接代入位移公式。\n\n步骤：\n1. 取初速度方向为正方向，写出 a 的负值；\n2. 令 v = 0，由 v = v_0 + a t 求出停止时间 t_停；\n3. 比较题给时间 t 与 t_停：t ≤ t_停 才能直接代入位移公式；t > t_停 时，位移只算到 t_停。\n\n例：初速度 12 m/s、加速度大小 3 m/s² 的汽车，4 s 停止；问 6 s 内位移，应算前 4 s 的 24 m。",
+    "source": "manual",
+    "status": "confirmed",
+    "updates": [
+      {
+        "content": "刹车类问题不能拿到时间就直接代入位移公式。\n\n步骤：\n1. 取初速度方向为正方向，写出 a 的负值；\n2. 令 v = 0，由 v = v_0 + a t 求出停止时间 t_停；\n3. 比较题给时间 t 与 t_停：t ≤ t_停 才能直接代入位移公式；t > t_停 时，位移只算到 t_停。\n\n例：初速度 12 m/s、加速度大小 3 m/s² 的汽车，4 s 停止；问 6 s 内位移，应算前 4 s 的 24 m。\n\n还可以用逆向思维检验：把匀减速到停止看成反向的初速度为零的匀加速，位移 x = v_0² / (2a) = 144 / 6 = 24 m，结果一致。"
+      }
+    ]
+  },
+  {
+    "owner": "admin",
+    "node_id": "demo_kn_phy_vtgraph",
+    "title": "v-t 图像：斜率看加速度，面积看位移",
+    "content": "v-t 图像不是运动轨迹。\n\n- 斜率 k = Δv / Δt 表示加速度：图线越陡，速度变化越快；斜率为负表示加速度方向与正方向相反。\n- 图线与时间轴围成的代数面积表示位移：t 轴上方面积为正，下方为负。\n- 常用图形：矩形面积 x = v t；三角形面积 x = (1/2) v t；梯形面积 x = ((v_0 + v_t) / 2) t。\n\n做题时先标出关键点坐标，再画辅助线把图形拆成矩形和三角形。",
+    "source": "manual",
+    "status": "confirmed",
+    "updates": []
+  },
+  {
+    "owner": "admin",
+    "node_id": "demo_kn_phy_tape",
+    "title": "纸带实验：逐差法与中间时刻速度",
+    "content": "打点计时器实验的两个易错点（待补充例题）：\n\n1. 打点周期 T_0 = 1/f；相邻计数点间有 k 个时间间隔，则 T = k T_0。\n2. 逐差法：a = [(x_3 + x_4) - (x_1 + x_2)] / (4T²)。\n3. 中间时刻速度：v_n = (x_n + x_{n+1}) / (2T)。\n\n明天补：单位换算练习与两道纸带数据题。",
+    "source": "manual",
+    "status": "draft",
+    "updates": []
+  },
+  {
+    "owner": "member",
+    "node_id": "demo_kn_phy_accel",
+    "title": "加速度与速度变化的关系",
+    "content": "加速度 a = (v - v_0) / t，描述速度变化的快慢。\n\n- 加速度的方向与速度变化量 Δv 的方向相同，不一定与速度方向相同。\n- 速度大，加速度不一定大；速度为零时加速度也可能不为零（如竖直上抛到最高点）。\n- 匀变速直线运动中 a 恒定，速度随时间均匀变化。",
+    "source": "manual",
+    "status": "confirmed",
+    "updates": []
+  },
+  {
+    "owner": "member",
+    "node_id": "demo_kn_phy_chase",
+    "title": "追及相遇：先找位移关系",
+    "content": "同向追及：设经过时间 t 追上，则甲车位移 = 乙车位移 + 两车初始距离。\n\n示例：甲从静止开始以 2 m/s² 匀加速，乙在甲前方 12 m 处以 4 m/s 匀速运动。\n(1/2) × 2 × t² = 12 + 4t，整理得 t² - 4t - 12 = 0，解得 t = 6 s。\n追上时甲车速度 v = a t = 12 m/s。\n\n易错：漏掉初始距离；不检查负根是否合理。\n待补充：刹车类追及（避免重复相遇）的临界条件。",
+    "source": "manual",
+    "status": "draft",
+    "updates": []
+  },
+  {
+    "owner": "member",
+    "node_id": "demo_kn_math_quadfunc",
+    "title": "二次函数顶点坐标的两种求法",
+    "content": "求 y = a x² + b x + c（a ≠ 0）的顶点：\n\n1. 公式法：顶点横坐标 x = -b / (2a)，再代回求纵坐标。\n2. 配方法：化为 y = a (x - h)² + k，顶点为 (h, k)。\n\n例：y = -x² + 2x + 3 = -(x - 1)² + 4，顶点 (1, 4)，开口向下，所以最大值为 4。",
+    "source": "manual",
+    "status": "confirmed",
+    "updates": []
+  }
+]
