@@ -4,7 +4,11 @@
 
 ## [Unreleased]
 
-### Added（2027-01-02 上午，S3 功能补齐 + 自检自修；修订候选 0.1.0-preview.20270102，未发布）
+### Released（2027-01-02，v0.1.1 修订版；产物版本 0.1.0-preview.20270102）
+
+- 提交 `49bb45d`（`origin main`）、tag `v0.1.1`、GitHub Release https://github.com/shenqidehu/paimon-adventure-notes/releases/tag/v0.1.1（release_id 507151602）。附件：Android arm64 APK 14,775,100 B（SHA-256 `953c0950…`）、Windows 便携 zip 25,915,710 B（SHA-256 `a2aae0de…`）、SHA256SUMS、[V0.1.1-PRERELEASE-REPORT](docs/plans/V0.1.1-PRERELEASE-REPORT.md)。
+
+### Added（2027-01-02 上午，S3 功能补齐 + 自检自修；发布为 v0.1.1 / 0.1.0-preview.20270102）
 
 - **服务端 S3-V 后置收口**（`docs/plans/S3-V-FOLLOWUP-20270101.md`）：新题型 PATCH 仅创建者/管理员（其他登录用户 403 `FORBIDDEN`）；`/ai/chat` 请求 `max_tokens` clamp 到路由上限/硬上限 4096、provider 并发上限（429 `AI_CONCURRENCY_LIMITED`，异常/超时也释放）、账号滑动窗口 30 次/60s（429 `AI_RATE_LIMITED` 带 `retry_after_s`）；出网 allowlist 空列表默认拒绝（409 `AI_EGRESS_BLOCKED`，回环/私网须显式列入）；执行器每次尝试整体读取 deadline（慢滴流 504）、3xx 不跟随（502，不向新主机发请求）、响应体 >4 MiB 中止（502）；备份 counts 按迁移版本区分新旧（≥0006 严格全表键、≤0004 仅核心 9 表）；17 个 cursor 分页列表统一返回 `total`，`/reviews/pending` 每项带 `submitted_by`/`submitted_by_name`；rubric 审核通过（approved/approved_with_changes）同事务回写引用题目内联 `rubric`（幂等、`version+1`、`link_content` 审计、`content_hash` 不变）；已发布提示词模板 + 项目级只读基线注入执行器 system（草稿不生效、发布/回滚即时生效、用户输入不进 system、usage 记 `prompt_version`/`baseline_version`）；`GET /api/v1/admin/users`、`PATCH /api/v1/admin/users/{user_id}`（仅 admin；最后 admin 不可降级 409 `LAST_ADMIN_FORBIDDEN`；写审计）。OpenAPI **109 paths / 158 ops / 143 个 422 / 20 tags**（`tools/gen_openapi.py` 描述数字更新为 158）。新增测试 `test_admin_users_api.py`、`test_rubric_writeback.py`、`test_s3_followup_ai.py`、`test_s3_followup_reviews.py`；全量 pytest **3367 passed**。
 - **桌面端 P1/P2 写接口补齐**：D-09 新建出处；D-10 路径新建/编辑/删除；D-11 新建节点/父节点编辑；D-12 新建/编辑题目（409 重复弹窗）；D-13 新建/编辑题型卡、加入选题单；D-14 真实账号列表与改角色；D-15 新建任务（`noop` 等）；D-17 加入/移除条目、A4 预览（`/print/preview`）；D-18 交卷链路与退出确认/保留恢复。无接口能力按钮禁用并写明「暂不支持」。
