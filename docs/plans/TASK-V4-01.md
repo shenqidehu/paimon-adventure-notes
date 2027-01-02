@@ -99,3 +99,11 @@
 ## 4. 交接格式（子代理完成后）
 
 完成摘要 / 产出文件 / 验证命令与结果 / 新路由与新表与迁移号 / 需要 Lead 挂载或改共享文件的清单 / 未决问题与风险 / 建议。
+
+## 5. 冗余文件清理（V4-7，持续；用户 2027-01-02 追加「还要处理冗余文件，空间又要满了」）
+
+- 规则：只删可重建的构建/临时/验证缓存；不删源码、git 跟踪文件、原始资料（`docs/research/sources/`、`D:\归档\资料`）、用户原件（根目录图标 zip）、正在使用的目录（`.cache/target-lead` 等）、`.venv`、当前发布产物 `dist`（zip/apk/SHA）。
+- 可重复脚本：`.tools/cleanup_v4_20270102.ps1`（本地 gitignored）：删 `.cache/target-mobile`、`.cache/target-desktop`、`.cache/v4dp`、旧验证目录（preview-smoke / verify-preview×3 / ui-overall / ui-p12 / s2_drill / w3_verify / w3_drill / w2_verify / desk-p12-wire / desk-wire）、`pytest-of-*`、`target/debug`、`target/aarch64-linux-android`、`dist` 暂存解压目录、`.tools/tmp` 内容、旧 APK 备份。
+- 触发：每阶段结束、发布前、D 盘可用 <30 GB 时跑一次；跑前确认无 cargo/rustc 在用目标目录。
+- 本次（2027-01-02 10:45）：释放 **15.2 GB**，D 盘可用 28.8 → 44.0 GB；保留 `.cache/target-lead`（在用）、`.cache/preview-build`、`.cache/fonts`、`.cache/build/q1-x86_64-test.apk`、`dist` 当前产物、`target/release`、`.venv`。
+- 后续：f-pages 完成后可再清 `.cache/target-lead` 旧增量（`cargo clean` 或按需）；发布 v2 后删旧版 `dist` 产物。
